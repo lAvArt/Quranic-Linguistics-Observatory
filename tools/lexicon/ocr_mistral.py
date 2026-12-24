@@ -41,7 +41,7 @@ from pathlib import Path
 import fitz
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_PDF = REPO / "docs" / "المعجم المفهرس لألفاظ القرآن.pdf"
+DEFAULT_PDF = REPO / "docs" / "Resources" / "المعجم المفهرس لألفاظ القرآن.pdf"
 DEFAULT_CACHE = REPO / ".lexicon-cache" / "ocr"
 API_URL = "https://api.mistral.ai/v1/ocr"
 DEFAULT_MODEL = "mistral-ocr-latest"

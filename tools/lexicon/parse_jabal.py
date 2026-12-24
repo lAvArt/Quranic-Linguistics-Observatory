@@ -43,7 +43,7 @@ from pdf_text import (  # noqa: E402
 )
 
 REPO = Path(__file__).resolve().parents[2]
-JABAL = REPO / "docs" / "المعجم الاشتقاقي المؤصل - محمد حسن جبل.pdf"
+JABAL = REPO / "docs" / "Resources" / "المعجم الاشتقاقي المؤصل - محمد حسن جبل.pdf"
 ROOT_STATS = REPO / "public" / "data" / "root-stats.json"
 
 HEADER_FONT = "SKR-HEAD1"
