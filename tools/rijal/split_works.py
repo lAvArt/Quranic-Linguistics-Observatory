@@ -12,6 +12,10 @@ and where the work gives them in a fixed form:
   qism              al-Isaba's four classes: 1 Companion by report, 2 child in
                     the Prophet's lifetime, 3 alive then but never met him,
                     4 listed as a Companion by mistake
+  known_as          the title over an entry whose name stands below it (al-Wafi)
+  kind              "gloss" (an entry of a list of nisbas or titles), "ref" (one
+                    name pointing to another), "event" (a year-book entry that
+                    names nobody); absent for a person
   teachers/students marked lists (Tarikh al-Islam) and the fixed sentence
                     "روى عن … روى عنه …" (al-Jarh wa-l-Taʿdil)
 
@@ -34,7 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from parse_tahdhib_kamal import (  # noqa: E402
-    BIRTH_RE, DEATH_RE, SIG, clean, dated, fold, paragraphs, parse_item, split_items,
+    BIRTH_RE, DEATH_RE, SIG, clean, dated, fold, paragraphs, parse_item, split_items, years_in,
 )
 
 REPO = Path(__file__).resolve().parents[2]
@@ -59,6 +63,41 @@ WORKS = {
     "wafayat": {"file": "0681IbnKhallikan.Wafayat*", "head": "title"},
     "tahdhib": {"file": "0852IbnHajarCasqalani.TahdhibTahdhib*", "head": "line"},
 }
+# The rest of the shelf (fetch_openiti.py): one person to an entry, the name on
+# the ### line or, where that holds only a number, opening the text ("auto").
+SHELF = {
+    # grading
+    "ijli": "0261AbuHasanCijli.*", "uqayli": "0322AbuJacfar*", "ibnhibban_thiqat": "0354IbnHibbanBusti.Thiqat*",
+    "ibnhibban_majruhin": "0354IbnHibbanBusti.Majruhin*", "ibnadi": "0365IbnCadi*", "ibnjawzi_ducafa": "0597IbnJawzi.*",
+    "mizan": "0748Dhahabi.Mizan*", "mughni": "0748Dhahabi.Mughni*", "diwan": "0748Dhahabi.Diwan*",
+    "lisan": "0852IbnHajarCasqalani.Lisan*", "ibnqutlubugha": "0879IbnQutlubugha*", "takmil": "0774IbnKathir.Takmil*",
+    # narrators of the hadith books
+    "kashif": "0748Dhahabi.Kashif*", "tadhhib": "0748Dhahabi.Tadhhib*", "mughultay": "0762Mughultay*",
+    "tajil": "0852IbnHajarCasqalani.Tacjil*", "rijalbukhari": "0398AbuNasr*", "rijalmuslim": "0428IbnManjuwayh*",
+    "taqyid": "0629IbnNuqta*", "dhayltaqyid": "0832TaqiFasi*",
+    # broken chains
+    "jamictahsil": "0761IbnKaykaldi*", "tuhfattahsil": "0826IbnCiraqi*",
+    # early layers, Companions
+    "khalifa": "0240IbnKhayyatCusfuri.Tabaqat*", "irshad": "0446AbuYacla*", "baghawi": "0317AbuQasim*",
+    "ibnmanda": "0395IbnManda*", "abunuaym_sahaba": "0430AbuNucaymIsbahani.Macrifat*",
+    # cities and regions
+    "misr": "0347IbnYunus*", "isbahan_shaykh": "0369AbuShaykh*", "andalus": "0403IbnFaradi*", "jurjan": "0427Sahmi*",
+    "isbahan": "0430AbuNucaymIsbahani.TarikhIsbahan*", "sila": "0578IbnBashkuwal*", "dubaythi": "0637IbnDubaythi*",
+    "irbil": "0637IbnMustawfi*", "naysabur": "0641Sarifini*", "ibnnajjar": "0643IbnNajjar*", "takmilasila": "0658IbnAbbar*",
+    "halab": "0660IbnCadim*",
+    # schools and disciplines
+    "hanabila": "0526IbnAbiYacla*", "dhaylhanabila": "0795IbnRajab*", "madarik": "0544QadiCiyad*",
+    "dibaj": "0799IbnFarhun*", "shaficiyya": "0771TajDinSubki*", "hanafiyya": "0775IbnAbiWafa*",
+    "qurra": "0748Dhahabi.MacrifaQurra*", "ghaya": "0833IbnJazari*", "mufassirin": "0945ShamsDin*",
+    "hilya": "0430AbuNucaymIsbahani.Hilyat*",
+    # later centuries
+    "mundhiri": "0656IbnCabdQawi*", "dhahabi_shuyukh": "0748Dhahabi.MucjamShuyukh*", "fawat": "0764IbnShakir*",
+    "wafi": "0764Safadi*", "durar": "0852IbnHajarCasqalani.Durar*", "daw": "0902Sakhawi*", "shadharat": "1089IbnCimad*",
+    "badrtalic": "1255Shawkani*",
+}
+WORKS.update({k: {"file": v, "head": "auto"} for k, v in SHELF.items()})
+# marks other than ### $ for a person
+MARK = {"ibnadi": re.compile(r"^### (\|{4})\s*(\d+\s*-.*)$")}
 ENTRY = re.compile(r"^### (\$BIO_(?:MAN|WOM)\$|\${1,2}(?!\$|B))\s*(.*)$")
 HEAD_NUM = re.compile(r"^\W*(\d+)\s*[-–]?\s*")
 RANGE = re.compile(r"\[\s*الوفاة\s*:\s*(\d+)\s*(?:-\s*(\d+))?\s*ه?ـ?\s*\]")
@@ -70,6 +109,34 @@ STOP = re.compile(
     r"أسلم|أسلمت|له|لها|كان|كانت|وكان|وكانت|مات|توفي|قتل|بايع|بايعت|وهو|وهي|هو|هي|من أهل|عداده|يروي|عن|كذا|"
     r"أحد|إحدى|ولد|قدم|كتب|حكى|وفد|صحابي|تابعي|مجهول|ثقة|اختلف|وحدث|ولي|في الصحابة|قلت|رأى|أورده|أخرجه|جاء|يعد|"
     r"ويقال|وقيل|يقال|قيل|يعرف|المعروف|صاحب)\s)")
+# In the short verdict books the judgement follows the name with no full stop.
+VERDICT = re.compile(
+    r"\s(?=(?:و?وثقه|و?ضعفه|و?تركه|و?كذبه|ضعيف|متروك|صدوق|صالح الحديث|منكر الحديث|مجهول|كذاب|لا يعرف|لا يدرى|ليس|كنيته|يكنى|"
+    r"يعد في|حديثه|روايته|فيه|بخبر|لم يصح|لا يصح|وعنه|وعن|بن أخي(?= [ء-ي]+ يروي)|شيخ(?= يروي)|له صحبة|يقال له|"
+    r"كوفي|كوفى|بصري|بصرى|مدني|مدنى|مكي|مكى|شامي|شامى|مصري|مصرى|واسطي|تابعي|تابعى)(?:\s|$))")
+NOISE = re.compile(r"\[[^\]\[]{0,14}\]|«\d+»|\(\s*[\dز]+\s*\)|\(ز\)|\bمكرر\b|\{[^}]{0,6}\}")
+# Only in the books of SHELF ----------------------------------------------------
+# al-Dhahabi's and Ibn Hajar's book sigla in brackets, whole or cut: "( خ عو )", "ت ) - ( صح )"
+SIGLA_IN = re.compile(rf"\(\s*(?:(?:{SIG}|صح|عو|خت|تم|سي|هـ|ه|\d+)[\s،,]*)+(?:\)|$)")
+SIGLA_CUT = re.compile(rf"^\W*(?:(?:{SIG}|صح|عو|خت|تمييز|تم|سي|عس|ز|ه|فع|أ|هب|كن|بخ|\d+)[\s،,]*)+[)،:-][\s)(-]*(?=[ء-ي])")
+# The year-books open with the date: "وفي ليلة الثالث من صفر توفي الشيخ …"
+DATE_LEAD = re.compile(r"^و?في(?:ها|\s)[^.]{0,150}?\b(?:توفي|توفيت|مات|ماتت|قتل|قتلت|استشهد|درج)\b\s*(?:إلى رحمة الله\s*(?:تعالى)?)?")
+YEAR_LEAD = re.compile(r"^و?فيها\b\s*،?\s*(?:أو في (?:التي|الماضية|التي قبلها|التي تليها|التي بعدها)[^،]*،\s*)?(?:على الصحيح\s*،?|أيضا\s*،?|تقريبا\s*،?|ظنا\s*،?)?\s*")
+YEARBOOK = {"mundhiri", "shadharat"}
+HONOUR = re.compile(
+    r"^(?:(?:ال(?:شيخ|شيخة|إمام|فقيه|فقيهة|قاضي|حافظ|أجل|أجلة|صالح|صالحة|أصيل|أصيلة|علامة|شريف|شريفة|سيد|أمير|عالم|زاهد|عابد|مقرئ|"
+    r"أديب|محدث|كبير|فاضل|ثقة|مسند|مسندة|معمر|معمرة|صدر|رئيس|خطيب|جليل|عدل|حاجب|وزير|مولى|كاتب|واعظ|حاج|عارف|بارع|مفتي|"
+    r"سلطان|ملك|سيدة|رضي|إمام|امام|كمال)|مولانا|شيخنا|سيدي)\s+)+(?=[ء-ي])")
+EVENT = re.compile(r"^(?:كان|كانت|وقع|وقعت|أخذ|أخذت|سار|غزا|حج|فتح|فتحت|ظهر|ظهرت|أمر|حصل|وصل|عزل|ولي|خرج|جاء|دخل|زلزلت|هبت|"
+                   r"استولى|نزل|قدم|عاد|جرى|جرت|ابتدئ|أمطرت|احترق|احترقت|غلا|اشتد|استهلت)\s")
+# In a shelf book a name runs on into these before any full stop.
+RUN_ON = re.compile(
+    r"\s(?=(?:ويعرف|ممن|مولده|ومولده|الماضي|الماضية|الآتي|الآتية|ولدت|ماتت|توفيت|وتوفي|سبط|شيخ يرو[يى]|يرو[يى]|ترو[يى]|بفتح|بضم|بكسر|"
+    r"وسكن|أصله|ويلقب|الملقب|لقبه|سمعت|أجاز|أجازت|نشأ|عرف|وعرف|المشهور|نقل|هكذا|نسبة|رحمه|المتوفى|قاله|وروى|وسمع|ودخل)\s)")
+TAIL = re.compile(r"(?:\s(?:يروى|يروي|شيخ|من|أو|بن|ابن|في|أخو|ولد|الذي|هو|وهو|أبو|رجل|كان|ثم|قديم|على|إلى))+$")
+XREF = re.compile(r"^(?:ال\S+|ابن \S+|أبو \S+|أبو \S+ ال\S+)\s*[:=]\s*(?:هو\s+)?([ء-ي]+\s+بن\s.+|أبو\s.+|عبد\s.+)$")
+DIGIT_YEAR = re.compile(r"(?:سنة|عام)\s*\(?\s*(\d{1,4})\b")
+BARE_YEAR = re.compile(r"^\w+[.،]?\s+(\d{2,3})\b")  # al-Kashif: "مات 236"
 JARH = re.compile(r"روى\s+عن\s+(?!ه\b)(.+?)(?=\sروى\s+عنه|\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sقال|\sيعد|$)")
 JARH_S = re.compile(r"روى\s+عنه\s+(.+?)(?=\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sأنا\s|\sقال|\sوقال|\sيعد|$)")
 
@@ -106,6 +173,85 @@ def with_century(d: dict, rng: list[int]) -> None:
         d["written"], d["year"], d["century_source"] = d["year"], fit[0], "layer heading"
     else:
         d["off_range"] = True
+
+
+def digits(paras: list[str], rx: re.Pattern, bare: bool) -> list[dict]:
+    """Years written in figures, which `dated` does not read."""
+    found = []
+    for p in paras:
+        for m in rx.finditer(p):
+            tail = p[m.start(): m.start() + 110]
+            other = (BIRTH_RE if rx is DEATH_RE else DEATH_RE).search(tail, m.end() - m.start())
+            tail = tail[: other.start()] if other else tail
+            y = DIGIT_YEAR.search(tail) or (BARE_YEAR.match(tail) if bare else None)
+            if y and 0 < int(y.group(1)) <= 1400:
+                found.append({"year": int(y.group(1)), "approx": False, "words": y.group(1), "said": clean(tail)})
+    return found
+
+
+SHORT_NAMES = {"ذو", "ذي", "حي", "حى", "ست", "أم", "ام", "مي", "جد", "عم", "قس", "أخ", "طي", "آق", "ود", "بر"}
+SIGLA_LONG = {"تمييز", "تميز", "بخ", "فع", "فه", "عب", "عه", "غا", "مب", "خت", "سي", "عس", "قد", "كد", "عخ", "كن", "فق", "تم", "صح"}
+
+
+def drop_sigla(full: str, first: set[str]) -> str:
+    """Leading sigla with no bracket to mark them: "ك س ف محمد بن …". They go
+    only if a word that opens names, or a nisba, follows."""
+    t = full.split(" ")
+    for i, w in enumerate(t[:9]):
+        core = re.sub(r"[^ء-ي]", "", w)
+        if core in first or core in ("أبو", "ابن", "أم", "ابو"):
+            return " ".join(t[i:])
+        if len(core) > 2 and core not in SIGLA_LONG or core in SHORT_NAMES:
+            # the figure 1 read as an alif: "اعبد الله", "اأبو الشماخ"
+            if core[0] == "ا" and (core[1:] in first or core[1:] == "أبو"):
+                t[i] = core[1:]
+            return " ".join(t[i:])
+    return full
+
+
+def shelf_name(work: str, full: str, lines: list[str], first: set[str], section: list[str]) -> tuple[str, str, str | None, str | None]:
+    """name, header, kind and known_as of an entry in one of the SHELF books."""
+    kind = known = None
+    full = re.sub(r"\s+", " ", SIGLA_CUT.sub("", SIGLA_IN.sub(" ", full))).strip()
+    full = drop_sigla(full, first)
+    if work in YEARBOOK:
+        short = DATE_LEAD.sub("", full, count=1).strip(" ،")
+        short = YEAR_LEAD.sub("", short, count=1).strip(" ،")
+        if EVENT.match(short):
+            kind = "event"
+        base = HONOUR.sub("", short)
+    else:
+        base = HONOUR.sub("", full)
+    if work in ("wafi", "fawat") and lines:
+        below = clean(next((p for p in paragraphs(lines) if re.search(r"[ء-ي]", p)), ""))
+        lead = STOP.split(re.split(r"[.،؛:\[]", below)[0] + " ")[0].strip()
+        if re.search(r"\s(?:بن|ابن|بنت)\s", lead) and lead.split()[0] in first:
+            known, base = full, below
+    x = XREF.match(base.strip(" ."))
+    if x and len(base) < 90:
+        kind, known, base = "ref", re.split(r"[:=]", base)[0].strip(), x.group(1)
+    w = base.split(" ")[0]
+    if w.startswith("و") and w not in first and w[1:] in first:  # Khalifa's lists: "وعروة بن مضرس"
+        base = base[1:]
+    if work == "hanafiyya" and section and re.match(r"كتاب (?:الأنساب|الألقاب|من عرف)", section[0]):
+        kind = "gloss"
+    segs = [x.strip() for x in re.split(r"[.،؛:\[]", re.split(r"\.\s", base)[0])]
+    name = segs[0]
+    if work in YEARBOOK and not re.search(r"\sبن\s", name):
+        # "الرماني، شيخ العربية، أبو الحسن علي بن عيسى": the name proper comes later
+        for t in segs[1:4]:
+            t = HONOUR.sub("", t)
+            if re.search(r"\sبن\s", STOP.split(t + " ")[0]) and not re.match(r"(?:و|عن|سمع|روى|أخو|والد|صاحب|ابن)", t):
+                known, name = name, t
+                break
+    name = STOP.split(name + " ")[0]
+    name = VERDICT.split(name + " ")[0]
+    name = RUN_ON.split(name + " ")[0]
+    name = re.sub(r"\s\d+(?=\s|$)", "", re.sub(r"[()\"/]", " ", name))
+    name = TAIL.sub("", re.sub(r"\s+", " ", name).strip(" -"))
+    if kind == "event":
+        name = ""
+    return name, full, kind, known
 
 
 def first_words() -> set[str]:
@@ -153,7 +299,7 @@ def split(work: str) -> str:
     sections: dict[int, str] = {}
     qism = None
     for line in path.read_text(encoding="utf-8").splitlines():
-        m = ENTRY.match(line)
+        m = MARK.get(work, ENTRY).match(line)
         if m:
             cur = {"female": m.group(1) in ("$$", "$BIO_WOM$"), "head": m.group(2), "lines": [],
                    "page": page, "section": [sections[k] for k in sorted(sections)], "qism": qism}
@@ -189,6 +335,18 @@ def split(work: str) -> str:
             head += " " + re.sub(r"^#\s*", "", lines.pop(0))
             while lines and lines[0].startswith("~~"):
                 head += " " + lines.pop(0)[2:]
+        elif cfg["head"] == "auto":
+            while lines and lines[0].startswith("~~"):
+                head += " " + lines.pop(0)[2:]
+            head = NOISE.sub(" ", clean(head))
+            if len(re.findall(r"[ء-ي]", re.sub(SIG, "", head))) < 4:  # a number, perhaps sigla: the name is below
+                while lines and not re.search(r"[ء-ي]", clean(lines[0])):
+                    lines.pop(0)
+                if lines:
+                    head += " " + re.sub(r"^(?:#|~~)\s*", "", lines.pop(0))
+                while lines and lines[0].startswith("~~"):
+                    head += " " + lines.pop(0)[2:]
+            head = re.sub(r"\s+", " ", NOISE.sub(" ", head)).strip()
         head = clean(head)
         rng = RANGE.search(head)
         full = clean(RANGE.sub(" ", head))
@@ -198,7 +356,7 @@ def split(work: str) -> str:
         full = re.sub(r"^[^ء-ي]+", "", full)
         if not full and lines:  # a number alone on the ### line
             full = re.sub(r"^[^ء-ي]+", "", clean(paragraphs(lines)[0]))
-        full, sigla = bare_name(full) if work in ("tarikhislam", "tahdhib", "tadhkira", "jarh") else (full, [])
+        full, sigla = bare_name(full) if work in ("tarikhislam", "tahdhib", "tadhkira", "jarh") or cfg["head"] == "auto" else (full, [])
         if cfg["head"] == "title":
             # "جبير بن النعمان" as title, "بن أمية." opening the text
             for p in paragraphs(lines)[:4]:
@@ -206,16 +364,37 @@ def split(work: str) -> str:
                 if re.match(r"(?:بن|بنت|ابن)\s", p):
                     full = re.sub(r"\s+(?:بن|بنت)$", "", full.rstrip(" .")) + " " + re.split(r"[.،]", p)[0]
                     break
-        full = re.sub(r"\s\d+(?=\s)", "", full)
-        name = STOP.split(re.split(r"[.،:\[]", full)[0] + " ")[0].strip()
+        kind = known = None
+        if cfg["head"] == "auto":
+            name, full, kind, known = shelf_name(work, full, lines, first, e["section"])
+            whole = full
+        else:
+            if work == "tahdhib":  # "الأربعة أحمد بن خالد": the figure 4 before it is already gone
+                full = BOOKS_LEAD.sub("", re.sub(r"^(?:قد|عس|سي|كد|ق|س|ز)\s+(?:(?:ق|س|ت|د)\s+)*(?=[ء-ي]{2})", "", full))
+            whole, full = full, re.sub(r"\s\d+(?=\s)", "", full)
+            name = STOP.split(re.split(r"[.،:\[]", full)[0] + " ")[0].strip()
         paras = [clean(p) for p in paragraphs([l for l in lines if not re.match(r"^#( ---|~:)", l)])]
-        body = "\n".join(p for p in ([full] if cfg["head"] != "title" else []) + paras if p)
+        body = "\n".join(p for p in ([whole] if cfg["head"] != "title" else []) + paras if p)
         rec = {"id": "", "work": work, "num": num, "vol": e["page"][0], "page": e["page"][1] + 1,
                "female": e["female"], "sigla": sigla, "name": name, "header": full[:300], "section": e["section"]}
         nz = NAZIL.search(body[:600])
         rec["nazil"] = nz.group(1) if nz else None
         scan = body.split("\n")
         rec["deaths"], rec["births"] = dated(scan, DEATH_RE)[:8], dated(scan, BIRTH_RE)[:4]
+        for side, rx in (("deaths", DEATH_RE), ("births", BIRTH_RE)):
+            have = {d["year"] for d in rec[side]}
+            rec[side] += [d for d in digits(scan, rx, work == "kashif")[:4] if d["year"] not in have]
+        if cfg["head"] == "auto":
+            if kind:
+                rec["kind"] = kind
+            if known:
+                rec["known_as"] = known
+            if work in YEARBOOK and e["section"] and kind != "event":
+                ys = [y for y, *_ in years_in(e["section"][-1])]
+                if ys and ys[0] > 9:
+                    rec["death_range"] = [ys[0], ys[0]]
+                    for d in rec["deaths"]:
+                        with_century(d, rec["death_range"])
         if rng:
             rec["death_range"] = [int(rng.group(1)), int(rng.group(2) or rng.group(1))]
             for d in rec["deaths"]:
@@ -237,7 +416,8 @@ def split(work: str) -> str:
             stats[k] += bool(rec.get(k))
         stats["relations"] += len(rec.get("teachers", [])) + len(rec.get("students", []))
         stats["women"] += rec["female"]
-        stats["no name"] += not name
+        stats["no name"] += not name and kind != "event"
+        stats[kind or "person"] += 1
         stats["long name"] += len(name) > 120
     OUT.mkdir(parents=True, exist_ok=True)
     with (OUT / f"{work}.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
@@ -251,9 +431,11 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--work", choices=list(WORKS))
+    ap.add_argument("--shelf", action="store_true", help="only the books of SHELF")
     args = ap.parse_args()
-    todo = [args.work] if args.work else list(WORKS)
-    with Pool(min(5, len(todo))) as pool:
+    todo = [args.work] if args.work else list(SHELF) if args.shelf else list(WORKS)
+    todo.sort(key=lambda w: -next(SRC.glob(WORKS[w]["file"])).stat().st_size)  # the long books first
+    with Pool(min(8, len(todo))) as pool:
         for line in pool.imap_unordered(split, todo):
             print(line, flush=True)
 

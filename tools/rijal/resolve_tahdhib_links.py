@@ -39,6 +39,8 @@ from link_taqrib_hkg import fold  # noqa: E402
 REPO = Path(__file__).resolve().parents[2]
 D = REPO / ".rijal-sources" / "derived"
 KUNYA = {"ابو", "ابي", "ابا", "ام"}
+# "أمها أم سلمة", "مولى أم هانئ": someone else's kunya
+OTHERS = {"امها", "وامها", "امه", "وامه", "مولي", "مولاه", "اخت", "اخو", "زوج", "زوجه", "امراه", "ابن", "بنت", "ابنه"}
 SON = {"بن", "ابن", "بنت", "ابنه"}
 # Imams whom the lists name by title alone.
 TITLES = {
@@ -79,6 +81,8 @@ def person(name: str) -> dict:
             i += 1
         else:
             break
+    # "الحسين" and "حسين" are one name
+    chain = [t[2:] if t.startswith("ال") and len(t) > 4 and " " not in t else t for t in chain]
     return {"kunya": kunya, "chain": chain, "words": {t for t in toks[i:] if len(t) > 3}}
 
 
@@ -129,7 +133,7 @@ def entry_person(r: dict) -> dict:
     toks = head.split()
     kunyas = {p["kunya"]} if p["kunya"] else set()
     for i, t in enumerate(toks[:-1]):
-        if t in ("ابو", "ام") and (i == 0 or toks[i - 1] not in SON):
+        if t in ("ابو", "ام") and (i == 0 or toks[i - 1] not in SON and not (t == "ام" and toks[i - 1] in OTHERS)):
             n = 3 if toks[i + 1] in ("عبد", "عبيد") and i + 2 < len(toks) else 2
             kunyas.add(t + " " + " ".join(toks[i + 1:i + n]))
     words = p["words"] | {t for t in toks if t.startswith("ال") and len(t) > 3}

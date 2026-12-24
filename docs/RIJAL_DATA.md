@@ -16,6 +16,12 @@ produced, how much it can be trusted, and how public corrections will work.
 | al-Mizzi, **تهذيب الكمال** (OpenITI `0742Mizzi.TahdhibKamal.Shamela0003722-ara1`) | 8,645 narrators of the Six Books; 158,511 listed teachers and students with the books that hold each link | digital text | OpenITI CC BY-NC-SA 4.0 |
 | al-Dhahabi, **تاريخ الإسلام** (OpenITI) | 30,537 biographies, each under the decade or year of death; marked teacher/student lists | digital text | OpenITI CC BY-NC-SA 4.0 |
 | OpenITI, twelve more works | Taqrib (8,522), Tahdhib al-Tahdhib (12,281), al-Isaba (12,303, in Ibn Hajar's four classes), Usd al-Ghaba (7,715), al-Istiʿab (3,612), Tabaqat Ibn Saʿd (4,724), al-Jarh wa-l-Taʿdil (18,097), al-Tarikh al-Kabir (13,958), Tarikh Baghdad (7,838), Tarikh Dimashq (9,641), Tadhkirat al-Huffaz (1,176), Wafayat al-Aʿyan (946) | digital text | OpenITI CC BY-NC-SA 4.0 |
+| OpenITI, 79 more works (`fetch_openiti.py --list`) | grading (Mizan, Lisan, Mughni, Diwan, Ibn ʿAdi, ʿUqayli, Ibn Hibban's Thiqat and Majruhin, ʿIjli …), narrators of the hadith books (Kashif, Tadhhib, Mughultay …), city histories (Isbahan, Jurjan, Misr, Halab, al-Andalus …), schools (Hanafi, Maliki, Shafiʿi, Hanbali, readers, exegetes), later centuries (Wafi, Durar, Dawʾ, Shadharat, Badr al-Taliʿ); 24.2 M words, 56 split into 201,692 entries | digital text | OpenITI CC BY-NC-SA 4.0 |
+
+Left out on purpose: modern works still in copyright (al-Zirikli, Kahhala,
+al-Khuʾi) and texts OpenITI marks as uncorrected OCR. The Shiʿi rijal works
+(al-Najashi, al-Tusi, al-Kashshi, al-ʿAllama al-Hilli, Ibn Dawud) are in OpenITI
+but not downloaded: whether to include them is an open question for the project.
 
 Not used: the Shamela desktop installer ISO (`shamela-win-1448.11.iso`). It
 holds the application and catalog, its data archive is encrypted, and the book
@@ -111,8 +117,8 @@ in vol. 18, so a number can occur twice: the second gets the id suffix `-2`.
 
 `resolve_tahdhib_links.py` turns names into people. Al-Mizzi usually lists a
 relation twice, under the student and under the teacher, so a relation is
-**`both`** only when each side names the other. 68,635 relations: 33,554 `both`
-(tier S), 35,081 `one_sided` (one person fits, no mirror listing: tier B). About
+**`both`** only when each side names the other. 69,274 relations: 34,508 `both`
+(tier S), 34,766 `one_sided` (one person fits, no mirror listing: tier B). About
 16 % of listed names stay ambiguous and 20 % fit nobody in the book (mostly
 people with no entry in it). Two checks the matching never sees:
 
@@ -120,11 +126,11 @@ people with no entry in it). Two checks the matching never sees:
 | --- | --- | --- |
 | `both`, with Six Books sigla | 0.7 % | 94 % |
 | `both` | 0.9 % | 79 % |
-| `one_sided` | 2.7 % | 55 % |
-| random pairs | 21.5 % | 4 % |
+| `one_sided` | 2.7 % | 54 % |
+| random pairs | 21.6 % | 4 % |
 
 (A relation without sigla is not in the Six Books, so its absence from the
-isnads says little.) 7,367 entries link to Taqrib, which abridges this book in
+isnads says little.) 7,403 entries link to Taqrib, which abridges this book in
 the same order; where both give a death year, 1,717 of 1,950 agree within a year
 and another 79 in the last two digits.
 
@@ -138,27 +144,98 @@ century (`century_source: "layer heading"`). A year outside its heading is
 marked `off_range` and not used: it is often someone else's death, or a report
 al-Dhahabi rejects.
 
-`link_works.py` links them to a backbone of 13,353 people (Tahdhib al-Kamal +
-Siyar). Names alone were tested first against death years held back from the
-matching: long, specific names (score 8+) agree in 96 %, middling ones 65 %,
-short ones 33 %. So every link carries a grade: 9,460 `dated` (years agree
-too), 4,760 `name` (score 8+), 15,979 `weak` (short name, no year to compare:
+`link_works.py` links them to a backbone of 13,086 people (Tahdhib al-Kamal +
+Siyar; 247 pairs whose short names hid that they were one person were joined by
+their shared teachers and students). Names alone were tested first against death
+years held back from the matching: long, specific names (score 8+) agree in
+96 %, middling ones 67 %, short ones 34 %. So every link carries a grade: 10,456
+`dated` (years agree too), 4,381 `name` (score 8+), 16,461 `weak` (short name, no year to compare:
 tier C, a proposal for review, **not** to be shown as fact). A year that agrees
 only with a decade is softer evidence than an exact one. 26 `dated` and `name`
 links read by eye (2026-12-25) were all right.
 
+`link_by_company.py` settles 4,330 of the weak or open links of Tarikh al-Islam
+and al-Jarh by the teachers and students the entry shares with one candidate and
+not with his namesakes, a rare name counting for more. On entries with a year,
+which the score never saw, strong matches are right in 98.6 %, middling ones in
+about 95 %.
+
+### The rest of the shelf → entries, people
+
+`split_works.py --shelf` (27 s) splits 56 more books. Entries that are not
+people are marked in `kind`: `gloss` (lists of nisbas and titles), `ref` (one name
+pointing to another), `event`. The year-books (al-Mundhiri, Shadharat) take the
+death year from their heading (`death_range`); years in figures are read too.
+The other 23 books have no mark per person and are not split.
+
+`link_shelf.py` links them with the same matcher, plus the years each book
+covers, plus **order**: Tahdhib al-Tahdhib, al-Kashif, al-Tadhhib and Mughultay
+follow Tahdhib al-Kamal's order, so an entry between two linked neighbours can
+only be someone who stands between them. Name and position alone, tested on
+death years held back, agree in 93–97 % (Mughultay 89 %: he quotes many years
+that belong to others); 26 of 26 read by eye were right. Links: 13,417 `dated`,
+4,869 `name`, 14,549 `order`, 23,527 `weak` (review only). 10,368 of the backbone's
+people are found with a usable grade. Books on the 8th century AH onward (Durar,
+Dawʾ, al-Badr al-Taliʿ) hardly touch the backbone, which ends with al-Dhahabi:
+their people are new, and still need joining to each other.
+
+### Names → people: who heard from whom, beyond Tahdhib al-Kamal
+
+`resolve_names.py` (45 s) resolves the 360,067 names in the lists of Tahdhib
+al-Kamal, Siyar, Tarikh al-Islam and al-Jarh. Result: 150,836 relations
+(`relations.jsonl`), 81,562 of them not in Tahdhib al-Kamal, 40,496 in two or
+more works. Each says how it was settled; each rule was run alone and compared
+with the person the isnads or Tahdhib al-Kamal point to:
+
+| `how` | relations | rule | right | tier |
+| --- | --- | --- | --- | --- |
+| `both` | 45,708 | each side names the other | 98.2 % | S |
+| `known` | 11,539 | fits exactly one person already linked by the isnads or Tahdhib al-Kamal | (is the yardstick) | S |
+| `name` | 64,417 | full enough name, one person fits | 95.2 % | B |
+| `fuller` | 7,947 | short in Siyar, spelled out by the model that read it | 96.1 % | B |
+| `usual` | 21,225 | short name that means one person in 90 % or more of settled cases | 98.7 % | B |
+
+Not settled: 31 % of the names in Tarikh al-Islam and al-Jarh, 20 % in Siyar
+(several people fit, or nobody has an entry); `names-open.tsv` lists them by
+frequency. Random samples read by eye had 1 or 2 wrong or doubtful in 58; the
+cause of each was fixed, and no new sample has been read since.
+
+### Verdicts: who graded whom (الجرح والتعديل)
+
+`extract_verdicts.py` (8 s, no model) takes only fixed wordings: "وثقه ابن معين",
+"قال أبو حاتم: صدوق", "سألت أبي عنه فقال …", the author's own word in al-ʿIjli,
+al-Kashif, al-Mughni and al-Diwan, and Ibn Hibban's listing in his Thiqat (no
+step: he lists men he does not know). 78,280 verdicts from 23 books, each with
+critic, wording, quote and a step from 4 (ثقة ثبت) to -5 (كذاب). The step is ours,
+the words are the critic's; show the words. 36,001 rest on a usable link, for
+6,410 people, 3,220 of them graded by three critics or more.
+
+- 40 random verdicts read against their context: all right.
+- One critic on one person, quoted in two books: same side in 97.6 % of 22,007
+  pairs. The differences looked at were real: Ibn Maʿin and al-Nasaʾi gave more
+  than one opinion, or an abridgement kept half of "يكتب حديثه ولا يحتج به".
+- Against Ibn Hajar's own grade in Taqrib, the mean step of the critics falls
+  steadily: ثقة ثبت 3.00, ثقة 2.75, صدوق 1.65, صدوق له أوهام 0.98, لين الحديث -0.59,
+  ضعيف -1.89, متروك -3.02.
+
+It does not read verdicts in free prose, and a book quoting an earlier one is
+not a second witness: count critics, not quotations.
+
+Run order: `resolve_tahdhib_links` → `link_works` → (`link_by_company`,
+`link_companions`, `link_shelf`) → (`resolve_names`, `extract_verdicts`).
+
 ### The three Companion dictionaries → each other
 
 `link_companions.py` links al-Isaba, Usd al-Ghaba and al-Istiʿab, since most of
-their people are in no other work: 14,973 people, 1,785 of them in all three
-books and 3,131 in two. "See under …" pointers in al-Isaba are left out. Two
+their people are in no other work: 14,857 people, 1,835 of them in all three
+books and 3,147 in two. "See under …" pointers in al-Isaba are left out. Two
 tests from outside the matching: Ibn al-Athir marks the entries he found in
 al-Istiʿab with ب, and 96 % of the Usd entries linked to it carry the sign (51 %
 of all signed entries do); going round the three books returns to the same person in
-98.7 % of cases. 506 people rest on an `only` link (a short name that is unique
-in both books), which is weaker: 87.5 % on the first test. The linker finds
+98.7 % of cases. 516 people rest on an `only` link (a short name that is unique
+in both books), which is weaker: 87.6 % on the first test. The linker finds
 about two thirds of the entries marked ب, so many people counted in one book are
-in another under a different spelling. Do not read 14,973 as a count of
+in another under a different spelling. Do not read 14,857 as a count of
 Companions: al-Isaba's classes 3 and 4 are people who were not.
 
 ### Concordance → rows
@@ -303,8 +380,12 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 
 - Concordance: take headword vowels from the corpus, and settle the 59 verses
   marked both ك and م.
-- Resolve the teacher/student *names* in Siyar, Tarikh al-Islam (85,271) and
-  al-Jarh wa-l-Taʿdil (48,057) to people, as done for Tahdhib al-Kamal.
+- One person, many books, no backbone entry: join the people who are only in
+  the weak-narrator books (Mizan, Lisan, Ibn ʿAdi …), the city histories and the
+  later centuries (Durar, Dawʾ, Shadharat, Wafi) to each other.
+- The 23 books without a mark per person (Ibn Maʿin's Tarikh, Ahmad's ʿIlal, the
+  Suʾalat, Khalifa's Tarikh, al-Fasawi, Ibn Makula, al-Ansab …).
+- Whether to include the Shiʿi rijal works (§1).
 - A backbone for the later scholars of Tarikh al-Islam who are in neither
   Tahdhib al-Kamal nor Siyar. The Companions now have theirs (`companions.jsonl`);
   the third of ب entries still unlinked needs spelling variants.

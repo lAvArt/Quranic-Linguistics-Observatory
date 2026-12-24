@@ -52,6 +52,16 @@ def years(ds: list[dict]) -> list[int]:
     return [d["year"] for d in ds if not d.get("partial") and not d.get("off_range") and d["year"] > 10]
 
 
+def trusted(ys: list[int], tabaqa: int | None) -> list[int]:
+    """Drop a year that lost its century ("98" beside 198) and one that cannot
+    belong to the person's layer in Taqrib."""
+    ys = [y for y in ys if not (y < 100 and any(z > y and (z - y) % 100 in (0, 1, 99) for z in ys))]
+    if tabaqa:
+        lo, hi = LAYER[tabaqa]
+        ys = [y for y in ys if lo <= y <= hi]
+    return ys
+
+
 def backbone() -> list[dict]:
     tk, siyar = load("tahdhib-kamal.jsonl"), load("siyar-entries.jsonl")
     taq = {t["id"]: t for t in load("taqrib-reconciled.jsonl")}
@@ -72,7 +82,9 @@ def backbone() -> list[dict]:
         t = taq.get(link.get("taqrib"), {})
         s = by_taq.get(link.get("taqrib"))
         used.add(s)
-        ys = years(r["deaths"]) + ([t["death"]["year"]] if t.get("death") else [])
+        ys = trusted(years(r["deaths"]) + ([t["death"]["year"]] if t.get("death") else []), t.get("tabaqa"))
+        dy = ((facts.get(s) or {}).get("death") or {}).get("year")
+        ys = ys or ([dy] if dy else [])  # al-Nakha'i: layer 5, yet he died in 96
         people.append({"person": r["id"], "tk": r["id"], "taqrib": link.get("taqrib"), "hkg": link.get("hkg"),
                        "siyar": s, "name": r["name"], "header": r["header"], "tabaqa": t.get("tabaqa"),
                        "years": ys, "female": r["female"]})
@@ -122,16 +134,32 @@ LAYER = {1: (0, 125), 2: (50, 125), 3: (70, 145), 4: (90, 160), 5: (105, 175), 6
 
 _B: list[tuple[dict, dict]] = []
 _IDX: dict[str, list[int]] = {}
+_IDX2: dict[tuple[str, str], list[int]] = {}
 
 
 def index(ppl: list[dict]) -> None:
-    global _B, _IDX
+    global _B, _IDX, _IDX2
     _B = [(p, entry_person(p)) for p in ppl]
     idx: dict[str, list[int]] = defaultdict(list)
     for i, (_, e) in enumerate(_B):
         if e["chain"]:
             idx[e["chain"][0]].append(i)
     _IDX = idx
+    two: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for i, (_, e) in enumerate(_B):
+        c = e["chain"]
+        for x in set(c[1:]) or {""} if c else ():
+            two[c[0], x].append(i)
+    _IDX2 = two
+
+
+def pool(e: dict) -> list[int]:
+    """Everyone score() could accept: the same ism and another name of the line
+    in common, or no other name on one of the two sides."""
+    c = e["chain"]
+    if len(c) < 2:
+        return _IDX.get(c[0], []) if c else []
+    return sorted({i for x in {*c[1:], ""} for i in _IDX2.get((c[0], x), ())})
 
 
 def init() -> None:
@@ -160,7 +188,7 @@ def layer_clash(r: dict, p: dict) -> bool:
 
 def candidates(r: dict, e: dict, early: bool) -> list[tuple[float, int]]:
     out = []
-    for i in _IDX.get(e["chain"][0], []):
+    for i in pool(e):
         p, q = _B[i]
         if p["female"] != r["female"] or early and p["years"] and min(p["years"]) > 120:
             continue
@@ -212,12 +240,19 @@ def link(r: dict, early: bool, st: Counter, bands: Counter) -> dict | None:
     return {"id": r["id"], "person": p["person"], "grade": grade, "score": round(base, 1), "margin": round(lead(d), 1)}
 
 
-def run(work: str) -> tuple[str, list[dict], Counter, Counter]:
+PART = 3000
+
+
+def run(job: tuple[str, int]) -> tuple[str, list[dict], Counter, Counter]:
+    work, k = job
     st: Counter = Counter()
     bands: Counter = Counter()
-    recs = load(f"works/{work}.jsonl")
+    recs = load(f"works/{work}.jsonl")[k * PART:(k + 1) * PART]
     st["people"] = len(recs)
-    out = [l for r in recs if (l := link(r, work in COMPANIONS, st, bands))]
+    return work, [l for r in recs if (l := link(r, work in COMPANIONS, st, bands))], st, bands
+
+
+def one_each(out: list[dict], st: Counter) -> list[dict]:
     # One backbone person cannot be two entries of one work: keep the best.
     best: dict[str, dict] = {}
     for l in out:
@@ -225,7 +260,7 @@ def run(work: str) -> tuple[str, list[dict], Counter, Counter]:
         if o is None or (l["grade"] == "dated", l["score"]) > (o["grade"] == "dated", o["score"]):
             best[l["person"]] = l
     st["second entry for the same person"] = len(out) - len(best)
-    return work, list(best.values()), st, bands
+    return list(best.values())
 
 
 def join_siyar(ppl: list[dict]) -> int:
@@ -248,11 +283,71 @@ def join_siyar(ppl: list[dict]) -> int:
     return n
 
 
+def join_by_company(ppl: list[dict]) -> tuple[int, Counter]:
+    """What join_siyar leaves apart because the names are short ("علي بن
+    الجعد"): one person if the teacher and student lists agree, the names
+    run in one line, and the dates are possible. Shared teachers alone are not enough:
+    a common name with common teachers also matches men centuries apart. The
+    books may differ by some years (Salih b. Kaysan: 140 or 145), so up to 25
+    are allowed when both state one."""
+    from company import SIDES, Company, backbone_lists, siyar_facts
+    tk = {r["id"]: r for r in load("tahdhib-kamal.jsonl")}
+    facts = siyar_facts()
+
+    def near(p: dict, e: dict, q: dict, f: dict) -> bool:
+        k = min(len(e["chain"]), len(f["chain"]))
+        gap = min((abs(x - y) for x in p["years"] for y in q["years"]), default=None)
+        if k < 2 or e["chain"][:2] != f["chain"][:2] or layer_clash({"_years": p["years"]}, q):
+            return False
+        if e["chain"][:k] != f["chain"][:k]:
+            # "زريق" or "رزيق" further up: only with the same year and nearly
+            # the same list (true pairs share 3+ per name, namesakes under 2.8)
+            size = sum(map(len, mine[p["person"]].values()))
+            return gap is not None and gap <= 2 and c.shared(mine[p["person"]], q["person"])[0] >= 3 * size > 0
+        if gap is not None:
+            return gap <= 25
+        # nobody in Tahdhib al-Kamal died later than this
+        return not p["years"] or max(p["years"]) <= 330
+
+    side_a = [p for p in ppl if p["tk"] and not p["siyar"]]
+    alone = [p for p in ppl if not p["tk"]]
+    index(side_a)
+    c = Company(backbone_lists(side_a, tk, {}))
+    mine = backbone_lists(alone, tk, facts)
+    found, test = [], Counter()
+    for p in alone:
+        e = entry_person(p)
+        if not e["chain"]:
+            continue
+        got = []
+        for i in pool(e):
+            q, f = _B[i]
+            if q["female"] == p["female"] and near(p, e, q, f):
+                got.append((c.shared(mine[p["person"]], q["person"])[0], q))
+        got.sort(key=lambda x: -x[0])
+        if not got or got[0][0] < 14 or len(got) > 1 and got[0][0] - got[1][0] < 4:
+            continue
+        q = got[0][1]
+        test[min((abs(x - y) for x in p["years"] for y in q["years"]), default=None)] += 1
+        found.append((got[0][0], p, q))
+    n = 0
+    for _, p, q in sorted(found, key=lambda x: -x[0]):
+        if not q["siyar"]:
+            q["siyar"], p["merged"] = p["siyar"], True
+            q["years"] = q["years"] or p["years"]
+            n += 1
+    return n, test
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ppl = backbone()
     n = join_siyar(ppl)
     ppl = [p for p in ppl if not p.get("merged")]
+    m, test = join_by_company(ppl)
+    ppl = [p for p in ppl if not p.get("merged")]
+    print(f"joined by shared teachers and students: {m:,}; years between the two books: "
+          f"{sorted(test.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))}")
     with (D / "backbone.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
         for p in ppl:
             fh.write(json.dumps(p, ensure_ascii=False) + "\n")
@@ -260,13 +355,21 @@ def main() -> None:
           f"{sum(bool(p['siyar']) for p in ppl):,} in Siyar, {sum(bool(p['tk'] and p['siyar']) for p in ppl):,} in both, "
           f"{n:,} of them joined here)")
     links, bands = [], Counter()
-    with Pool(6, initializer=init) as pool:
-        for work, out, st, b in pool.imap_unordered(run, WORKS, chunksize=1):
-            links += out
+    raw: dict[str, list[dict]] = defaultdict(list)
+    stats: dict[str, Counter] = defaultdict(Counter)
+    size = {w: sum(1 for _ in (D / f"works/{w}.jsonl").open(encoding="utf-8")) for w in WORKS}
+    jobs = [(w, k) for w in WORKS for k in range((size[w] + PART - 1) // PART)]
+    with Pool(8, initializer=init) as procs:
+        for work, out, st, b in procs.imap_unordered(run, jobs, chunksize=1):
+            raw[work] += out
+            stats[work] += st
             bands += b
-            print(f"{work:12} {st['people']:6,} people: " + ", ".join(
-                f"{k} {st[k]:,}" for k in ("dated", "name", "weak", "ambiguous", "dates clash", "not in backbone",
-                                           "second entry for the same person") if st[k]), flush=True)
+    for work in WORKS:
+        st = stats[work]
+        links += one_each(raw[work], st)
+        print(f"{work:12} {st['people']:6,} people: " + ", ".join(
+            f"{k} {st[k]:,}" for k in ("dated", "name", "weak", "ambiguous", "dates clash", "not in backbone",
+                                       "second entry for the same person") if st[k]), flush=True)
     with (D / "links-works.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
         for l in links:
             fh.write(json.dumps(l, ensure_ascii=False) + "\n")
