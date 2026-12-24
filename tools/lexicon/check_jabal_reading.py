@@ -39,6 +39,39 @@ THRESHOLD = 0.9
 _DIAC = re.compile(r"[\u0610-\u061a\u064b-\u065f\u0670\u0640]")
 
 
+def load_entries() -> list[tuple[str, dict]]:
+    """Every entry with the file it came from. An entry cut off at its page
+    group (`continues: true`) is replaced by its whole re-reading in
+    long-pNNNN.jsonl, matched by page and root. The core meaning and the
+    dictionary quotation, which the cut never touched, stay as first read when
+    the re-reading has the same letters or runs on past them: the first reading
+    keeps more vowel marks."""
+    out: list[tuple[str, dict]] = []
+    whole: dict[tuple, tuple[str, dict]] = {}
+    for f in sorted(EXTRACTED.glob("*.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            e = json.loads(line)
+            if f.stem.startswith("long-"):
+                whole[int(e["page"]), tuple(e["roots"])] = (f.stem, e)
+            else:
+                out.append((f.stem, e))
+    merged = []
+    for stem, e in out:
+        new = whole.pop((int(e["page"]), tuple(e["roots"])), None) if e.get("continues") else None
+        if new:
+            a, b = " ".join(words(e["core_meaning"])), " ".join(words(new[1]["core_meaning"]))
+            if a and b.startswith(a):
+                new[1]["core_meaning"] = e["core_meaning"]
+            if words(e["lexicon_quote"]) == words(new[1]["lexicon_quote"]):
+                new[1]["lexicon_quote"] = e["lexicon_quote"]
+        merged.append(new or (stem, e))
+    if whole:
+        print(f"re-readings that match no cut-off entry: {sorted(whole)}")
+    return merged
+
+
 def words(text: str) -> list[str]:
     text = _DIAC.sub("", text or "")
     text = re.sub("[أإآٱ]", "ا", text).replace("ى", "ي").replace("ة", "ه")
@@ -80,19 +113,18 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     total = flagged = 0
     hit = n = 0
-    for f in sorted(EXTRACTED.glob("*.jsonl")):
-        for line in f.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            e = json.loads(line)
-            s, k, misses = score(e)
-            total += 1
-            hit += round(s * k)
-            n += k
-            if s < THRESHOLD:
-                flagged += 1
-                print(f"{f.stem} {e.get('header')} p{e.get('page')}: {s:.2f} of {k} words; "
-                      f"missing {misses[:6]}")
+    cut = 0
+    for stem, e in load_entries():
+        cut += bool(e.get("continues"))
+        s, k, misses = score(e)
+        total += 1
+        hit += round(s * k)
+        n += k
+        if s < THRESHOLD:
+            flagged += 1
+            print(f"{stem} {e.get('header')} p{e.get('page')}: {s:.2f} of {k} words; "
+                  f"missing {misses[:6]}")
+    print(f"still cut off: {cut}")
     print(f"\n{total} entries; words found in text layer: {hit}/{n} "
           f"({100*hit/max(n,1):.1f}%); {flagged} entries below {THRESHOLD:.0%}")
 

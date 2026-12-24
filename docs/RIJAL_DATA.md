@@ -13,7 +13,9 @@ produced, how much it can be trusted, and how public corrections will work.
 | al-Dhahabi, **سير أعلام النبلاء** (Risala ed., al-Arnaʾūṭ et al., 1985) via OpenITI `0748Dhahabi.SiyarAclamNubala.Shamela0010906-ara1` | 5,943 biographies (92 women), each tagged, with print volume/page markers | digital text, human-reviewed (no OCR) | OpenITI CC BY-NC-SA 4.0 |
 | **hadith-kg** (`emadjumaah/hadith-kg`, Hugging Face) | 49,844 narrators: grade, ṭabaqa, birth/death year, residence, death place; 577k isnad chains → 271,779 teacher→student edges | SQLite | CC BY 4.0 |
 | **al-Ṯurayyā gazetteer** (Seydi & Romanov) | 2,520 places with coordinates, regions, route network | GeoJSON | CC BY 4.0 |
-| OpenITI, further reviewed texts (downloaded, not yet processed) | Tahdhib al-Kamal (11.5k entries, exhaustive teacher/student lists), Taqrib al-Tahdhib (12k formulaic one-liners), al-Isaba / Usd al-Ghaba / al-Istiʿab (Companions), Tabaqat Ibn Saʿd, Tarikh Baghdad, Tarikh Dimashq, al-Jarh wa-l-Taʿdil, al-Tarikh al-Kabir, Wafayat al-Aʿyan, Tadhkirat al-Huffaz, Tarikh al-Islam | digital text | OpenITI CC BY-NC-SA 4.0 |
+| al-Mizzi, **تهذيب الكمال** (OpenITI `0742Mizzi.TahdhibKamal.Shamela0003722-ara1`) | 8,645 narrators of the Six Books; 158,511 listed teachers and students with the books that hold each link | digital text | OpenITI CC BY-NC-SA 4.0 |
+| al-Dhahabi, **تاريخ الإسلام** (OpenITI) | 30,537 biographies, each under the decade or year of death; marked teacher/student lists | digital text | OpenITI CC BY-NC-SA 4.0 |
+| OpenITI, twelve more works | Taqrib (8,522), Tahdhib al-Tahdhib (12,281), al-Isaba (12,303, in Ibn Hajar's four classes), Usd al-Ghaba (7,715), al-Istiʿab (3,612), Tabaqat Ibn Saʿd (4,724), al-Jarh wa-l-Taʿdil (18,097), al-Tarikh al-Kabir (13,958), Tarikh Baghdad (7,838), Tarikh Dimashq (9,641), Tadhkirat al-Huffaz (1,176), Wafayat al-Aʿyan (946) | digital text | OpenITI CC BY-NC-SA 4.0 |
 
 Not used: the Shamela desktop installer ISO (`shamela-win-1448.11.iso`). It
 holds the application and catalog, its data archive is encrypted, and the book
@@ -99,6 +101,66 @@ independent check. Links follow different spellings of one person (عمارة ب
 = عمارة بن نابت, his father's name). Caliphs, kings and poets were never
 narrators, so for them no link is expected. Output: `links-siyar.jsonl`.
 
+### Tahdhib al-Kamal → who heard from whom (no model)
+
+`parse_tahdhib_kamal.py` reads the fixed lists ("روى عن:", "روى عنه:") with the
+book sigla and the notes that matter for a chain (لم يسمع منه, لم يدركه, مرسل).
+27 entry numbers with a digit error are put right from their neighbours
+(`num_written` keeps the source's). The print itself falls back by 600 numbers
+in vol. 18, so a number can occur twice: the second gets the id suffix `-2`.
+
+`resolve_tahdhib_links.py` turns names into people. Al-Mizzi usually lists a
+relation twice, under the student and under the teacher, so a relation is
+**`both`** only when each side names the other. 68,635 relations: 33,554 `both`
+(tier S), 35,081 `one_sided` (one person fits, no mirror listing: tier B). About
+16 % of listed names stay ambiguous and 20 % fit nobody in the book (mostly
+people with no entry in it). Two checks the matching never sees:
+
+| | teacher 2+ layers later than student | pair also in hadith-kg's isnads |
+| --- | --- | --- |
+| `both`, with Six Books sigla | 0.7 % | 94 % |
+| `both` | 0.9 % | 79 % |
+| `one_sided` | 2.7 % | 55 % |
+| random pairs | 21.5 % | 4 % |
+
+(A relation without sigla is not in the Six Books, so its absence from the
+isnads says little.) 7,367 entries link to Taqrib, which abridges this book in
+the same order; where both give a death year, 1,717 of 1,950 agree within a year
+and another 79 in the last two digits.
+
+### The other works → people
+
+`split_works.py` splits the twelve works (10 s) into one record per person:
+name, volume and page, stated birth and death years, نزيل, al-Isaba's class
+(4 = listed as a Companion by mistake), marked lists where they exist.
+Tarikh al-Islam often writes only "سنة إحدى وستين"; the heading 261–270 gives the
+century (`century_source: "layer heading"`). A year outside its heading is
+marked `off_range` and not used: it is often someone else's death, or a report
+al-Dhahabi rejects.
+
+`link_works.py` links them to a backbone of 13,353 people (Tahdhib al-Kamal +
+Siyar). Names alone were tested first against death years held back from the
+matching: long, specific names (score 8+) agree in 96 %, middling ones 65 %,
+short ones 33 %. So every link carries a grade: 9,460 `dated` (years agree
+too), 4,760 `name` (score 8+), 15,979 `weak` (short name, no year to compare:
+tier C, a proposal for review, **not** to be shown as fact). A year that agrees
+only with a decade is softer evidence than an exact one. 26 `dated` and `name`
+links read by eye (2026-12-25) were all right.
+
+### The three Companion dictionaries → each other
+
+`link_companions.py` links al-Isaba, Usd al-Ghaba and al-Istiʿab, since most of
+their people are in no other work: 14,973 people, 1,785 of them in all three
+books and 3,131 in two. "See under …" pointers in al-Isaba are left out. Two
+tests from outside the matching: Ibn al-Athir marks the entries he found in
+al-Istiʿab with ب, and 96 % of the Usd entries linked to it carry the sign (51 %
+of all signed entries do); going round the three books returns to the same person in
+98.7 % of cases. 506 people rest on an `only` link (a short name that is unique
+in both books), which is weaker: 87.5 % on the first test. The linker finds
+about two thirds of the entries marked ب, so many people counted in one book are
+in another under a different spelling. Do not read 14,973 as a count of
+Companions: al-Isaba's classes 3 and 4 are people who were not.
+
 ### Concordance → rows
 
 `tile_mufahras.py` cuts each page into a header strip + 4 column tiles;
@@ -117,12 +179,33 @@ word in the row's resolved verse, never from the transcription.
 `tools/extraction/compare_readers.py` runs this comparison (letters only).
 
 `tools/lexicon/check_concordance_refs.py` (3 s for the whole book) checks that
-the cited surah and ayah hold the row's words. On 572 pages (2026-12-24): 38,161
-rows, 38,023 right (99.6 %). The 138 others are in
-`concordance-ref-issues.jsonl`, 96 with a likely verse; a wrong number can be a
-misread digit or a misprint in the book, so look at the page before correcting.
-40 verses carry both ك and م across their rows (51 minority marks): settle those
-too before publishing the verse-level Makki/Madani set.
+the cited surah and ayah hold the row's words. All 784 pages are read (two hold
+no rows: a title page and a blank): 52,144 rows, of which 99.6 % cite a verse
+that holds their words (Fable 14,924 / 14,990, Opus 37,018 / 37,154). The 202
+others are in `concordance-ref-issues.jsonl`, 136 with a likely verse. Some are
+false alarms (a row quoting two or three short verses), and the four looked up
+on the page were printed that way (50 without its zero, يوسف 62 for 12, 129 for
+119, 243 for 143): the reading was faithful, the book wrong. Keep both, the
+number as printed and the corrected one.
+
+Nothing seems to have been skipped, by two checks that do not depend on each
+other:
+
+- `check_concordance_counts.py`: the book prints a count, "(18)", under each
+  headword cited more than once. 5,177 of 5,190 such lists have exactly that
+  many rows. The other 13 are mostly combined rows (the سورة الرحمن refrain is
+  one row for 31 verses), lists split under two spellings, or counts the book
+  has wrong (بعض says 57 for 85 rows, أنفق 3 for 2; both seen on the page).
+  عليم (139 of 140) and ربنا (110 of 111) are one row short and not explained;
+  the corpus check finds no verse missing for either.
+- `check_concordance_complete.py`: 44,323 of the corpus's 44,431 root-in-verse
+  pairs are found (99.8 %). Of the 108 missing, 60 sit at a verse suggested for
+  a wrong printed number and 30 are the refrain. The rest are mostly verses the
+  book itself leaves out: يهتدون lists 16:15 where it means 16:16, and القرى
+  omits 7:101, each with a printed count that matches its rows.
+
+59 verses carry both ك and م across their rows (73 minority marks): settle those
+before publishing the verse-level Makki/Madani set.
 
 ### Jabal → entries
 
@@ -134,10 +217,12 @@ each vol. 1 reading occur in that page's text layer. Vol. 1 is read (Opus 5.6,
 which is a side note, not a root. 95.9 % of words are confirmed, which is a
 minimum: the text layer loses some ligatures (524 of 597 words with شر are
 absent from it), so a miss is usually the PDF's gap. Ten entries longer than
-their page group are cut off (`continues: true`); `pending_jobs.py` lists them
-to be re-read whole into `long-pNNNN.jsonl`, which then replaces them. Nine have
+their page group were cut off (`continues: true`); they were re-read whole into
+`long-pNNNN.jsonl`, and `load_entries()` in the checker puts those in their place. Nine have
 no core meaning (تسع, تين, جبت, أحد, حلقم, دنر, زمهرير, سردق, سندس), not yet reviewed.
-Vols 3–4 (scan, ص → هـ) are done: 1,001 entries, 966 / 967 bookmarked roots
+Of the verses cited, about 97 % hold the entry's root; ten do not exist (e.g.
+فصلت 81). Four of those ten were looked up on the page and all four are the
+book's own misprints. Vols 3–4 (scan, ص → هـ) are done: 1,001 entries, 966 / 967 bookmarked roots
 found on their page — the one miss is a typo in the PDF bookmark (نقف for the
 page's نفف). Three entries have no محوري meaning by design (ياقوت, قسطاس,
 هو/هي).
@@ -164,8 +249,15 @@ State on 2026-12-24: **Siyar complete**, 5,943 / 5,943 biographies and 74,246
 facts, each with a quote found in its biography (batches 1–171 Fable, 172–242
 Opus 5.6, tagged `_reader`). The quote check proves the words are there, not
 that the fact reads them correctly; parsed years match their quotes in nearly
-all cases. Jabal vols 1, 3 and 4 read, ten long entries to redo. Concordance
-572 / 784 pages; 212 left when the weekly limit ran out at about 23:30.
+all cases, and eight random biographies read against their full text held no
+wrong fact (one "ناهز السبعين" stored as exactly 70). Eleven entries in vol. 16
+contain a second printing of someone else's biography ("مكرر"); each of those
+people has a full entry of their own, so nobody is missing.
+
+State on 2026-12-25: **everything is read.** The concordance (784 pages) and the
+ten long Jabal entries were finished that day, and `pending_jobs.py --summary`
+shows 0 in every category. The weekly window is only needed again for new model
+work, such as the free-prose works in §5.
 
 ## 3. Trust model
 
@@ -209,12 +301,16 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 
 ## 5. Open items
 
-- Finish the extraction in the weekly windows: 212 concordance pages and ten
-  long Jabal entries (`pending_jobs.py --summary` has the count).
-- Entity resolution, next step: resolve the teacher/student *names* inside
-  Siyar facts to people (Siyar ↔ hadith-kg ↔ Taqrib links exist, see above).
-- Process the other OpenITI rijal works (Tahdhib al-Kamal for who-heard-whom,
-  al-Isaba for Companions).
+- Concordance: take headword vowels from the corpus, and settle the 59 verses
+  marked both ك and م.
+- Resolve the teacher/student *names* in Siyar, Tarikh al-Islam (85,271) and
+  al-Jarh wa-l-Taʿdil (48,057) to people, as done for Tahdhib al-Kamal.
+- A backbone for the later scholars of Tarikh al-Islam who are in neither
+  Tahdhib al-Kamal nor Siyar. The Companions now have theirs (`companions.jsonl`);
+  the third of ب entries still unlinked needs spelling variants.
+- Works in free prose (Tarikh Baghdad, Tarikh Dimashq, Tabaqat Ibn Saʿd): only
+  names, pages and years are parsed. Relations and places need a model, in the
+  weekly windows.
 - Jabal coverage: ب–ش come from the born-digital vol. 1 (2019, بوب → شهق),
   ص–هـ and أوي from scan vols 3–4. Scan vols 1–2 (also ب–ش) are optional: read
   them only to cross-check vol. 1, keeping entries where the editions agree.
