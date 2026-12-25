@@ -528,8 +528,23 @@ other:
   book itself leaves out: يهتدون lists 16:15 where it means 16:16, and القرى
   omits 7:101, each with a printed count that matches its rows.
 
-59 verses carry both ك and م across their rows (73 minority marks): settle those
-before publishing the verse-level Makki/Madani set.
+`tools/lexicon/build_concordance.py` (13 s, no model) puts the concordance in its
+final form, three files in `.lexicon-cache/`:
+
+- `concordance-final.jsonl`: each row tied to the word of the Quran it cites. 97.0 %
+  match by letters, 2.0 % by consonants, 0.6 % by root only; 215 rows (0.4 %) find no
+  word. 95 wrong citations are corrected because only one verse holds their words; 107
+  stay doubtful.
+- `concordance-headwords.jsonl`: 12,133 headwords with the vowels of the corpus words
+  they stand for, and the case endings met. All rows agree for 11,528, most for 365;
+  177 are split (often the book prints one heading for several endings) and 63 have no
+  vowels.
+- `concordance-places.json`: one ك/م mark for 6,219 of the 6,236 verses. 47 have a mark
+  against the majority. Two were ties, settled by the verses beside them (99:3 م,
+  107:2 ك). The exceptions inside a surah fall in runs (8:30–36 Makkan, 17:73–80 and
+  18:83–101 Madinan), which speaks for the marks. The book itself changes its mind on
+  22:52–55: no mark up to page 187, م from page 223 (seen on the scans of pages 61 and
+  395); they are kept as م with `unmarked`.
 
 ### Jabal → entries
 
@@ -625,8 +640,8 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 
 ## 5. Open items
 
-- Concordance: take headword vowels from the corpus, and settle the 59 verses
-  marked both ك and م.
+- Concordance: 107 doubtful citations, 215 rows without a word, 63 headwords without
+  vowels.
 - Joining people: round `v` of the pairs, those in `persons-open.tsv`, and men listed
   twice in one book.
 - Relations: about one name in three of the running text is still open

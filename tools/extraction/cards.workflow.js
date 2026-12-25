@@ -20,7 +20,7 @@ const SPENT_AFTER = 2
 async function run(n) {
   for (const m of LADDER) {
     let r = null
-    try { r = await agent(prompt(n, m.label), { label: `${n} (${m.label})`, phase: 'Cards', model: m.model, agentType: 'general-purpose', schema: STATUS }) } catch (e) { r = null }
+    try { r = await agent(prompt(n, m.label), { label: `${n} (${m.label})`, phase: 'Cards', model: m.model, agentType: args.agent || 'book-reader', schema: STATUS }) } catch (e) { r = null }
     if (r) { fails[m.label] = 0; return { n, model: m.label, ...r } }
     fails[m.label] += 1
   }

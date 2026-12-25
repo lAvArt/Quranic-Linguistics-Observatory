@@ -36,7 +36,7 @@ async function run(name) {
     if (fails[m.label] >= SPENT_AFTER) continue
     let r = null
     try {
-      r = await agent(prompt(name, m.label), { label: `${name} (${m.label})`, phase: 'Read', model: m.model, agentType: 'general-purpose', schema: STATUS })
+      r = await agent(prompt(name, m.label), { label: `${name} (${m.label})`, phase: 'Read', model: m.model, agentType: args.agent || 'book-reader', schema: STATUS })
     } catch (e) { r = null }
     if (r) { fails[m.label] = 0; return { name, model: m.label, ...r } }
     if (++fails[m.label] === SPENT_AFTER) log(`${m.label} looks spent; moving on`)
