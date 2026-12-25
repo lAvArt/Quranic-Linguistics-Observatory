@@ -213,9 +213,18 @@ def main() -> None:
         books = Counter(len({x["id"].split("-")[0] for x in e["sources"]} | ({"tk"} if e["tk"] else set())) for e in rel.values())
         print(f"  stated in one book {books[0] + books[1]:,}, two {books[2]:,}, three or more {sum(v for k, v in books.items() if k > 2):,}")
     # three books or more say who taught whom, and one name in one book the opposite: of 22 such
-    # opposites read in their books 21 were wrong
+    # opposites read in their books 21 were wrong. Also where the opposite is only better attested (two
+    # books, or a chain of narrators in the isnads) or the only one that the death years allow easily:
+    # of 33 such read in their books about 29 were wrong
     n_books = {k: len({x["id"].split("-")[0] for x in e["sources"]} | ({"tk"} if e["tk"] else set())) for k, e in rel.items()}
-    turned = [(t, s) for (t, s), e in rel.items() if n_books[t, s] <= 1 and not e["chains"] and not e["tk"] and n_books.get((s, t), 0) >= 3]
+
+    def opposite(t: str, s: str, e: dict) -> bool:
+        o = rel.get((s, t))
+        if not o or n_books[t, s] > 1 or e["chains"]:
+            return False
+        a, b = at[t]["died"], at[s]["died"]
+        return n_books[s, t] >= 2 or o["chains"] > 0 or bool(a and b and a[0] - b[1] >= 20)
+    turned = [(t, s) for (t, s), e in rel.items() if opposite(t, s, e)]
     for k in turned:
         del rel[k]
     print(f"  dropped: the opposite of a well-known relation, on one name in one book {len(turned):,}")

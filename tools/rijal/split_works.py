@@ -154,8 +154,8 @@ TAIL = re.compile(r"(?:\s(?:يروى|يروي|شيخ|من|أو|بن|ابن|في|
 XREF = re.compile(r"^(?:ال\S+|ابن \S+|أبو \S+|أبو \S+ ال\S+)\s*[:=]\s*(?:هو\s+)?([ء-ي]+\s+بن\s.+|أبو\s.+|عبد\s.+)$")
 DIGIT_YEAR = re.compile(r"(?:سنة|عام)\s*\(?\s*(\d{1,4})\b")
 BARE_YEAR = re.compile(r"^\w+[.،]?\s+(\d{2,3})\b")  # al-Kashif: "مات 236"
-JARH = re.compile(r"روى\s+عن\s+(?!ه\b)(.+?)(?=\sروى\s+عنه|\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sقال|\sيعد|\.\s|\n|$)")
-JARH_S = re.compile(r"روى\s+عنه\s+(.+?)(?=\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sأنا\s|\sقال|\sوقال|\sيعد|\.\s|\n|$)")
+JARH = re.compile(r"(?:روى\s+عن|(?<![ء-ي])سمع(?:\s+من)?)\s+(?!ه\b|منه\b|أبي\s+يقول)(.+?)(?=\sروى\s+عنه|\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sقال|\sيعد|\.\s|\n|$)")
+JARH_S = re.compile(r"روى\s+عنه\s+(.+?)(?=\s[وف]?روى\s+عن(?:ه)?\s|\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sأنا\s|\sقال|\sوقال|\sيعد|\.\s|\n|$)")
 
 
 # Sigla before a name: "خ د ت: محمد …" (Tarikh al-Islam) and, in Tahdhib
@@ -376,6 +376,9 @@ def unglue(text: str, first: set[str]) -> str:
         if f in ("علي", "عبد", "عبيد") and not re.match(r"\s+(?:[اأ]?بن|ال)", after + text[m.end():m.end() + 12]):
             return m.group(0)
         return "، و" + w + after
+    text = re.sub(r"\sو\s+(?=[ء-ي])", " و", re.sub(r"\sوعن\s", "، و", text))
+    # what he heard or when he died is no part of the name
+    text = re.sub(r"\s(?:عن النبي|عن رسول|يقول|قوله|توف[يى]|مات|ودخل|وسألته|في الرحلة|بالشام|مرسلا?)(?![ء-ي]).*?(?=،|$)", "", text)
     return re.sub(r"(?<=[ء-ي)]) و([ء-ي]+)(?= |$)()", comma, text)
 
 
@@ -561,6 +564,8 @@ def split(work: str) -> str:
             rec.update(marked_lists(e["lines"], first))
         if work == "jarh":
             flat = re.sub(r"\n(?=ابن |بن |و|~)", " ", body)  # a line may break inside a name
+            flat = re.sub(r"[\[(]([^\])\n]{1,40}?)\s*-\s*\d+\s*[\])]", r"\1", flat.replace("~~", " "))  # "روى [عنه - 6]"
+            flat = re.sub(r"\s[وف]?(?:روى|روت|كتب|سمع|حدث|يروي|يروى|أخذ)\s+(?:عنه|عنها|منه|منها)(?=\s)", " روى عنه", flat)
             t, s = JARH.search(flat), JARH_S.search(flat)
             rec["teachers"] = names(unglue(t.group(1), first), first) if t else []
             rec["students"] = names(unglue(s.group(1), first), first) if s else []

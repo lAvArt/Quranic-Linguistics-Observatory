@@ -758,7 +758,7 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
             continue
         x, y = people[i], people[j]
         g = gap(x, y)
-        no = ("two backbone people" if x.person and y.person else "man and woman" if x.female != y.female
+        no = ("two people of Tahdhib al-Kamal" if "backbone tk" in x.books & y.books else "man and woman" if x.female != y.female
               else "another answer" if any(find(k) == j for k in against[i]) else "years" if g is not None and g > 12
               else "one book, two years" if x.books & y.books and g is not None and g > 1 else None)
         if no:
