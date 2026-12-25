@@ -147,10 +147,19 @@ def isms() -> frozenset[str]:
     return (frozenset(fold(w) for w in first_words()) | {"عبد", "عبيد", "هبهالله"}) - {"بن", "ابن", "ابو", "ابي", "ابا", "ام", "مولي", "والد", "ابيه", "اخيه", "عمه", "جده", "رجل", "غيره"}
 
 
-def plain_fathers(t: str) -> str:
+# al-Mundhiri and his time give nearly every father both: "علي بن أبي الفرج المبارك بن صافي"
+BOTH_NAMES = {"mundhiri", "wafayat", "taqyid", "dhayltaqyid", "naysabur", "ansab", "lubab", "dubaythi", "takmil"}
+
+
+def both_names(r: dict) -> bool:
+    return r["work"] in BOTH_NAMES or r["work"] == "tarikhislam" and (r.get("death_range") or [0])[0] >= 450
+
+
+def plain_fathers(t: str, both: bool = False) -> str:
     """"أحمد بن القاضي الأجل أبي نصر محمد بن علي": the father is Muhammad. Titles go, and
     a kunya behind them, if a first name follows. A kunya without a title stays: the
-    early books know such a father by it alone ("بن أبي فروة عبد الرحمن")."""
+    early books know such a father by it alone ("بن أبي فروة عبد الرحمن"); in a book
+    that gives both (`both`) it goes too."""
     w = t.split()
     k = 0
     while k < len(w):
@@ -158,7 +167,7 @@ def plain_fathers(t: str) -> str:
             i = k + 1
             while i < len(w) - 1 and (w[i] in RANKS or w[i + 1] == "الدين" or w[i].startswith("ال") and w[i][2:] in SHORT_TITLE):
                 i += 2 if w[i + 1] == "الدين" else 1
-            if k + 1 < i < len(w) - 1 and w[i] == "ابي":  # "سالم بن العلاء أبو العلاء" is his own kunya
+            if (both or k + 1 < i) and i < len(w) - 1 and w[i] == "ابي":  # "سالم بن العلاء أبو العلاء" is his own kunya
                 j = i + (3 if w[i + 1] in ("عبد", "عبيد") else 2)
                 after = j + (2 if j < len(w) and w[j] in ("عبد", "عبيد") else 1)
                 if j < len(w) and w[j] in isms() and (not w[j].startswith("ال") or after < len(w) and w[after] in ("بن", "ابن")) and (after >= len(w) or w[after] in ("بن", "ابن") or w[after].startswith("ال")):
@@ -169,16 +178,16 @@ def plain_fathers(t: str) -> str:
     return " ".join(w)
 
 
-def line(name: str) -> dict:
-    p = person(plain_fathers(bare(OF_GOD.sub(r"\1الله", GLUED.sub(r"\1 \2", fold(name))))))
+def line(name: str, both: bool = False) -> dict:
+    p = person(plain_fathers(bare(OF_GOD.sub(r"\1الله", GLUED.sub(r"\1 \2", fold(name)))), both))
     p["chain"] = [SAME.get(x, x) for x in p["chain"]]
     return p
 
 
-def names_of(name: str, header: str) -> tuple[tuple[str, ...], frozenset[str], frozenset[str], frozenset[str]]:
+def names_of(name: str, header: str, both: bool = False) -> tuple[tuple[str, ...], frozenset[str], frozenset[str], frozenset[str]]:
     """The line of fathers, the kunyas, the nisbas and the titles in الدين, from the part of the
     entry that still names the person."""
-    p = line(name)
+    p = line(name, both)
     head = " ".join(header.split())
     m = STOP.search(head + " ", len(name) if head.startswith(name) else 0)
     head = GLUED.sub(r"\1 \2", fold((head[: m.start()] if m else head)[:260]))
@@ -224,7 +233,7 @@ def prepare(work: str) -> list[tuple]:
         r = json.loads(l)
         if r.get("kind") or not r["name"] or r["name"].startswith("فلان"):
             continue
-        chain, kun, nis, laq = names_of(r["name"], r["header"])
+        chain, kun, nis, laq = names_of(r["name"], r["header"], both_names(r))
         if work in SUPPORT and len(chain) < 2:
             continue
         if not chain:

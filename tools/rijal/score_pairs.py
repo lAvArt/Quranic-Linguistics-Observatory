@@ -27,7 +27,7 @@ def answers() -> list[dict]:
             r = json.loads(l)
             key[r["batch"]][r["k"]] = r
     out = []
-    for f in sorted((PAIRS / "extracted").glob("[pcqr]*.jsonl")):
+    for f in sorted((PAIRS / "extracted").glob("[pcqrst]*.jsonl")):
         reader = None
         for l in f.read_text(encoding="utf-8").splitlines():
             try:

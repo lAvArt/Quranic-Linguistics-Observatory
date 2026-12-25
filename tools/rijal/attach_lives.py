@@ -7,8 +7,11 @@ fact has a quote that was found in the text it cites.
 
 Output, .rijal-sources/derived/:
   map-lives.jsonl  {person, known, en, card_ar, card_en, roles, madhhab, birth, death,
-                    offices, kin, met, events, works, places, reader, from}
+                    offices, kin, met, events, works, places, reader, from, mixed?}
                    each fact with `ev` (its words) and `src` (the entry)
+
+  review-people.tsv  two men in one, and death years that disagree: for a human
+  map-people.jsonl   gains the birth and death years that only the reader found
 
 Checks printed: the death years and places the model read, against those that the
 scripts took from other books.
@@ -46,6 +49,7 @@ def main() -> None:
     of = {i: p["id"] for p in people for i in [p["id"], *p["also"], *(e for e, _ in p["entries"])]}
     by_siyar = {p["siyar"]: p["id"] for p in people if p["siyar"]}
     lives: dict[str, dict] = {}
+    mixed: dict[str, str] = {}
     n = Counter()
 
     cards = {}
@@ -81,8 +85,9 @@ def main() -> None:
                 n["life without a person"] += 1
                 continue
             if str(r.get("notes") or "").startswith("two people"):
-                n["two people in one: left out"] += 1
-                continue
+                # his texts, or one book's entry, tell of two men; the reader kept to one
+                n["two people in one"] += 1
+                mixed[p] = r["notes"].split(":", 1)[-1].strip()
             old = lives.get(p)
             new = {"person": p, **{k: r.get(k) for k in ("known", "en", "card_ar", "card_en")}, "roles": r.get("roles") or [], "madhhab": r.get("madhhab"),
                    "birth": r.get("birth"), "death": r.get("death"), **{k: r.get(k) or [] for k in LISTS}, "reader": r.get("_reader"), "from": [r["id"]]}
@@ -99,6 +104,8 @@ def main() -> None:
                 head["from"] = head["from"] + rest["from"]
                 new = head
             lives[p] = new
+    for p, why in mixed.items():
+        lives[p]["mixed"] = why
     with (D / "map-lives.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
         for p in sorted(lives):
             fh.write(json.dumps(lives[p], ensure_ascii=False) + "\n")
@@ -111,9 +118,9 @@ def main() -> None:
     c, off, gain = Counter(), [], 0
     for r in lives.values():
         y, have = (r["death"] or {}).get("year"), at[r["person"]]["died"]
-        if r["reader"] == "siyar" or not isinstance(y, int):
+        if r["reader"] == "siyar" or r.get("mixed") or not isinstance(y, int):
             continue
-        if not have:
+        if not have or at[r["person"]].get("died_from", {}).get("reader"):
             gain += 1
             continue
         d = min(abs(y - have[0]), abs(y - have[1])) if not have[0] <= y <= have[1] else 0
@@ -122,6 +129,36 @@ def main() -> None:
             off.append((r["person"], y, have, r["death"]["ev"]))
     t = c.total()
     print(f"death years read by the model against the scripts': " + ", ".join(f"{k} {100 * v / max(t, 1):.1f}%" for k, v in c.most_common()) + f" of {t:,}; {gain:,} people had none before")
+    with (D / "review-people.tsv").open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write("person\tname\twhat\tnote\n")
+        for p, why in sorted(mixed.items()):
+            fh.write(f"{p}\t{at[p]['name']}\ttwo men in one\t{' '.join(why.split())}\n")
+        for p, y, have, ev in off:
+            fh.write(f"{p}\t{at[p]['name']}\tdied {y} or {have[0]}\t{' '.join(ev if isinstance(ev, list) else [str(ev)])}\n")
+
+    # years that only the reader found go to the people file
+    gain2: Counter = Counter()
+    for p in people:
+        for k, v in (("born", None), ("died", None)):
+            if p.get(k + "_from", {}).get("reader"):
+                p[k] = v
+                del p[k + "_from"]
+        r = lives.get(p["id"])
+        if not r or r.get("mixed"):
+            continue
+        for k, x in (("died", r["death"]), ("born", r["birth"])):
+            y = (x or {}).get("year")
+            if p[k] or not isinstance(y, int) or y < 1 or x.get("hedged"):
+                continue
+            if k == "born" and p["died"] and not 9 < p["died"][1] - y < 115 or k == "died" and p["born"] and not 9 < y - p["born"] < 115:
+                continue
+            p[k] = y if k == "born" else [y, y]
+            p[k + "_from"] = {"reader": True, "approx": bool(x.get("approx")), "books": 1, "from": [x["src"]] if x.get("src") else r["from"]}
+            gain2[k] += 1
+    with (D / "map-people.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+        for p in people:
+            fh.write(json.dumps(p, ensure_ascii=False) + "\n")
+    print(f"years only the reader found: {dict(gain2)}; people with a birth year {sum(bool(p['born']) for p in people):,}, a death year {sum(bool(p['died']) for p in people):,}, both {sum(bool(p['born'] and p['died']) for p in people):,}")
     where = {r["person"]: r for r in load("map-person-places.jsonl")}
     names = {x["id"]: fold(x["name"]) for x in load("map-places.jsonl")}
     c2: dict[str, Counter] = defaultdict(Counter)

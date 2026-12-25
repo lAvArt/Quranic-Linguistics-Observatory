@@ -10,7 +10,7 @@ words on one person become one record, each wording with the books that quote it
 count critics, not quotations.
 
 Output, .rijal-sources/derived/:
-  map-people.jsonl     {id, name, also, kunyas, nisbas, trades, bynames, titles, female, born, died, unnamed?,
+  map-people.jsonl     {id, name, also, kunyas, nisbas, trades, bynames, titles, female, born, died, born_from?, died_from?, unnamed?,
                         years, books, entries, score, tk, siyar, taqrib, hkg,
                         teachers, students, critics}   (the last three are counts)
   map-relations.jsonl  {teacher, student, how, tk, chains, sources, dates, mutual}
@@ -43,6 +43,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from extract_verdicts import side  # noqa: E402
 from parse_tahdhib_kamal import fold  # noqa: E402
 from resolve_names import RANK  # noqa: E402
+import battle_deaths  # noqa: E402
+import births  # noqa: E402
 from epithets import of_person, read as read_epithets  # noqa: E402
 from split_works import ALL  # noqa: E402
 
@@ -171,6 +173,13 @@ def main() -> None:
         print(f"relations from the orderly lists {n_old:,}; new from running text {sum(grown.values()):,} {dict(grown)}")
         books = Counter(len({x["id"].split("-")[0] for x in e["sources"]} | ({"tk"} if e["tk"] else set())) for e in rel.values())
         print(f"  stated in one book {books[0] + books[1]:,}, two {books[2]:,}, three or more {sum(v for k, v in books.items() if k > 2):,}")
+    # three books or more say who taught whom, and one name in one book the opposite: of 22 such
+    # opposites read in their books 21 were wrong
+    n_books = {k: len({x["id"].split("-")[0] for x in e["sources"]} | ({"tk"} if e["tk"] else set())) for k, e in rel.items()}
+    turned = [(t, s) for (t, s), e in rel.items() if n_books[t, s] <= 1 and not e["chains"] and not e["tk"] and n_books.get((s, t), 0) >= 3]
+    for k in turned:
+        del rel[k]
+    print(f"  dropped: the opposite of a well-known relation, on one name in one book {len(turned):,}")
     both = sum((s, t) in rel for t, s in rel) // 2
     for (t, s), e in rel.items():
         e["mutual"] = (s, t) in rel
@@ -223,14 +232,23 @@ def main() -> None:
     words, spelled = read_epithets(ALL)
     up, down = Counter(s for _, s in rel), Counter(t for t, _ in rel)
     rows = []
+    born_in, killed = births.read(of), battle_deaths.read(of)
     for p in people:
         mine = [base[i] for i in [p["id"], *p["also"], *(e[0] for e in p["entries"])] if i in base]
         ref = {k: next((b[k] for b in mine if b.get(k)), None) for k in ("tk", "siyar", "taqrib", "hkg")}
         born = next((b["born"] for b in mine if b.get("born")), None)
         if born and p["died"] and not 9 < p["died"][1] - born < 120:
             born = None
+        why: dict[str, dict] = {}
+        if not born and (b := births.pick(born_in.get(p["id"], []), p["died"])):
+            born, why["born_from"] = b.pop("year"), {k: v for k, v in b.items() if v}
+        died = p["died"]
+        if not died and (k := battle_deaths.pick(killed.get(p["id"], []))):
+            # one book alone may mean his father; who narrated to others was not killed at Uhud
+            if k["books"] > 1 or k["event"] not in ("بدر", "فتح مكة") and not (k["years"][1] < 13 and down[p["id"]] > 1):
+                died, why["died_from"] = k.pop("years"), k
         rows.append({"id": p["id"], "name": shown_name(p, own), "also": p["also"], "kunyas": p["kunyas"], **of_person([e[0] for e in p["entries"]], p["female"], words, spelled),
-                     "titles": p["titles"], "female": p["female"], "born": born, "died": p["died"], "years": p["years"], "books": p["books"], "entries": p["entries"],
+                     "titles": p["titles"], "female": p["female"], "born": born, "died": died, **why, "years": p["years"], "books": p["books"], "entries": p["entries"],
                      "score": p["score"], **ref, "teachers": up[p["id"]], "students": down[p["id"]], "critics": per[p["id"]]})
         if not rows[-1]["name"] or SENTENCE.match(rows[-1]["name"]):
             rows[-1]["unnamed"] = True  # not to be shown

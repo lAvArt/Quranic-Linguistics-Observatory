@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 D = Path(__file__).resolve().parents[2] / ".rijal-sources" / "derived"
-WHERE = {"life": (D / "life", "[mx]*.jsonl", 0), "cards": (D / "life" / "cards", "s*.jsonl", 0), "pairs": (D / "pairs", "[pqr]*.jsonl", 1)}
+WHERE = {"life": (D / "life", "[mx]*.jsonl", 0), "cards": (D / "life" / "cards", "s*.jsonl", 0), "pairs": (D / "pairs", "[pqrst]*.jsonl", 1)}
 
 
 def pending(kind: str) -> list[str]:

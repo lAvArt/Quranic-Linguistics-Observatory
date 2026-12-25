@@ -154,8 +154,8 @@ TAIL = re.compile(r"(?:\s(?:يروى|يروي|شيخ|من|أو|بن|ابن|في|
 XREF = re.compile(r"^(?:ال\S+|ابن \S+|أبو \S+|أبو \S+ ال\S+)\s*[:=]\s*(?:هو\s+)?([ء-ي]+\s+بن\s.+|أبو\s.+|عبد\s.+)$")
 DIGIT_YEAR = re.compile(r"(?:سنة|عام)\s*\(?\s*(\d{1,4})\b")
 BARE_YEAR = re.compile(r"^\w+[.،]?\s+(\d{2,3})\b")  # al-Kashif: "مات 236"
-JARH = re.compile(r"روى\s+عن\s+(?!ه\b)(.+?)(?=\sروى\s+عنه|\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sقال|\sيعد|$)")
-JARH_S = re.compile(r"روى\s+عنه\s+(.+?)(?=\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sأنا\s|\sقال|\sوقال|\sيعد|$)")
+JARH = re.compile(r"روى\s+عن\s+(?!ه\b)(.+?)(?=\sروى\s+عنه|\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sقال|\sيعد|\.\s|\n|$)")
+JARH_S = re.compile(r"روى\s+عنه\s+(.+?)(?=\sسمعت|\sسئل|\sسألت|\sنا\s|\sحدثنا|\sأنا\s|\sقال|\sوقال|\sيعد|\.\s|\n|$)")
 
 
 # Sigla before a name: "خ د ت: محمد …" (Tarikh al-Islam) and, in Tahdhib
@@ -359,25 +359,45 @@ def names(text: str, first: set[str]) -> list[dict]:
     return [r for it in split_items(clean(text), first) if (r := parse_item(it))]
 
 
+# "روى عنه: ..." opens the students, "روى عن: ..." the teachers, also in the middle of a block
+FROM_HIM = re.compile(r"(?:(?:^|(?<=[.،,؛:]) ?)\s*و?(?:(?:روى|روت|رووا|حدث|حدثنا|يروي)(?: (?:القراءة|العلم|الفقه|الحديث))?\s+)?(?:عنه|عنها|عنهما)|"
+                      r"(?:^|(?<=[.]) ?)\s*و?(?:أخذ|تفقه|كتب|سمع|قرأ|أسند|أرسل)(?: (?:القراءة|العلم|الفقه|الحديث))?\s+(?:عنه|عنها|عنهما|منه|منها|عليه|عليها))"  # "، سمع منه المسند" is still his teacher
+                      r"(?![ء-ي])\s*(?:أيضا|بالإجازة|إجازة)?\s*:?")
+HE_FROM = re.compile(r"(?:^|(?<=[.،,؛]) ?)\s*و?(?:(?:روى|روت|حدث|يروي|أخذ|تفقه|كتب|قرأ|أسند|أرسل)(?: (?:القراءة|العلم|الفقه|الحديث))?\s+(?:عن|من|على)|سمع(?:ت)?(?: من)?|عن)(?![ء-ي])\s*:?")
+
+
 def marked_lists(raw: list[str], first: set[str]) -> dict[str, list[dict]]:
     """Tarikh al-Islam: `# --- teachers/students #` opens the block and
-    `#~:students:` switches; the block ends at the next plain paragraph."""
-    text = {"teachers": "", "students": ""}
-    mode = None
+    `#~:students:` switches; the block ends at the next plain paragraph. The first
+    marker stands before either kind of list, so the words decide which it is."""
+    blocks: list[list[str]] = []
+    on = False
     for l in raw:
         if re.match(r"^# --- teachers", l):
-            mode = "teachers"
+            blocks.append(["teachers", ""])
+            on = True
         elif re.match(r"^#~:(teachers|students):", l):
-            mode = re.match(r"^#~:(\w+):", l).group(1)
+            blocks.append([re.match(r"^#~:(\w+):", l).group(1), ""])
+            on = True
         elif l.startswith("# ") or l.startswith("#~:"):
-            mode = None
-        elif mode and l.startswith("~~"):
-            text[mode] += " " + l[2:]
-    out = {}
-    for side, t in text.items():
-        t = re.sub(r"^\s*و?(?:روى|حدث|سمع|يروي|أخذ|تفقه)?\s*(?:عنهما|عنها|عنه|عن|من)?\s*:?\s*", "", clean(t))
-        cut = re.search(r"\.\s", t)  # what follows the full stop is comment
-        out[side] = names(t[: cut.start()] if cut else t, first) if t else []
+            on = False
+        elif on and l.startswith("~~"):
+            blocks[-1][1] += " " + l[2:]
+    out: dict[str, list[dict]] = {"teachers": [], "students": []}
+    for side, t in blocks:
+        t = clean(t).strip()
+        # "روى عن زيد ابنه أسامة" under the students' marker is about him: keep the marker's side
+        marks = [(m.start(), m.end(), "students") for m in FROM_HIM.finditer(t)]
+        marks += [(m.start(), m.end(), "teachers") for m in HE_FROM.finditer(t) if side == "teachers" and not any(a <= m.start() < b for a, b, _ in marks)]
+        marks.sort()
+        if not marks or marks[0][0] > 0:
+            marks.insert(0, (0, 0, side))
+        for (_, a, who), (b, _, _) in zip(marks, [*marks[1:], (len(t), 0, "")]):
+            piece = t[a:b].strip(" :")
+            cut = re.search(r"\.\s", piece + " ")  # what follows the full stop is comment
+            piece = piece[: cut.start()] if cut else piece
+            if piece:
+                out[who] += [x for x in names(piece, first) if x not in out[who]]
     return out
 
 
@@ -520,7 +540,8 @@ def split(work: str) -> str:
         if work == "tarikhislam":
             rec.update(marked_lists(e["lines"], first))
         if work == "jarh":
-            t, s = JARH.search(body), JARH_S.search(body)
+            flat = re.sub(r"\n(?=ابن |بن |و|~)", " ", body)  # a line may break inside a name
+            t, s = JARH.search(flat), JARH_S.search(flat)
             rec["teachers"] = names(t.group(1), first) if t else []
             rec["students"] = names(s.group(1), first) if s else []
         rec["chars"], rec["text"] = len(body), body

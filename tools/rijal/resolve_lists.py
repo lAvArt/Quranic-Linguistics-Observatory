@@ -215,6 +215,16 @@ def settle(job: tuple[str, list[tuple[int, str]]]) -> tuple[str, list[tuple]]:
             name = None
         if fame is not None and not answered(m, fame):
             fame = None
+        # "Ahmad b. Hanbal" skips his father, as people did; but not if another man's father
+        # has the name: "'Amr b. Dinar" is not 'Amr b. 'Uthman b. ... b. Dinar
+        line = m["chain"]
+        if len(line) > 1:
+            for x in {name, fame} - {None}:
+                e = G["ents"][x]["chain"]
+                if len(e) < 2 or e[1] != line[1] and any(i != x and G["ents"][i]["chain"][1:2] == line[1:2] and ok(i, 20, 95) for i, _ in c):
+                    name, fame = (None if v == x else v for v in (name, fame))
+        elif fame is not None and by[0][0] < 3 * FAME * max(1, by[1][0]):
+            fame = None  # one name alone: he has to be far better known still
         out.append((b[0] if len(b) == 1 else None, q, name, fame))
     return f, out
 

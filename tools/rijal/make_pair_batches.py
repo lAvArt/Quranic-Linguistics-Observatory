@@ -14,7 +14,9 @@ and grandfather whom one book lists apart, each shown from another book, among
 as many pairs that are known to be one person.
 
 `--round q` makes a further round after a new joining (q0001 …, key-q.jsonl) from the
-pairs that nobody has judged yet.
+pairs that nobody has judged yet, and from people born in one year whose names or
+death years make them look like one man (`dates`; join_people.py does not see births), or
+who died in one year and whose fathers fit (`died`).
 
 Output: .rijal-sources/derived/pairs/batches/p0001.jsonl …  {k, a, b}
 
@@ -40,6 +42,57 @@ EACH = 40
 def load(name: str) -> list[dict]:
     with (D / name).open(encoding="utf-8") as fh:
         return [json.loads(l) for l in fh]
+
+
+def same_birth(people: dict) -> list[tuple[str, str]]:
+    """Two people with one ism born in one year, not both in one book, whose lines of fathers
+    fit each other (the death year missing or different), or who died in one year too and
+    share a kunya or nisba."""
+    chain = {p["id"]: p["chain"] for p in load("persons.jsonl")}
+    books = {i: {e.split("-")[0] for e, _ in p["entries"]} for i, p in people.items()}
+    by = defaultdict(list)
+    for p in people.values():
+        c = chain.get(p["id"])
+        if p["born"] and c:
+            by[p["born"], c[0].split()[0], p["female"]].append(p["id"])
+    out = []
+    for ids in by.values():
+        for n, x in enumerate(ids):
+            for y in ids[n + 1:]:
+                a, b = sorted((chain[x], chain[y]), key=len)
+                dx, dy = people[x]["died"], people[y]["died"]
+                d = max(0, dx[0] - dy[1], dy[0] - dx[1]) if dx and dy else None
+                it = iter(b)
+                fits = all(t in it for t in a)
+                if books[x] & books[y] and not (fits and len(a) >= 2):
+                    continue
+                alike = set(people[x]["kunyas"]) & set(people[y]["kunyas"]) or set(people[x]["nisbas"]) & set(people[y]["nisbas"])
+                if d is not None and d <= 1 and (fits or alike) or fits and (len(a) >= 3 or len(a) == 2 and (d is None or d in (10, 20, 30, 100))):
+                    out.append((min(x, y), max(x, y)))
+    return out
+
+
+def same_death(people: dict) -> list[tuple[str, str]]:
+    """Two people who died in one year, whose fathers fit and who share a kunya or nisba,
+    but who stayed apart: mostly because one book lists him twice, which join_people.py will not decide alone."""
+    chain = {p["id"]: p["chain"] for p in load("persons.jsonl")}
+    by = defaultdict(set)
+    for p in people.values():
+        c = chain.get(p["id"])
+        if p["died"] and c and len(c) >= 2:
+            for y in range(p["died"][0], p["died"][1] + 2):
+                by[y, c[0], p["female"]].add(p["id"])
+    out = set()
+    for ids in by.values():
+        ids = sorted(ids)
+        for n, x in enumerate(ids):
+            for y in ids[n + 1:]:
+                a, b = sorted((chain[x], chain[y]), key=len)
+                it = iter(b)
+                k = [set(people[x][w]) & set(people[y][w]) for w in ("kunyas", "nisbas")]
+                if a[:2] == b[:2] and (any(k) or len(a) >= 4) and all(t in it for t in a):
+                    out.add((x, y))
+    return sorted(out)
 
 
 def hard(people: dict, entry: dict, show, rng: random.Random) -> None:
@@ -107,6 +160,8 @@ def main() -> None:
                "texts": [{"book": e.split("-")[0], "text": entry[e][1][: 420 if k == 0 else 260]} for k, e in enumerate(es[:3])]}
         if not only:
             out["died"] = p["died"]
+            if p["born"]:
+                out["born"] = p["born"]
             for w, v in near[pid].items():
                 if v:
                     out[w] = [n for _, n in sorted(v, key=lambda x: x[0])[:5]]
@@ -125,6 +180,12 @@ def main() -> None:
         if c[0] in ("rival", "likely") and a and b and a != b and (min(a, b), max(a, b)) not in seen:
             seen.add((min(a, b), max(a, b)))
             rows.append({"kind": c[0], "score": float(c[1]), "a": a, "b": b})
+    if letter != "p":
+        for kind, pairs in (("dates", same_birth(people)), ("died", same_death(people))):
+            for a, b in pairs:
+                if (a, b) not in seen:
+                    seen.add((a, b))
+                    rows.append({"kind": kind, "score": 0.0, "a": a, "b": b})
     # one cluster's pairs stay together
     up: dict[str, str] = {}
 

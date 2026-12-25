@@ -21,7 +21,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from join_people import D, against, load, names_of  # noqa: E402
+from join_people import D, against, load, both_names, names_of  # noqa: E402
 from split_works import ALL  # noqa: E402
 
 
@@ -30,7 +30,7 @@ def chains(book: str) -> list[tuple[str, tuple[str, ...], str]]:
     for l in (D / f"works/{book}.jsonl").open(encoding="utf-8"):
         r = json.loads(l)
         if not r.get("kind") and r["name"]:
-            out.append((r["id"], names_of(r["name"], r["header"])[0], r["name"][:70]))
+            out.append((r["id"], names_of(r["name"], r["header"], both_names(r))[0], r["name"][:70]))
     return out
 
 
