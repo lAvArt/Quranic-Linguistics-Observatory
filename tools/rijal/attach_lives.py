@@ -12,6 +12,7 @@ Output, .rijal-sources/derived/:
 
   review-people.tsv  two men in one, and death years that disagree: for a human
   map-people.jsonl   gains the birth and death years that only the reader found
+  map-relations.jsonl  `dates` judged again, with those years and the birth years
 
 Checks printed: the death years and places the model read, against those that the
 scripts took from other books.
@@ -30,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from company import siyar_facts  # noqa: E402
+from connect_people import dates_fit  # noqa: E402
 from places import fold  # noqa: E402
 import validate_life  # noqa: E402
 
@@ -159,6 +161,15 @@ def main() -> None:
         for p in people:
             fh.write(json.dumps(p, ensure_ascii=False) + "\n")
     print(f"years only the reader found: {dict(gain2)}; people with a birth year {sum(bool(p['born']) for p in people):,}, a death year {sum(bool(p['died']) for p in people):,}, both {sum(bool(p['born'] and p['died']) for p in people):,}")
+    # all years are known now: could teacher and student have met?
+    rels, by, turned = load("map-relations.jsonl"), {p["id"]: p for p in people}, Counter()
+    with (D / "map-relations.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+        for r in rels:
+            ok = dates_fit(by[r["teacher"]], by[r["student"]])
+            turned[r["dates"], ok] += r["dates"] is not ok
+            r["dates"] = ok
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    print(f"relations judged again with all years: { {f'{a} to {b}': n for (a, b), n in turned.items() if n} }; impossible {sum(r['dates'] is False for r in rels):,}, possible {sum(r['dates'] is True for r in rels):,}, unknown {sum(r['dates'] is None for r in rels):,}")
     where = {r["person"]: r for r in load("map-person-places.jsonl")}
     names = {x["id"]: fold(x["name"]) for x in load("map-places.jsonl")}
     c2: dict[str, Counter] = defaultdict(Counter)

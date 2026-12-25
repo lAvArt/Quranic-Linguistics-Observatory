@@ -142,7 +142,7 @@ def read(job: tuple[str, int, int]) -> list[tuple[str, str, str, str, str]]:
                 if p and (rel, p) not in got:
                     got.add((rel, p))
                     out.append((r["id"], rel, p, src, text[max(0, m.start() - 5):m.end() + 25].strip()))
-            if r.get("nazil") and (p := LEX.get(fold(r["nazil"]))):
+            if r.get("nazil") and (p := LEX.get(fold("سر من رأى" if r["nazil"] == "سر" else r["nazil"]))):
                 got.add(("lived", p))
                 out.append((r["id"], "lived", p, "nazil", "نزيل " + r["nazil"]))
             m = LIST.search(t, 10)
@@ -225,6 +225,9 @@ def main() -> None:
     for i, c in spelt.items():
         if c.total():
             known[i]["name"] = c.most_common(1)[0][0]
+    # names that a second place or a common word shares: which words may stand for this one
+    only = {lex[fold(k)]: rx for k, rx in G.only.items() if fold(k) in lex}
+    refused: Counter = Counter()
     print(f"names of places known {len(lex):,}; mentioned but not placed {sum(lost.values()):,} of {names.total():,}: {[k for k, _ in lost.most_common(12)]}")
 
     jobs = []
@@ -257,6 +260,9 @@ def main() -> None:
         got: dict[tuple[str, str], dict] = {}
 
         def add(rel: str, pl: str, tier: str, src: str, entry: str | None, ev: str | None) -> None:
+            if pl in only and src not in ("nisba", "book") and not only[pl].search(f"{entry or ''} {fold(ev or '')}"):
+                refused[known[pl]["name"]] += 1
+                return
             e = got.setdefault((pl, rel), {"place": pl, "rel": rel, "tier": tier, "from": []})
             e["tier"] = min(e["tier"], tier, key="SAB".index)
             e["from"].append({k: v for k, v in (("src", src), ("entry", entry), ("ev", ev)) if v})
@@ -357,6 +363,7 @@ def main() -> None:
     print(f"people with a place {len(rows):,}, home by {dict(kinds.most_common())}; places {len(used):,}, "
           f"without a point {sum(known[i]['lat'] is None for i in used):,} [{time.time() - t0:.0f}s]")
     print(f"names shared by two towns: {unsure[True]:,} settled by his other places, {unsure[False]:,} left out")
+    print("left out, since the words may mean another place:", dict(refused.most_common()))
     print("homes:", ", ".join(f"{known[i]['name']} {n:,}" for i, n in homes.most_common(30)))
     for k, v in sorted(test.items()):
         print(f"  {k}: {100 * v[True] / v.total():.1f}% of {v.total():,}")

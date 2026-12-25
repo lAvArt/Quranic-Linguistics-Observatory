@@ -94,6 +94,16 @@ def could_meet(t: list[int] | None, s: list[int] | None) -> bool | None:
     return None if not t or not s else s[1] >= t[0] - 45 and s[0] <= t[1] + 100
 
 
+def dates_fit(t: dict, s: dict) -> bool | None:
+    """The same with the birth years: nobody hears a teacher who died before he was born.
+    Books differ by a year or two about one man, so up to two years only make it unknown."""
+    ok = could_meet(t["died"], s["died"])
+    for late, end in ((s["born"], t["died"]), (t["born"], s["died"])):
+        if late and end and end[1] < late:
+            ok = False if ok is False or end[1] < late - 2 else None
+    return ok
+
+
 # printers' marks inside a name: "حفص 244 م 2 بن أبي صفية", "الكتاني1", "الفهري< span>"
 MARKS = re.compile(r"<\s*/?\s*span\s*>|https?\S*|\d+\s*م\s*\d+|\d+|[\[\](){}<>~*|#%]")
 

@@ -375,7 +375,10 @@ have met hardly any of his teachers and students, they decide the century (24 pe
 
 Checks: nobody became his own teacher. Where both death years are known, 0.79 % of the
 relations could not have happened, 3.0 % where a year came only by joining: these
-carry `dates: false`. 659 pairs point both ways (`mutual`): peers did hear from each other, but some
+carry `dates: false`. `attach_lives.py` judges all relations once more with every year known, births
+included: a teacher who died before his student was born is impossible (`false`), or
+unknown (`null`) if it is only by a year or two, which is how far books differ. That makes
+1,075 impossible, 132,999 possible and 141,293 unknown. 659 pairs point both ways (`mutual`): peers did hear from each other, but some
 are wrong names, so treat them as open. A direction that rests on one name in one book is
 dropped if the opposite stands in two books, in a chain of the isnads, or is the only one
 the death years allow easily (1,363 dropped; about 50 of 55 read were wrong).
@@ -411,7 +414,7 @@ it as probable; it is not used for بدر, where the books also name the dead of
 
 ### Places
 
-`attach_places.py` (18 s, no model) gives 86,045 people their places, 528 in all.
+`attach_places.py` (18 s, no model) gives 86,002 people their places, 500 in all.
 Six kinds of evidence, each kept with its words and entry: the Siyar facts read
 by the model, residence and place of death in hadith-kg, fixed wordings in the
 books ("سكن بغداد", "من أهل البصرة", "مات بدمشق"), the heading (نزيل), nisbas
@@ -420,20 +423,27 @@ lived, visited, studied, taught, judged, ruled, died, buried and a few more.
 
 | Check | Agree |
 | --- | --- |
-| place of death in the books' words against the model's reading of Siyar | 96.7 % of 729 |
-| the same against hadith-kg | 95.3 % of 982 |
+| place of death in the books' words against the model's reading of Siyar | 96.7 % of 728 |
+| the same against hadith-kg | 95.4 % of 981 |
 | place of birth against Siyar | 98.9 % of 190 |
-| "from" against residence in hadith-kg | 91.3 % of 2,671 |
-| nisba against residence in hadith-kg | 92.5 % of 5,981 |
-| `home` without hadith-kg, against its residence | 93.4 % where one place is clearly ahead, 78.2 % where not |
+| "from" against residence in hadith-kg | 91.4 % of 2,667 |
+| nisba against residence in hadith-kg | 92.7 % of 5,977 |
+| `home` without hadith-kg, against its residence | 93.5 % where one place is clearly ahead, 78.7 % where not |
 
 `home` is the one point to draw a person at. `home_kind` says what it rests on:
-`stated` 28,043, `died there` 10,187, `nisba` 33,208 (a family may have left the
-town long before), `book` 13,572 (he may only have come through), `passed through`
-1,035. Show the last three as weaker. A region (مصر, الأندلس) is drawn at its
+`stated` 28,038, `died there` 10,132, `nisba` 33,222 (a family may have left the
+town long before), `book` 13,574 (he may only have come through), `passed through`
+1,036. Show the last three as weaker. A region (مصر, الأندلس) is drawn at its
 chief town and marked `kind: region`; towns al-Ṯurayyā lacks have coordinates
 entered by hand (`kind: curated`); طرابلس and other names of two towns are placed
 only if his other places decide it.
+
+On 2026-12-25 the session that builds the map checked every place against the quotes behind
+it and found 44 of 528 wrong or no place at all: "دفن في داره" (in his house) had put 128
+people in the town of Dara, and Elvira stood on the Euphrates. They are corrected in
+`place_aliases.json`, where rebuilds find them: better positions, a list of words that are
+never placed (`not_places`), and for names that two places share the wording that counts
+(`only`). Dropping a place loses less than drawing a man in the wrong land.
 
 | File | Content |
 | --- | --- |

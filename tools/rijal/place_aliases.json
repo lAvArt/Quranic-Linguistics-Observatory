@@ -1,5 +1,5 @@
 {
- "_doc": "Curated place-name resolution for rijal sources -> al-Thurayya URIs. 'cities': spelling variants of one settlement. 'regions': a region name -> al-Thurayya region code plus a representative settlement used only to draw a point; consumers must treat kind=region as an area, not a city. Extend by review, never by guess. 'inside': a quarter, cemetery or mosque -> its city. 'extra': places al-Thurayya lacks, [lat, lon] of the present-day town or site, entered by hand; consumers see via=curated.",
+ "_doc": "Curated place-name resolution for rijal sources -> al-Thurayya URIs. 'cities': spelling variants of one settlement. 'regions': a region name -> al-Thurayya region code plus a representative settlement used only to draw a point; consumers must treat kind=region as an area, not a city. Extend by review, never by guess. 'inside': a quarter, cemetery or mosque -> its city. 'extra': places al-Thurayya lacks, [lat, lon] of the present-day town or site, entered by hand; consumers see via=curated. 'not_places': words that are no place, or a place that cannot be told for certain, and are never placed. 'only': a name two places or a common word share; evidence in words counts only if the entry id and quote match this pattern (letters folded as in places.fold). Both reviewed by the session that builds the map, 2026-12-25.",
  "cities": {
   "سر من رأى": "SAMARRA_438E342N_S",
   "سامرا": "SAMARRA_438E342N_S",
@@ -62,7 +62,19 @@
   "الأهواز": "AHWAZ_486E313N_S",
   "فسطاط مصر": "FUSTAT_312E300N_S",
   "المعرة": "MAARRANUMAN_366E356N_S",
-  "كس": "KISHSH_668E390N_S"
+  "كس": "KISHSH_668E390N_S",
+  "إلبيرة": "LIBIRA_036W372N_S",
+  "خلاط": "AKHLAT_425E387N_S",
+  "أخلاط": "AKHLAT_425E387N_S",
+  "رحبة": "RAHBAMALIKIBNTAWQ_404E349N_S",
+  "الرحبة": "RAHBAMALIKIBNTAWQ_404E349N_S",
+  "دهستان": "DIHISTAN_556E390N_R",
+  "جوين": "JUWAYN_566E368N_R",
+  "السويداء": "SUWAYDA_365E326N_S",
+  "همدان": "HAMADHAN_485E347N_S",
+  "الرافقة": "RAFIQA_390E359N_S",
+  "الفرج": "WADIHIJARA_031W406N_S",
+  "مدينة الفرج": "WADIHIJARA_031W406N_S"
  },
  "regions": {
   "مصر": [
@@ -256,6 +268,10 @@
   "عمان": [
    "JaziratArab_RE",
    "SUHAR_566E243N_S"
+  ],
+  "الجبال": [
+   "Jibal_RE",
+   "HAMADHAN_485E347N_S"
   ]
  },
  "inside": {
@@ -343,7 +359,8 @@
   "عرفة": "MAKKA_398E213N_S",
   "الأبطح": "MAKKA_398E213N_S",
   "الحجون": "MAKKA_398E213N_S",
-  "المسجد الحرام": "MAKKA_398E213N_S"
+  "المسجد الحرام": "MAKKA_398E213N_S",
+  "بحيراباذ": "JUWAYN_566E368N_R"
  },
  "extra": {
   "مراكش": [
@@ -447,8 +464,8 @@
    36.51
   ],
   "دير سمعان": [
-   36.334,
-   36.844
+   35.605,
+   36.711
   ],
   "يابرة": [
    38.571,
@@ -481,6 +498,69 @@
   "أحد": [
    24.503,
    39.612
+  ],
+  "الحلة": [
+   32.477,
+   44.431
+  ],
+  "عرض": [
+   35.088,
+   38.913
+  ],
+  "وادي السباع": [
+   30.399,
+   47.69
+  ],
+  "زرا": [
+   32.857,
+   36.247
+  ],
+  "مشكان": [
+   34.6,
+   48.4
+  ],
+  "المنصورة": [
+   31.05,
+   31.383
   ]
+ },
+ "not_places": [
+  "داره",
+  "سر",
+  "القيس",
+  "الرباط",
+  "طالقان",
+  "راذان",
+  "المبارك",
+  "حجر",
+  "قرن",
+  "قرة",
+  "سليمة",
+  "جديلة",
+  "ضبة",
+  "خولان",
+  "السبخة",
+  "القنطرة",
+  "الزيتونة",
+  "الشامات",
+  "جباء",
+  "الجبة",
+  "الداركان",
+  "كران",
+  "مقرا",
+  "ودان",
+  "القارة",
+  "المرج",
+  "الرصافة"
+ ],
+ "only": {
+  "إلبيرة": "andalus|takmila|(?:^| )sila-|madarik|الأندلس|قرطبة|غرناطة",
+  "الحيرة": "^(?!.*(?:naysabur|نيسابور))",
+  "بلد": "(?:من اهل|نزيل|قضاء) بلد (?:ناحيه|نزل|قدم|سكن|الحطب|الجزيره)",
+  "الجند": "^(?!.*(?:جند (?:يسابور|نيسابور|باجه)|الجند الداخلين))",
+  "عمان": "^(?!.*البلقاء)",
+  "جور": "^(?!.*نيسابور)",
+  "القادسية": "^(?!.*سامراء)",
+  "المنصورة": "^(?!.*خوارزم)"
  }
 }
