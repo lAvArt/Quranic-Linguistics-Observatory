@@ -359,6 +359,26 @@ def names(text: str, first: set[str]) -> list[dict]:
     return [r for it in split_items(clean(text), first) if (r := parse_item(it))]
 
 
+def unglue(text: str, first: set[str]) -> str:
+    """al-Jarh is printed without commas and often without hamza: "الثوري وابن عيينة",
+    "شعبة وابراهيم بن سعد وأبى أمية". A comma goes before the "و" of a new name."""
+    known = {fold(w) for w in first} - {"سلم", "عن", "قال", "كان", "روي", "سمع", "كتب", "له", "من", "لا"}
+
+    def comma(m: re.Match) -> str:
+        w, after = m.group(1), m.group(2)
+        f = fold(w)
+        if f in ("ابن", "ابو", "ابي", "ابا", "ام"):
+            return "، و" + w + after
+        if f.startswith("ال"):
+            return m.group(0) if re.match(r"ال(?:د|ده|دها|دي|ي|له|ا)$", f) else "، و" + w + after
+        if f not in known or fold("و" + w) in known:  # وهب, واقد, وكيع
+            return m.group(0)
+        if f in ("علي", "عبد", "عبيد") and not re.match(r"\s+(?:[اأ]?بن|ال)", after + text[m.end():m.end() + 12]):
+            return m.group(0)
+        return "، و" + w + after
+    return re.sub(r"(?<=[ء-ي)]) و([ء-ي]+)(?= |$)()", comma, text)
+
+
 # "روى عنه: ..." opens the students, "روى عن: ..." the teachers, also in the middle of a block
 FROM_HIM = re.compile(r"(?:(?:^|(?<=[.،,؛:]) ?)\s*و?(?:(?:روى|روت|رووا|حدث|حدثنا|يروي)(?: (?:القراءة|العلم|الفقه|الحديث))?\s+)?(?:عنه|عنها|عنهما)|"
                       r"(?:^|(?<=[.]) ?)\s*و?(?:أخذ|تفقه|كتب|سمع|قرأ|أسند|أرسل)(?: (?:القراءة|العلم|الفقه|الحديث))?\s+(?:عنه|عنها|عنهما|منه|منها|عليه|عليها))"  # "، سمع منه المسند" is still his teacher
@@ -542,8 +562,8 @@ def split(work: str) -> str:
         if work == "jarh":
             flat = re.sub(r"\n(?=ابن |بن |و|~)", " ", body)  # a line may break inside a name
             t, s = JARH.search(flat), JARH_S.search(flat)
-            rec["teachers"] = names(t.group(1), first) if t else []
-            rec["students"] = names(s.group(1), first) if s else []
+            rec["teachers"] = names(unglue(t.group(1), first), first) if t else []
+            rec["students"] = names(unglue(s.group(1), first), first) if s else []
         rec["chars"], rec["text"] = len(body), body
         base = f"{work}-v{rec['vol']:02d}-" + (str(num) if num is not None else f"p{rec['page']}")
         seen[base] += 1
