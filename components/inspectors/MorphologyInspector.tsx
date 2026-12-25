@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import { useKnowledge } from "@/lib/context/KnowledgeContext";
 import type { CorpusToken } from "@/lib/schema/types";
-import { SURAH_NAMES } from "@/lib/data/surahData";
-import { CATEGORY_COLORS } from "@/lib/schema/visualizationTypes";
+import { posTagKey } from "@/lib/corpus/posLabel";
+import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
+import Icon from "@/components/ui/Icon";
 
 interface MorphologyInspectorProps {
     token: CorpusToken | null;
@@ -24,19 +25,14 @@ interface MorphologyInspectorProps {
     isCorpusLoading?: boolean;
 }
 
-// `colorKey` indexes CATEGORY_COLORS (the data-encoding palette); `posKey`
-// is the corpus's short POS code, translated below via the existing
-// `featuresMap.pos.*` keys (translateFeature already falls back to the
-// raw code if a translation is ever missing) — reusing that map instead of
-// adding a parallel "noun"/"verb"/... key set that would drift from it.
-const POS_LEGEND_ENTRIES: Array<{ colorKey: keyof typeof CATEGORY_COLORS; posKey: string }> = [
-    { colorKey: "noun", posKey: "N" },
-    { colorKey: "verb", posKey: "V" },
-    { colorKey: "adjective", posKey: "ADJ" },
-    { colorKey: "pronoun", posKey: "PRON" },
-    { colorKey: "preposition", posKey: "P" },
-    { colorKey: "particle", posKey: "PART" },
-];
+/**
+ * The corpus gives no lemma for the opening letters, nor for any pronoun but
+ * إِيَّا; the loader puts the written form there so the word can still be
+ * grouped. Showing that as the word's lemma would be wrong.
+ */
+function hasNoLemma(token: CorpusToken): boolean {
+    return token.tag === "INL" || (token.tag === "PRON" && token.lemma !== "إِيَّا");
+}
 
 export default function MorphologyInspector({
     token,
@@ -49,21 +45,11 @@ export default function MorphologyInspector({
     isCorpusLoading,
 }: MorphologyInspectorProps) {
     const t = useTranslations("MorphologyInspector");
+    const tAny = useTranslations();
+    const locale = useLocale();
     const router = useRouter();
     const { trackRoot, removeRoot, isTracked } = useKnowledge();
     const [sortBy, setSortBy] = useState<"occurrence" | "order">("occurrence");
-
-    const translateFeature = (type: "keys" | "values" | "pos", term: string) => {
-        try {
-            const path = `featuresMap.${type}.${term}` as Parameters<typeof t>[0];
-            if (t.has(path)) {
-                return t(path);
-            }
-            return term;
-        } catch {
-            return term;
-        }
-    };
 
     const rootDistribution = useMemo(() => {
         if (!token) return null;
@@ -119,8 +105,9 @@ export default function MorphologyInspector({
         const surahDistribution = Array.from(surahMap.entries())
             .map(([suraId, data]) => ({
                 suraId,
-                name: SURAH_NAMES[suraId]?.name || `Surah ${suraId}`,
-                arabic: SURAH_NAMES[suraId]?.arabic || "",
+                name: surahDisplayName(suraId, locale),
+                // The second, Arabic name beside a transliterated one.
+                arabic: locale === "ar" ? "" : SURAH_NAMES[suraId]?.arabic ?? "",
                 count: data.count,
                 ayahCount: data.ayahs.size,
                 forms: Array.from(data.forms).slice(0, 5),
@@ -340,13 +327,13 @@ export default function MorphologyInspector({
                         margin-bottom: 8px;
                     }
                     .mi-empty-primary {
-                        font-family: 'Space Grotesk', sans-serif;
-                        font-size: 13px;
+                        font-family: var(--font-sans), sans-serif;
+                        font-size: 14px;
                         color: var(--ink-muted);
                         margin: 0;
                     }
                     .mi-empty-secondary {
-                        font-family: 'Space Grotesk', sans-serif;
+                        font-family: var(--font-sans), sans-serif;
                         font-size: 12px;
                         color: color-mix(in srgb, var(--ink) 45%, transparent);
                         margin: 0;
@@ -356,35 +343,30 @@ export default function MorphologyInspector({
         );
     }
 
-    const posLabel = translateFeature("pos", token.pos);
+    const posLabel = tAny(posTagKey(token));
+    const lemma = hasNoLemma(token) ? "" : token.lemma;
     const gloss = token.morphology.gloss;
 
-    // Hero line = the legible base word (root, else lemma), NOT the surface
-    // occurrence: corpus surface text is stored as font-glyph presentation
-    // forms that render as broken/illegible shapes without the Uthmani font,
-    // so it reads far worse than the plain root/lemma. The surface form drops
-    // to the small subtitle where it's still available but no longer the
-    // headline (per user: "reverse them for better legibility").
-    const heroWord = token.root || token.lemma || token.text;
+    // Hero line = the base word (root, else lemma), with the word as written
+    // in the small subtitle (per user: "reverse them for better legibility").
+    const heroWord = token.root || lemma || token.text;
     const showSurfaceInSub = Boolean(token.text) && token.text !== heroWord;
 
     return (
         <div className="mi-root" aria-live="polite" aria-atomic="true">
 
-            {/* ── Status badge + close ── */}
+            {/* ── Preview note, or a way to let go of the word ── */}
             <div className="mi-status-row">
-                <span className={`mi-badge mi-badge-${mode}`}>
-                    {mode === "focus" ? t("status.locked") : t("status.preview")}
-                </span>
+                {mode !== "focus" && <span className="mi-badge">{t("status.preview")}</span>}
                 {mode === "focus" ? (
                     <button
                         type="button"
                         onClick={onClearFocus}
-                        className="mi-close"
+                        className="ui-icon-btn mi-close"
                         aria-label={t("clearSelection")}
                         data-testid="inspector-clear-focus"
                     >
-                        {"×"}
+                        <Icon name="close" size={18} />
                     </button>
                 ) : null}
             </div>
@@ -423,23 +405,6 @@ export default function MorphologyInspector({
                     )}
                 </span>
 
-                <span className="mi-grid-label">{t("labels.lemma")}</span>
-                <span className="mi-grid-value">
-                    {token.lemma ? (
-                        <>
-                            <span className="mi-lemma-text" lang="ar" dir="rtl">{token.lemma}</span>
-                            {renderDictBadges(token.lemma)}
-                        </>
-                    ) : (
-                        <span className="mi-faint">{"—"}</span>
-                    )}
-                </span>
-
-                <span className="mi-grid-label">{t("labels.pos")}</span>
-                <span className="mi-grid-value">
-                    <span className="mi-pos-pill">{posLabel}</span>
-                </span>
-
                 {gloss ? (
                     <>
                         <span className="mi-grid-label">{t("labels.gloss")}</span>
@@ -451,6 +416,23 @@ export default function MorphologyInspector({
                         <span className="mi-grid-value mi-gloss-value mi-gloss-missing">{t("noGloss")}</span>
                     </>
                 )}
+
+                <span className="mi-grid-label">{t("labels.lemma")}</span>
+                <span className="mi-grid-value">
+                    {lemma ? (
+                        <>
+                            <span className="mi-lemma-text" lang="ar" dir="rtl">{lemma}</span>
+                            {renderDictBadges(lemma)}
+                        </>
+                    ) : (
+                        <span className="mi-faint">{"—"}</span>
+                    )}
+                </span>
+
+                <span className="mi-grid-label">{t("labels.pos")}</span>
+                <span className="mi-grid-value">
+                    <span className="mi-pos-pill">{posLabel}</span>
+                </span>
             </div>
 
             {/* ── 3. OCCURRENCE CARD ── */}
@@ -462,7 +444,9 @@ export default function MorphologyInspector({
                             <span className="mi-occ-line">
                                 {t(rootDistribution.byRoot
                                     ? "rootDistribution.occurrencesOfRoot"
-                                    : "rootDistribution.occurrencesOfName")}{" "}
+                                    : token.tag === "PN"
+                                        ? "rootDistribution.occurrencesOfName"
+                                        : "rootDistribution.occurrencesOfWord")}{" "}
                                 <span className="mi-occ-root" lang="ar" dir="rtl">{rootDistribution.root}</span>
                             </span>
                             <span className="mi-occ-sub">
@@ -556,7 +540,7 @@ export default function MorphologyInspector({
                                         }}
                                     >
                                         <span className="mi-surah-name">{surah.suraId}. {surah.name}</span>
-                                        <span className="mi-surah-arabic" lang="ar" dir="rtl">{surah.arabic}</span>
+                                        {surah.arabic && <span className="mi-surah-arabic" lang="ar" dir="rtl">{surah.arabic}</span>}
                                         <div className="mi-bar-track">
                                             <div className="mi-bar-fill" style={{ width: `${barWidth}%` }} />
                                         </div>
@@ -599,23 +583,6 @@ export default function MorphologyInspector({
                 </div>
             ) : null}
 
-            {/* ── 5. POS LEGEND ── */}
-            <div className="mi-pos-legend">
-                <span className="mi-section-overline mi-legend-heading">{t("posLegendHeading")}</span>
-                <div className="mi-legend-grid">
-                    {POS_LEGEND_ENTRIES.map(({ colorKey, posKey }) => (
-                        <div key={colorKey} className="mi-legend-item">
-                            <span
-                                className="mi-legend-swatch"
-                                style={{ background: CATEGORY_COLORS[colorKey] }}
-                                aria-hidden="true"
-                            />
-                            <span className="mi-legend-label">{translateFeature("pos", posKey)}</span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-
             <style jsx>{`
                 /* ── Root container ──
                      Component-scoped custom properties for the couple of
@@ -633,7 +600,7 @@ export default function MorphologyInspector({
                     flex-direction: column;
                     gap: 0;
                     color: var(--ink);
-                    font-family: 'Space Grotesk', sans-serif;
+                    font-family: var(--font-sans), sans-serif;
                 }
 
                 :global([data-theme="light"]) .mi-root {
@@ -648,36 +615,19 @@ export default function MorphologyInspector({
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    padding: 10px 14px 6px;
+                    padding-inline-start: 12px;
                 }
                 .mi-badge {
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 10px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 12px;
                     font-weight: 600;
-                    letter-spacing: 0.1em;
-                    text-transform: uppercase;
                     padding: 3px 8px;
                     border-radius: 999px;
                     border: 1px solid var(--panel-border);
                     color: var(--ink-muted);
                 }
-                .mi-badge-focus {
-                    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-                    color: var(--accent);
-                }
                 .mi-close {
-                    background: none;
-                    border: none;
-                    cursor: pointer;
-                    color: color-mix(in srgb, var(--ink) 45%, transparent);
-                    font-size: 18px;
-                    line-height: 1;
-                    padding: 0 4px;
-                    border-radius: 4px;
-                    transition: color 0.15s;
-                }
-                .mi-close:hover {
-                    color: var(--ink);
+                    margin-inline-start: auto;
                 }
 
                 /* ── 1. Selected-word card ── */
@@ -686,7 +636,7 @@ export default function MorphologyInspector({
                     flex-direction: column;
                     align-items: center;
                     gap: 8px;
-                    padding: 20px 16px 16px;
+                    padding: 0 16px 16px;
                     text-align: center;
                 }
                 .mi-arabic-word {
@@ -697,10 +647,9 @@ export default function MorphologyInspector({
                     direction: rtl;
                 }
                 .mi-word-sub {
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 13px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 14px;
                     color: var(--ink-muted);
-                    letter-spacing: 0.01em;
                 }
 
                 /* ── 2. Data grid ── */
@@ -713,11 +662,9 @@ export default function MorphologyInspector({
                     align-items: center;
                 }
                 .mi-grid-label {
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 10px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 12px;
                     font-weight: 600;
-                    letter-spacing: 0.12em;
-                    text-transform: uppercase;
                     color: color-mix(in srgb, var(--ink) 45%, transparent);
                     white-space: nowrap;
                 }
@@ -731,12 +678,11 @@ export default function MorphologyInspector({
                     font-family: 'Amiri', 'Traditional Arabic', serif;
                     font-size: 20px;
                     color: var(--mi-lemma);
-                    letter-spacing: 0.05em;
                     direction: rtl;
                 }
                 .mi-lemma-text {
                     font-family: 'Amiri', 'Traditional Arabic', serif;
-                    font-size: 18px;
+                    font-size: 20px;
                     color: var(--ink);
                     direction: rtl;
                 }
@@ -765,7 +711,7 @@ export default function MorphologyInspector({
                     border: 1px solid var(--line);
                     color: var(--ink-muted);
                     font-family: 'Amiri', 'Traditional Arabic', serif;
-                    font-size: 10.5px;
+                    font-size: 12px;
                     line-height: 1.4;
                     text-decoration: none;
                     white-space: nowrap;
@@ -798,13 +744,13 @@ export default function MorphologyInspector({
                     background: var(--mi-pos-bg);
                     border: 1px solid var(--mi-pos-border);
                     color: var(--mi-pos-fg);
-                    font-family: 'Space Grotesk', sans-serif;
+                    font-family: var(--font-sans), sans-serif;
                     font-size: 12px;
                     font-weight: 500;
                     white-space: nowrap;
                 }
                 .mi-gloss-value {
-                    font-family: 'Space Grotesk', sans-serif;
+                    font-family: var(--font-sans), sans-serif;
                     font-size: 14px;
                     color: var(--ink-secondary);
                 }
@@ -822,7 +768,7 @@ export default function MorphologyInspector({
                     margin: 0 12px 4px;
                     background: var(--panel);
                     border: 1px solid var(--panel-border);
-                    border-radius: 14px;
+                    border-radius: 10px;
                     padding: 16px;
                     display: flex;
                     flex-direction: column;
@@ -834,9 +780,9 @@ export default function MorphologyInspector({
                     gap: 12px;
                 }
                 .mi-big-count {
-                    font-family: 'Fraunces', 'Georgia', serif;
+                    font-family: var(--font-display), Georgia, serif;
                     font-weight: 300;
-                    font-size: 38px;
+                    font-size: 28px;
                     line-height: 1;
                     color: var(--ink);
                     flex-shrink: 0;
@@ -848,19 +794,19 @@ export default function MorphologyInspector({
                     padding-top: 4px;
                 }
                 .mi-occ-line {
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 13px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 14px;
                     color: var(--ink-muted);
                 }
                 .mi-occ-root {
                     font-family: 'Amiri', 'Traditional Arabic', serif;
-                    font-size: 15px;
+                    font-size: 14px;
                     color: var(--mi-lemma);
                     direction: rtl;
                     margin-right: 2px;
                 }
                 .mi-occ-sub {
-                    font-family: 'Space Grotesk', sans-serif;
+                    font-family: var(--font-sans), sans-serif;
                     font-size: 12px;
                     color: var(--ink-muted);
                 }
@@ -869,8 +815,8 @@ export default function MorphologyInspector({
                     align-items: center;
                     gap: 6px;
                     margin-top: 2px;
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 11px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 12px;
                     color: var(--accent);
                 }
                 .mi-occ-counting-dot {
@@ -903,13 +849,13 @@ export default function MorphologyInspector({
                     align-items: center;
                     justify-content: center;
                     gap: 8px;
-                    height: 46px;
-                    border-radius: 12px;
+                    height: 44px;
+                    border-radius: 10px;
                     background: var(--accent);
                     color: var(--accent-ink);
                     border: none;
                     cursor: pointer;
-                    font-family: 'Space Grotesk', sans-serif;
+                    font-family: var(--font-sans), sans-serif;
                     font-size: 14px;
                     font-weight: 600;
                     transition: opacity 0.15s, transform 0.1s;
@@ -922,7 +868,7 @@ export default function MorphologyInspector({
                     transform: translateY(0);
                 }
                 .mi-btn-icon {
-                    font-size: 18px;
+                    font-size: 20px;
                     line-height: 1;
                     font-weight: 400;
                 }
@@ -947,13 +893,13 @@ export default function MorphologyInspector({
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    height: 46px;
-                    border-radius: 12px;
+                    height: 44px;
+                    border-radius: 10px;
                     background: transparent;
                     border: 1px solid var(--line);
                     color: var(--ink);
                     cursor: pointer;
-                    font-family: 'Space Grotesk', sans-serif;
+                    font-family: var(--font-sans), sans-serif;
                     font-size: 14px;
                     font-weight: 500;
                     transition: border-color 0.15s, background 0.15s;
@@ -974,19 +920,17 @@ export default function MorphologyInspector({
                     margin-bottom: 10px;
                 }
                 .mi-section-overline {
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 10px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 12px;
                     font-weight: 600;
-                    letter-spacing: 0.12em;
-                    text-transform: uppercase;
                     color: color-mix(in srgb, var(--ink) 45%, transparent);
                 }
                 .mi-sort-select {
                     background: var(--panel);
                     border: 1px solid var(--panel-border);
                     color: var(--ink-secondary);
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 11px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 12px;
                     border-radius: 6px;
                     padding: 3px 6px;
                     cursor: pointer;
@@ -1016,7 +960,7 @@ export default function MorphologyInspector({
                     border-radius: 8px;
                     padding: 7px 10px;
                     cursor: pointer;
-                    text-align: left;
+                    text-align: start;
                     transition: background 0.15s, border-color 0.15s;
                 }
                 .mi-surah-btn:hover {
@@ -1024,7 +968,7 @@ export default function MorphologyInspector({
                     border-color: color-mix(in srgb, var(--accent) 20%, transparent);
                 }
                 .mi-surah-name {
-                    font-family: 'Space Grotesk', sans-serif;
+                    font-family: var(--font-sans), sans-serif;
                     font-size: 12px;
                     color: var(--ink-secondary);
                     overflow: hidden;
@@ -1053,12 +997,12 @@ export default function MorphologyInspector({
                     transition: width 0.3s ease;
                 }
                 .mi-surah-count {
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 11px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 12px;
                     font-weight: 600;
                     color: color-mix(in srgb, var(--accent) 90%, transparent);
                     min-width: 20px;
-                    text-align: right;
+                    text-align: end;
                     flex-shrink: 0;
                 }
                 .mi-ayah-chips {
@@ -1073,8 +1017,8 @@ export default function MorphologyInspector({
                    base rule unchanged. NOTE: no backticks in this block — it
                    lives inside a styled-jsx template literal. */
                 .mi-ayah-chip {
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 10px;
+                    font-family: var(--font-sans), sans-serif;
+                    font-size: 12px;
                     color: var(--ink-muted);
                     background: color-mix(in srgb, var(--line) 60%, transparent);
                     border: 1px solid transparent;
@@ -1104,46 +1048,13 @@ export default function MorphologyInspector({
                 }
                 .mi-ayah-x {
                     color: color-mix(in srgb, var(--accent) 70%, transparent);
-                    margin-left: 2px;
+                    margin-inline-start: 2px;
                 }
                 .mi-ayah-more {
                     color: color-mix(in srgb, var(--ink) 35%, transparent);
                     font-style: italic;
                 }
 
-                /* ── 5. POS Legend ── */
-                .mi-pos-legend {
-                    padding: 14px 12px 16px;
-                    border-top: 1px solid var(--panel-border);
-                    margin-top: 8px;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                }
-                .mi-legend-heading {
-                    display: block;
-                }
-                .mi-legend-grid {
-                    display: grid;
-                    grid-template-columns: 1fr 1fr;
-                    gap: 7px 12px;
-                }
-                .mi-legend-item {
-                    display: flex;
-                    align-items: center;
-                    gap: 7px;
-                }
-                .mi-legend-swatch {
-                    width: 10px;
-                    height: 10px;
-                    border-radius: 3px;
-                    flex-shrink: 0;
-                }
-                .mi-legend-label {
-                    font-family: 'Space Grotesk', sans-serif;
-                    font-size: 11px;
-                    color: var(--ink-muted);
-                }
             `}</style>
         </div>
     );

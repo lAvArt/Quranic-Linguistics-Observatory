@@ -37,15 +37,15 @@ export type ExtendedPOS =
   | "INC"    // Inceptive particle
   | "SUR"    // Surprise particle
   | "SUP"    // Supplemental particle
-  | "EXP"    // Explanation particle
+  | "EXP"    // Exceptive particle
   | "AMD"    // Amendment particle
   | "EXH"    // Exhortation particle
   | "AVR"    // Aversion particle
   | "CERT"   // Certainty particle
   | "RET"    // Retraction particle
-  | "EXL"    // Exceptive particle
+  | "EXL"    // Explanation particle
   | "FUT"    // Future particle
-  | "INL"    // Interjectional particle
+  | "INL"    // Quranic initials (disconnected letters, e.g. الٓمٓ)
   | "COM"    // Comitative particle
   | "RSLT"   // Result particle
   | "CIRC"   // Circumstantial particle

@@ -41,16 +41,10 @@ export interface CollocationOptions {
   pairTerm?: CollocationTerm | null;
   /**
    * Exact anchor positions as [sura, ayah, wordPosition]. When present, the
-   * target is THESE tokens, not whatever tokenMatchesTerm finds — the escape
-   * hatch for exact-form anchoring, because live tokens carry font presentation
-   * glyphs in `text` (ﭑ ﭒ …), so no string comparison can find a written form
-   * in them. The precomputed form index (lemma-form-stats.json) knows every
-   * position a form occupies; passing those positions here anchors on them.
-   *
-   * Caveat, documented rather than hidden: word positions come from QAC
-   * numbering, which drifts from Quran.com numbering in the ~435 ayahs where
-   * QAC merges words. There the anchor lands a token or two off — a ±N window
-   * absorbs that; an exact-position feature would not.
+   * target is THESE tokens, not whatever tokenMatchesTerm finds. The
+   * precomputed form index (lemma-form-stats.json) knows every position a form
+   * occupies; passing those positions here anchors on them. It numbers words
+   * as the corpus tokens do, so an anchor lands on the exact word.
    */
   anchorRefs?: ReadonlyArray<readonly [number, number, number]>;
   /**

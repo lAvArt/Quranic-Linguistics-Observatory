@@ -81,7 +81,7 @@ coloured. Recorded frame by frame from the live app — <a href="docs/CONCORDANC
 </td>
 <td width="50%" valign="top">
 <!-- GRAPH:SANKEY_FLOW -->
-<img width="2560" height="1260" alt="Root Flow Sankey" src="public/docs/images/sankey-flow.png" />
+<img width="2560" height="1260" alt="Forms of a Root" src="public/docs/images/sankey-flow.png" />
 <!-- END:GRAPH -->
 <div align="center"><sub><b>Root Flow Sankey</b> — how roots flow across surahs</sub></div>
 </td>
@@ -103,9 +103,9 @@ coloured. Recorded frame by frame from the live app — <a href="docs/CONCORDANC
 <tr>
 <td width="50%" valign="top">
 <!-- GRAPH:DEPENDENCY_TREE -->
-<img width="2560" height="1260" alt="Ayah Dependency Graph" src="public/docs/images/dependency-tree.png" />
+<img width="2560" height="1260" alt="Words of an Ayah" src="public/docs/images/dependency-tree.png" />
 <!-- END:GRAPH -->
-<div align="center"><sub><b>Ayah Dependency Graph</b> — syntactic dependencies within an ayah</sub></div>
+<div align="center"><sub><b>Words of an Ayah</b> — the root, lemma and part of speech of each word</sub></div>
 </td>
 <td width="50%" valign="top">
 <!-- GRAPH:CONCORDANCE_RINGS -->
@@ -116,7 +116,7 @@ coloured. Recorded frame by frame from the live app — <a href="docs/CONCORDANC
 </tr>
 </table>
 
-- Concordance Rings, Radial Surah Map, Root Network, Collocation Network, Knowledge Graph, Surah Distribution, Arc Flow, Ayah Dependency Graph, Root Flow Sankey, and Corpus Architecture views
+- Concordance Rings, Radial Surah Map, Root Network, Collocation Network, Knowledge Graph, Surah Distribution, Arc Flow, Words of an Ayah, Root Flow Sankey, and Corpus Architecture views
 - Shared inspectors, breadcrumbs, explainer content, export options, and embed support
 - Shell-ready and deep-data-ready loading states so the app remains usable before the full corpus finishes loading
 

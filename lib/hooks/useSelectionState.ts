@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { CorpusToken } from "@/lib/schema/types";
+import { parseAyahFocusId } from "@/lib/viz/focusId";
 
 export interface SelectionState {
   selectedSurahId: number;
@@ -32,6 +33,29 @@ export interface SelectionState {
   setSearchLockedRoot: (root: string | null) => void;
 }
 
+/**
+ * The token a focus id stands for. An ayah id (`S:A:0`) names no word, so it
+ * shows the first word carrying the pinned root, or the ayah's first word when
+ * the root is not in it. Null until the ayah's words are loaded.
+ */
+export function resolveFocusedToken(
+  focusId: string | null,
+  tokenById: ReadonlyMap<string, CorpusToken>,
+  pinnedRoot: string | null
+): CorpusToken | null {
+  if (!focusId) return null;
+  const ayah = parseAyahFocusId(focusId);
+  if (!ayah) return tokenById.get(focusId) ?? null;
+
+  const wordAt = (position: number) => tokenById.get(`${ayah.sura}:${ayah.ayah}:${position}`);
+  const first = wordAt(1) ?? null;
+  if (!pinnedRoot) return first;
+  for (let position = 1, word = first; word; word = wordAt(++position) ?? null) {
+    if (word.root === pinnedRoot) return word;
+  }
+  return first;
+}
+
 export function useSelectionState(allTokens: CorpusToken[]): SelectionState {
   const [selectedSurahId, setSelectedSurahId] = useState<number>(1);
   const [selectedRoot, setSelectedRoot] = useState<string | null>(null);
@@ -46,12 +70,12 @@ export function useSelectionState(allTokens: CorpusToken[]): SelectionState {
   );
 
   const focusedToken = useMemo(
-    () => (focusedTokenId ? tokenById.get(focusedTokenId) ?? null : null),
-    [focusedTokenId, tokenById]
+    () => resolveFocusedToken(focusedTokenId, tokenById, selectedRoot),
+    [focusedTokenId, tokenById, selectedRoot]
   );
 
-  const inspectorToken =
-    focusedToken || (hoverTokenId ? tokenById.get(hoverTokenId) : null) || null;
+  // Views hover the same ids they focus, so an ayah id must resolve here too.
+  const inspectorToken = focusedToken || resolveFocusedToken(hoverTokenId, tokenById, selectedRoot);
   const inspectorMode: "hover" | "focus" | "idle" =
     focusedTokenId ? "focus" : hoverTokenId ? "hover" : "idle";
 
@@ -61,8 +85,8 @@ export function useSelectionState(allTokens: CorpusToken[]): SelectionState {
       : null;
 
   // The explicitly chosen root (search, root click) is PINNED: focusing a
-  // token — e.g. clicking an ayah bar, which focuses that ayah's first word
-  // so the inspector has content — must not swap the selected root to that
+  // token — e.g. clicking an ayah bar, which focuses a word of that ayah so
+  // the inspector has content — must not swap the selected root to that
   // word's root. The token's root only fills in when nothing is pinned. Same
   // for the lemma: a focused token's lemma is only adopted when it belongs
   // to the pinned root (or nothing is pinned), so root and lemma never

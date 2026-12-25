@@ -1,0 +1,3352 @@
+{
+ "about": "What is recorded of the form of each city, from the pages named under sources, all of them read for this file; Wikipedia never stands alone. Years are AH. The year `from` of a feature is when it was built where that is known, else when it is first described; `to` is when it was gone. A phase is a span of years with a model and a note of its own. `at` is the place on the map, in its pixels. Nothing here comes from the narrator data except the ids of the places.",
+ "rest": {
+  "ar": "أما البيوت والطرق فنمط من عندنا، وليست مخططها الحقيقي.",
+  "en": "The houses and lanes are a pattern of ours, not the real plan."
+ },
+ "plain": {
+  "ar": "نموذج هذه المدينة نمط عام من أبنية ناحيتها، وليس مخططها الحقيقي.",
+  "en": "The model of this town is a general pattern for its region, not its real plan."
+ },
+ "sources": {
+  "aramco": {
+   "name": "AramcoWorld 57/1 (2006), San'a Rising",
+   "ar": "مجلة أرامكو وورلد (2006): صنعاء",
+   "url": "https://archive.aramcoworld.com/issue/200601/sana.a.rising.htm"
+  },
+  "baghdad": {
+   "name": "G. Le Strange, Baghdad during the Abbasid Caliphate (1900)",
+   "ar": "لسترنج، بغداد في عهد الخلافة العباسية (1900)",
+   "url": "https://archive.org/details/BaghdadDuringTheAbbasidCaliphateFromContemporaryArabicAndPersian"
+  },
+  "bakri": {
+   "name": "al-Bakri, Description of North Africa, trans. de Slane (in French)",
+   "ar": "البكري، المغرب في ذكر بلاد إفريقية والمغرب، ترجمة دي سلان",
+   "url": "https://archive.org/details/fr103andalus05"
+  },
+  "baladhuri": {
+   "name": "al-Baladhuri, Futuh al-Buldan, trans. Hitti (1916)",
+   "ar": "البلاذري، فتوح البلدان، ترجمة حتي (1916)",
+   "url": "https://archive.org/details/originsislamics00hittgoog"
+  },
+  "barthold": {
+   "name": "W. Barthold, Turkestan down to the Mongol Invasion (1928)",
+   "ar": "بارتولد، تركستان من الفتح العربي إلى الغزو المغولي (1928)",
+   "url": "https://archive.org/details/Barthold1928Turkestan"
+  },
+  "burckhardt": {
+   "name": "J. L. Burckhardt, Travels in Arabia (1829), from al-Samhudi",
+   "ar": "بوركهارت، رحلات في جزيرة العرب (1829)، عن السمهودي",
+   "url": "https://archive.org/details/travelsinarabiac02burc"
+  },
+  "cairo": {
+   "name": "S. Lane-Poole, The Story of Cairo (1902)",
+   "ar": "لين بول، سيرة القاهرة (1902)",
+   "url": "https://archive.org/details/storyofcairo00lane"
+  },
+  "creswell": {
+   "name": "K. A. C. Creswell, Early Muslim Architecture, vol. I (1969)",
+   "ar": "كريزول، العمارة الإسلامية المبكرة، ج 1 (1969)"
+  },
+  "eb1911": {
+   "name": "Encyclopaedia Britannica, 11th ed. (1911), Damascus",
+   "ar": "دائرة المعارف البريطانية، ط 11 (1911): دمشق",
+   "url": "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Damascus"
+  },
+  "ei1": {
+   "name": "The Encyclopaedia of Islam, 1st ed., vol. I (1913)",
+   "ar": "دائرة المعارف الإسلامية، ط 1، ج 1 (1913)",
+   "url": "https://archive.org/details/india.history.resource.110477"
+  },
+  "ei2": {
+   "name": "The Encyclopaedia of Islam, 1st ed., vol. II (1927)",
+   "ar": "دائرة المعارف الإسلامية، ط 1، ج 2 (1927)",
+   "url": "https://archive.org/details/in.ernet.dli.2015.529972"
+  },
+  "ei3": {
+   "name": "The Encyclopaedia of Islam, 1st ed., vol. III (1936)",
+   "ar": "دائرة المعارف الإسلامية، ط 1، ج 3 (1936)",
+   "url": "https://archive.org/details/in.ernet.dli.2015.529973"
+  },
+  "ei4": {
+   "name": "The Encyclopaedia of Islam, 1st ed., vol. IV (1934)",
+   "ar": "دائرة المعارف الإسلامية، ط 1، ج 4 (1934)",
+   "url": "https://archive.org/details/in.ernet.dli.2015.529974"
+  },
+  "khusraw": {
+   "name": "Nasir-i Khusraw, Diary of a Journey through Syria and Palestine, trans. Le Strange (1888)",
+   "ar": "ناصر خسرو، سفرنامه، ترجمة لسترنج (1888)",
+   "url": "https://archive.org/details/39020013533750-diaryofajourney"
+  },
+  "lands": {
+   "name": "G. Le Strange, The Lands of the Eastern Caliphate (1905)",
+   "ar": "لسترنج، بلدان الخلافة الشرقية (1905)",
+   "url": "https://archive.org/details/landsofeasternca00lest"
+  },
+  "libre-kairouan": {
+   "name": "LibreTexts / Smarthistory, The Great Mosque of Kairouan",
+   "ar": "ليبرتكستس / سمارت هيستوري: جامع القيروان",
+   "url": "https://human.libretexts.org/Bookshelves/Art/Art_History_and_Theory/SmartHistory_of_Art_2e/04%3A_SmartHistory_of_Art_IV-_Africa/03%3A_North_Africa/3.03%3A_The_art_of_Tunisia/3.3.01%3A_The_Great_Mosque_of_Kairouan"
+  },
+  "mecca-eb": {
+   "name": "Encyclopaedia Britannica, 11th ed. (1911), Mecca",
+   "ar": "دائرة المعارف البريطانية، ط 11 (1911): مكة",
+   "url": "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Mecca"
+  },
+  "mit-cordoba": {
+   "name": "MIT, 4.614 Religious Architecture and Islamic Cultures, Mosque of Cordoba",
+   "ar": "معهد ماساتشوستس للتقنية: جامع قرطبة",
+   "url": "https://web.mit.edu/4.614/www/mosquecordoba.html"
+  },
+  "mit-samarra": {
+   "name": "MIT, 4.614 Religious Architecture and Islamic Cultures, Mosque of Samarra",
+   "ar": "معهد ماساتشوستس للتقنية: جامع سامراء",
+   "url": "https://web.mit.edu/4.614/www/mosquesamarra.html"
+  },
+  "muqaddasi": {
+   "name": "al-Muqaddasi, Ahsan al-Taqasim, trans. Ranking and Azoo (1897-1910)",
+   "ar": "المقدسي، أحسن التقاسيم، ترجمة رانكنغ وأزو (1897-1910)",
+   "url": "https://archive.org/details/in.ernet.dli.2015.42740"
+  },
+  "mw-aleppo-citadel": {
+   "name": "Discover Islamic Art, Citadel of Aleppo",
+   "ar": "اكتشف الفن الإسلامي: قلعة حلب",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;sy;Mon01;1;en"
+  },
+  "mw-aleppo-minaret": {
+   "name": "Discover Islamic Art, Minaret of the Umayyad Mosque of Aleppo",
+   "ar": "اكتشف الفن الإسلامي: منارة الجامع الأموي بحلب",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;sy;Mon01;2;en"
+  },
+  "mw-azhar": {
+   "name": "Discover Islamic Art, Mosque of al-Azhar, Cairo",
+   "ar": "اكتشف الفن الإسلامي: الجامع الأزهر",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;eg;Mon01;3;en"
+  },
+  "mw-cordoba": {
+   "name": "Discover Islamic Art, Great Mosque of Cordoba",
+   "ar": "اكتشف الفن الإسلامي: جامع قرطبة",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;es;Mon01;1;en"
+  },
+  "mw-damascus": {
+   "name": "Discover Islamic Art, Umayyad Mosque, Damascus",
+   "ar": "اكتشف الفن الإسلامي: الجامع الأموي بدمشق",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;sy;Mon01;11;en"
+  },
+  "mw-fez-a": {
+   "name": "Discover Islamic Art, Andalusian Mosque, Fez",
+   "ar": "اكتشف الفن الإسلامي: جامع الأندلسيين بفاس",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;ma;Mon01;2;en"
+  },
+  "mw-fez-q": {
+   "name": "Discover Islamic Art, Qarawiyyin Mosque, Fez",
+   "ar": "اكتشف الفن الإسلامي: جامع القرويين بفاس",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;ma;Mon01;1;en"
+  },
+  "mw-haram": {
+   "name": "Discover Islamic Art, Haram al-Sharif, Jerusalem",
+   "ar": "اكتشف الفن الإسلامي: الحرم القدسي الشريف",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;pa;Mon01;1;en"
+  },
+  "mw-ibntulun": {
+   "name": "Discover Islamic Art, Mosque of Ibn Tulun, Cairo",
+   "ar": "اكتشف الفن الإسلامي: جامع ابن طولون",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;eg;Mon01;2;en"
+  },
+  "mw-kairouan": {
+   "name": "Discover Islamic Art, Great Mosque of Kairouan",
+   "ar": "اكتشف الفن الإسلامي: جامع القيروان",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;tn;Mon01;2;en"
+  },
+  "mw-kutubiyya": {
+   "name": "Discover Islamic Art, Kutubiya Mosque, Marrakesh",
+   "ar": "اكتشف الفن الإسلامي: جامع الكتبية بمراكش",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;ma;Mon01;4;en"
+  },
+  "mw-seville": {
+   "name": "Discover Islamic Art, The Giralda, Seville",
+   "ar": "اكتشف الفن الإسلامي: الخيرالدا بإشبيلية",
+   "url": "https://islamicart.museumwnf.org/database_item.php?id=monument;ISL;es;Mon01;9;en"
+  },
+  "palestine": {
+   "name": "G. Le Strange, Palestine under the Moslems (1890)",
+   "ar": "لسترنج، فلسطين في العهد الإسلامي (1890)",
+   "url": "https://archive.org/details/palestineundermo00lest"
+  },
+  "qirtas": {
+   "name": "Ibn Abi Zar', Rawd al-Qirtas, trans. Beaumier (1860, in French)",
+   "ar": "ابن أبي زرع، روض القرطاس، ترجمة بومييه (1860)",
+   "url": "https://archive.org/details/roudhelkartashis00ibnauoft"
+  },
+  "sanaacenter": {
+   "name": "Sana'a Center, The Old City of Sana'a",
+   "ar": "مركز صنعاء: مدينة صنعاء القديمة",
+   "url": "https://sanaacenter.org/ypf/the-old-city-of-sanaa/"
+  },
+  "tan": {
+   "name": "Turkish Archaeological News, Harran",
+   "ar": "أخبار الآثار التركية: حران",
+   "url": "https://turkisharchaeonews.net/comment/12"
+  },
+  "terrain": {
+   "name": "Elevation data of today",
+   "ar": "بيانات ارتفاع الأرض اليوم",
+   "url": "https://registry.opendata.aws/terrain-tiles"
+  },
+  "w-amr": {
+   "name": "Wikipedia, Mosque of Amr ibn al-As",
+   "ar": "ويكيبيديا: جامع عمرو بن العاص",
+   "url": "https://en.wikipedia.org/wiki/Mosque_of_Amr_ibn_al-As"
+  },
+  "w-hadba": {
+   "name": "Wikipedia, Great Mosque of al-Nuri (Mosul)",
+   "ar": "ويكيبيديا: الجامع النوري بالموصل",
+   "url": "https://en.wikipedia.org/wiki/Great_Mosque_of_al-Nuri_(Mosul)"
+  },
+  "w-kufa": {
+   "name": "Wikipedia, Great Mosque of Kufa",
+   "ar": "ويكيبيديا: مسجد الكوفة",
+   "url": "https://en.wikipedia.org/wiki/Great_Mosque_of_Kufa"
+  },
+  "w-merv": {
+   "name": "Wikipedia, Merv",
+   "ar": "ويكيبيديا: مرو",
+   "url": "https://en.wikipedia.org/wiki/Merv"
+  },
+  "w-ramla": {
+   "name": "Wikipedia, White Mosque, Ramla",
+   "ar": "ويكيبيديا: الجامع الأبيض بالرملة",
+   "url": "https://en.wikipedia.org/wiki/White_Mosque,_Ramla"
+  },
+  "w-samarra": {
+   "name": "Wikipedia, Great Mosque of Samarra",
+   "ar": "ويكيبيديا: جامع سامراء",
+   "url": "https://en.wikipedia.org/wiki/Great_Mosque_of_Samarra"
+  },
+  "zahra": {
+   "name": "Arte en Cordoba, Upper houses of Madinat al-Zahra",
+   "ar": "آرتي إن قرطبة: دور مدينة الزهراء",
+   "url": "https://www.artencordoba.com/en/madinat-alzahra-cordoba/private-sector/higher-houses/"
+  }
+ },
+ "cities": [
+  {
+   "id": "BAGHDAD_443E333N_S",
+   "at": [
+    2530.7,
+    947.9
+   ],
+   "features": [
+    {
+     "id": "round-city",
+     "from": 145,
+     "ar": "مدينة المنصور المدورة: سوران وخندق وأربعة أبواب، وسور داخلي حول الرحبة",
+     "en": "The Round City of al-Mansur: double walls and a ditch, four gates, an inner wall round the open centre",
+     "sources": [
+      {
+       "id": "baghdad",
+       "at": "ch. ii, pp. 15-19"
+      },
+      {
+       "id": "lands",
+       "at": "pp. 30-31"
+      }
+     ]
+    },
+    {
+     "id": "green-dome",
+     "from": 145,
+     "to": 329,
+     "ar": "قصر باب الذهب وقبته الخضراء، والجامع إلى جنبه",
+     "en": "The Palace of the Golden Gate with its green dome, and the mosque beside it",
+     "sources": [
+      {
+       "id": "baghdad",
+       "at": "ch. ii-iii"
+      }
+     ]
+    },
+    {
+     "id": "brick",
+     "from": 145,
+     "ar": "البناء باللَّبِن والآجر",
+     "en": "Built of sun-dried and kiln-burnt brick",
+     "sources": [
+      {
+       "id": "baghdad",
+       "at": "p. 17"
+      }
+     ]
+    },
+    {
+     "id": "east-bank",
+     "from": 159,
+     "ar": "الجانب الشرقي (الرصافة) وجسر السفن",
+     "en": "The east bank (al-Rusafa) and the bridge of boats",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 31"
+      }
+     ]
+    },
+    {
+     "id": "east-wall",
+     "from": 488,
+     "to": 656,
+     "ar": "سور الجانب الشرقي على هيئة نصف دائرة تنتهي إلى دجلة",
+     "en": "The wall of the east side, a half circle closing on the Tigris",
+     "sources": [
+      {
+       "id": "baghdad",
+       "at": "table, year 488"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "قبل أن يخُطّ المنصور مدينته سنة 145 لم يكن هنا إلا قرى على دجلة، فلا يظهر النموذج إلا قرية.",
+     "en": "Before al-Mansur laid out his city in 145 there were only villages here on the Tigris, so the model shows a village."
+    },
+    {
+     "from": 145,
+     "ar": "المسجَّل في الكتب: المدينة المدورة غربي دجلة بأسوارها وأبوابها الأربعة، والقصر ذو القبة الخضراء والجامع في وسطها، ثم الجانب الشرقي من بعدها وجسر السفن.",
+     "en": "Recorded: the Round City west of the Tigris with its walls and four gates, the palace of the green dome and the mosque in the middle, and soon after it the east bank and the bridge of boats."
+    },
+    {
+     "from": 329,
+     "ar": "سقطت القبة الخضراء سنة 329، وكانت أسوار المدينة المدورة قد تهدمت قبل ذلك. يظهر النموذج ما بقي منها، والأحياء على جانبي دجلة وجسر السفن.",
+     "en": "The green dome fell in 329, and the walls of the Round City were in ruins before that. The model shows what was left of it, the quarters on both banks and the bridge of boats."
+    },
+    {
+     "from": 488,
+     "ar": "صار قلب المدينة في الجانب الشرقي داخل سور بُني سنة 488 على هيئة نصف دائرة تنتهي إلى دجلة، وبقيت محال في الجانب الغربي حيث كانت المدينة المدورة.",
+     "en": "The heart of the city was now on the east bank, inside a wall built in 488 as a half circle closing on the Tigris. Quarters remained on the west bank, where the Round City had been."
+    }
+   ]
+  },
+  {
+   "id": "DIMASHQ_363E335N_S",
+   "at": [
+    2164.1,
+    939.3
+   ],
+   "features": [
+    {
+     "id": "walls",
+     "from": 1,
+     "ar": "السور القديم وأبوابه الرومانية، والمدينة مستطيلة",
+     "en": "The old wall with its Roman gates, and a town longer than it is wide",
+     "sources": [
+      {
+       "id": "eb1911"
+      },
+      {
+       "id": "palestine",
+       "at": "pp. 254-255"
+      }
+     ]
+    },
+    {
+     "id": "straight-street",
+     "from": 1,
+     "ar": "السوق الممتد في طول البلد كله من الباب الشرقي إلى الغربي",
+     "en": "The street that runs the whole length of the town from the eastern to the western gate",
+     "sources": [
+      {
+       "id": "eb1911"
+      },
+      {
+       "id": "palestine",
+       "at": "ch. vi, al-Muqaddasi"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 96,
+     "ar": "الجامع الأموي (87-96): صحن له أروقة، وثلاثة صفوف طويلة يقطعها مجاز عليه القبة",
+     "en": "The Umayyad Mosque (87-96): a court with porticoes, and three long aisles crossed by a higher nave with the dome",
+     "sources": [
+      {
+       "id": "mw-damascus"
+      },
+      {
+       "id": "palestine",
+       "at": "ch. vi"
+      }
+     ]
+    },
+    {
+     "id": "barada",
+     "from": 1,
+     "ar": "نهر بردى وأنهاره المشتقة شمالي البلد",
+     "en": "The Barada and the channels led off it north of the town",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "p. 58"
+      }
+     ]
+    },
+    {
+     "id": "ghuta",
+     "from": 1,
+     "ar": "الغوطة: بساتين تحيط بالمدينة من كل جانب",
+     "en": "The Ghuta: orchards on every side of the city",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "ch. vi"
+      },
+      {
+       "id": "eb1911"
+      }
+     ]
+    },
+    {
+     "id": "mud-houses",
+     "from": 580,
+     "ar": "بيوت من طين وقصب بعضها فوق بعض، ثلاث طبقات، كما وصفها ابن جبير",
+     "en": "Houses of mud and reeds one above another, three storeys high, as Ibn Jubayr saw them",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "p. 254"
+      }
+     ]
+    },
+    {
+     "id": "citadel",
+     "from": 616,
+     "ar": "القلعة في الركن الشمالي الغربي",
+     "en": "The castle at the north-west corner",
+     "sources": [
+      {
+       "id": "eb1911"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: السور القديم والسوق الممتد في طول البلد وبردى والغوطة. ولم يكن الجامع الأموي قد بُني، ومكانه في النموذج ساحة المعبد القديم المسورة.",
+     "en": "Recorded: the old wall, the street that runs the length of the town, the Barada and the orchards of the Ghuta. The Umayyad Mosque was not yet built; in its place the model has the walled ground of the ancient temple."
+    },
+    {
+     "from": 96,
+     "ar": "المسجَّل: الجامع الأموي الذي أتمّه الوليد سنة 96، والسور القديم، والسوق الممتد في طول البلد، وبردى والغوطة، والبيوت الطينية العالية.",
+     "en": "Recorded: the Umayyad Mosque that al-Walid finished in 96, the old wall, the street that runs the length of the town, the Barada, the orchards of the Ghuta, and tall houses of mud."
+    },
+    {
+     "from": 616,
+     "ar": "المسجَّل: الجامع الأموي والسور والسوق الممتد في طول البلد وبردى والغوطة، والقلعة التي بُنيت سنة 616 في الركن الشمالي الغربي.",
+     "en": "Recorded: the Umayyad Mosque, the wall, the long street, the Barada and the orchards of the Ghuta, and the castle built in 616 at the north-west corner."
+    }
+   ]
+  },
+  {
+   "id": "FUSTAT_312E300N_S",
+   "at": [
+    1934.2,
+    1125.4
+   ],
+   "features": [
+    {
+     "id": "amr",
+     "from": 21,
+     "ar": "جامع عمرو بن العاص في وسط الفسطاط",
+     "en": "The mosque of Amr ibn al-As in the middle of al-Fustat",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. ii, iv"
+      },
+      {
+       "id": "w-amr"
+      }
+     ]
+    },
+    {
+     "id": "nile",
+     "from": 1,
+     "ar": "المدينة ممتدة على شاطئ النيل الشرقي",
+     "en": "The city stretched along the east bank of the Nile",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iv"
+      },
+      {
+       "id": "muqaddasi",
+       "at": "pp. 323-324"
+      }
+     ]
+    },
+    {
+     "id": "storeys",
+     "from": 350,
+     "to": 564,
+     "ar": "دُور من آجر، أربع طبقات أو خمس وأكثر، كالمنائر",
+     "en": "Brick houses of four, five and more storeys, like watch-towers",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "p. 324"
+      },
+      {
+       "id": "cairo",
+       "at": "ch. iv, Ibn Hawqal and Nasir-i Khusraw"
+      }
+     ]
+    },
+    {
+     "id": "ibn-tulun",
+     "from": 265,
+     "ar": "جامع أحمد بن طولون من الآجر شمالي الفسطاط",
+     "en": "The brick mosque of Ahmad ibn Tulun north of al-Fustat",
+     "sources": [
+      {
+       "id": "mw-ibntulun"
+      }
+     ]
+    },
+    {
+     "id": "qahira",
+     "from": 358,
+     "ar": "القاهرة: مدينة مسورة للخلفاء شمالي الفسطاط، وفيها الأزهر (359-361)",
+     "en": "al-Qahira: a walled city of the caliphs north of al-Fustat, with al-Azhar (359-361)",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iii, v"
+      },
+      {
+       "id": "mw-azhar"
+      }
+     ]
+    },
+    {
+     "id": "burning",
+     "from": 564,
+     "ar": "حريق الفسطاط، وصارت القاهرة هي المدينة",
+     "en": "The burning of al-Fustat; Cairo became the city",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iii, v"
+      }
+     ]
+    },
+    {
+     "id": "citadel",
+     "from": 572,
+     "ar": "قلعة صلاح الدين على طرف المقطم",
+     "en": "Saladin's citadel on the spur of the Muqattam",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. vi"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: الفسطاط على شاطئ النيل الشرقي وجامع عمرو في وسطها.",
+     "en": "Recorded: al-Fustat on the east bank of the Nile, with the mosque of Amr in its middle."
+    },
+    {
+     "from": 265,
+     "ar": "المسجَّل: الفسطاط على شاطئ النيل وجامع عمرو ودورها العالية من الآجر، وجامع ابن طولون شماليها.",
+     "en": "Recorded: al-Fustat on the bank of the Nile, the mosque of Amr, its tall brick houses, and the mosque of Ibn Tulun to the north."
+    },
+    {
+     "from": 358,
+     "ar": "المسجَّل: الفسطاط على النيل بدورها ذات الطبقات الكثيرة، وفي شماليها القاهرة المسورة التي اختُطت سنة 358 وفيها الأزهر.",
+     "en": "Recorded: al-Fustat on the Nile with houses of many storeys, and north of it walled Cairo, laid out in 358, with al-Azhar."
+    },
+    {
+     "from": 572,
+     "ar": "المسجَّل: القاهرة بسورها والأزهر، والقلعة التي بدأها صلاح الدين سنة 572 على طرف المقطم، وما بقي من الفسطاط بعد حريق سنة 564.",
+     "en": "Recorded: walled Cairo with al-Azhar, the citadel that Saladin began in 572 on the spur of the Muqattam, and what remained of al-Fustat after the fire of 564."
+    }
+   ]
+  },
+  {
+   "id": "QAHIRA_312E300N_S",
+   "at": [
+    1933.6,
+    1125.3
+   ],
+   "features": [
+    {
+     "id": "amr",
+     "from": 21,
+     "ar": "جامع عمرو بن العاص في وسط الفسطاط",
+     "en": "The mosque of Amr ibn al-As in the middle of al-Fustat",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. ii, iv"
+      },
+      {
+       "id": "w-amr"
+      }
+     ]
+    },
+    {
+     "id": "nile",
+     "from": 1,
+     "ar": "المدينة ممتدة على شاطئ النيل الشرقي",
+     "en": "The city stretched along the east bank of the Nile",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iv"
+      },
+      {
+       "id": "muqaddasi",
+       "at": "pp. 323-324"
+      }
+     ]
+    },
+    {
+     "id": "storeys",
+     "from": 350,
+     "to": 564,
+     "ar": "دُور من آجر، أربع طبقات أو خمس وأكثر، كالمنائر",
+     "en": "Brick houses of four, five and more storeys, like watch-towers",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "p. 324"
+      },
+      {
+       "id": "cairo",
+       "at": "ch. iv, Ibn Hawqal and Nasir-i Khusraw"
+      }
+     ]
+    },
+    {
+     "id": "ibn-tulun",
+     "from": 265,
+     "ar": "جامع أحمد بن طولون من الآجر شمالي الفسطاط",
+     "en": "The brick mosque of Ahmad ibn Tulun north of al-Fustat",
+     "sources": [
+      {
+       "id": "mw-ibntulun"
+      }
+     ]
+    },
+    {
+     "id": "qahira",
+     "from": 358,
+     "ar": "القاهرة: مدينة مسورة للخلفاء شمالي الفسطاط، وفيها الأزهر (359-361)",
+     "en": "al-Qahira: a walled city of the caliphs north of al-Fustat, with al-Azhar (359-361)",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iii, v"
+      },
+      {
+       "id": "mw-azhar"
+      }
+     ]
+    },
+    {
+     "id": "burning",
+     "from": 564,
+     "ar": "حريق الفسطاط، وصارت القاهرة هي المدينة",
+     "en": "The burning of al-Fustat; Cairo became the city",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iii, v"
+      }
+     ]
+    },
+    {
+     "id": "citadel",
+     "from": 572,
+     "ar": "قلعة صلاح الدين على طرف المقطم",
+     "en": "Saladin's citadel on the spur of the Muqattam",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. vi"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: الفسطاط على شاطئ النيل الشرقي وجامع عمرو في وسطها.",
+     "en": "Recorded: al-Fustat on the east bank of the Nile, with the mosque of Amr in its middle."
+    },
+    {
+     "from": 265,
+     "ar": "المسجَّل: الفسطاط على شاطئ النيل وجامع عمرو ودورها العالية من الآجر، وجامع ابن طولون شماليها.",
+     "en": "Recorded: al-Fustat on the bank of the Nile, the mosque of Amr, its tall brick houses, and the mosque of Ibn Tulun to the north."
+    },
+    {
+     "from": 358,
+     "ar": "المسجَّل: الفسطاط على النيل بدورها ذات الطبقات الكثيرة، وفي شماليها القاهرة المسورة التي اختُطت سنة 358 وفيها الأزهر.",
+     "en": "Recorded: al-Fustat on the Nile with houses of many storeys, and north of it walled Cairo, laid out in 358, with al-Azhar."
+    },
+    {
+     "from": 572,
+     "ar": "المسجَّل: القاهرة بسورها والأزهر، والقلعة التي بدأها صلاح الدين سنة 572 على طرف المقطم، وما بقي من الفسطاط بعد حريق سنة 564.",
+     "en": "Recorded: walled Cairo with al-Azhar, the citadel that Saladin began in 572 on the spur of the Muqattam, and what remained of al-Fustat after the fire of 564."
+    }
+   ]
+  },
+  {
+   "id": "region:مصر",
+   "at": [
+    1934.2,
+    1125.4
+   ],
+   "features": [
+    {
+     "id": "amr",
+     "from": 21,
+     "ar": "جامع عمرو بن العاص في وسط الفسطاط",
+     "en": "The mosque of Amr ibn al-As in the middle of al-Fustat",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. ii, iv"
+      },
+      {
+       "id": "w-amr"
+      }
+     ]
+    },
+    {
+     "id": "nile",
+     "from": 1,
+     "ar": "المدينة ممتدة على شاطئ النيل الشرقي",
+     "en": "The city stretched along the east bank of the Nile",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iv"
+      },
+      {
+       "id": "muqaddasi",
+       "at": "pp. 323-324"
+      }
+     ]
+    },
+    {
+     "id": "storeys",
+     "from": 350,
+     "to": 564,
+     "ar": "دُور من آجر، أربع طبقات أو خمس وأكثر، كالمنائر",
+     "en": "Brick houses of four, five and more storeys, like watch-towers",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "p. 324"
+      },
+      {
+       "id": "cairo",
+       "at": "ch. iv, Ibn Hawqal and Nasir-i Khusraw"
+      }
+     ]
+    },
+    {
+     "id": "ibn-tulun",
+     "from": 265,
+     "ar": "جامع أحمد بن طولون من الآجر شمالي الفسطاط",
+     "en": "The brick mosque of Ahmad ibn Tulun north of al-Fustat",
+     "sources": [
+      {
+       "id": "mw-ibntulun"
+      }
+     ]
+    },
+    {
+     "id": "qahira",
+     "from": 358,
+     "ar": "القاهرة: مدينة مسورة للخلفاء شمالي الفسطاط، وفيها الأزهر (359-361)",
+     "en": "al-Qahira: a walled city of the caliphs north of al-Fustat, with al-Azhar (359-361)",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iii, v"
+      },
+      {
+       "id": "mw-azhar"
+      }
+     ]
+    },
+    {
+     "id": "burning",
+     "from": 564,
+     "ar": "حريق الفسطاط، وصارت القاهرة هي المدينة",
+     "en": "The burning of al-Fustat; Cairo became the city",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. iii, v"
+      }
+     ]
+    },
+    {
+     "id": "citadel",
+     "from": 572,
+     "ar": "قلعة صلاح الدين على طرف المقطم",
+     "en": "Saladin's citadel on the spur of the Muqattam",
+     "sources": [
+      {
+       "id": "cairo",
+       "at": "ch. vi"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "تقول المصادر «مصر» وتعني البلاد أو قاعدتها، والنموذج للقاعدة. المسجَّل: الفسطاط على شاطئ النيل الشرقي وجامع عمرو في وسطها.",
+     "en": "The sources say \"Misr\", which can be the country or its capital; the model is of the capital. Recorded: al-Fustat on the east bank of the Nile, with the mosque of Amr in its middle."
+    },
+    {
+     "from": 265,
+     "ar": "تقول المصادر «مصر» وتعني البلاد أو قاعدتها، والنموذج للقاعدة. المسجَّل: الفسطاط على شاطئ النيل وجامع عمرو ودورها العالية من الآجر، وجامع ابن طولون شماليها.",
+     "en": "The sources say \"Misr\", which can be the country or its capital; the model is of the capital. Recorded: al-Fustat on the bank of the Nile, the mosque of Amr, its tall brick houses, and the mosque of Ibn Tulun to the north."
+    },
+    {
+     "from": 358,
+     "ar": "تقول المصادر «مصر» وتعني البلاد أو قاعدتها، والنموذج للقاعدة. المسجَّل: الفسطاط على النيل بدورها ذات الطبقات الكثيرة، وفي شماليها القاهرة المسورة التي اختُطت سنة 358 وفيها الأزهر.",
+     "en": "The sources say \"Misr\", which can be the country or its capital; the model is of the capital. Recorded: al-Fustat on the Nile with houses of many storeys, and north of it walled Cairo, laid out in 358, with al-Azhar."
+    },
+    {
+     "from": 572,
+     "ar": "تقول المصادر «مصر» وتعني البلاد أو قاعدتها، والنموذج للقاعدة. المسجَّل: القاهرة بسورها والأزهر، والقلعة التي بدأها صلاح الدين سنة 572 على طرف المقطم، وما بقي من الفسطاط بعد حريق سنة 564.",
+     "en": "The sources say \"Misr\", which can be the country or its capital; the model is of the capital. Recorded: walled Cairo with al-Azhar, the citadel that Saladin began in 572 on the spur of the Muqattam, and what remained of al-Fustat after the fire of 564."
+    }
+   ]
+  },
+  {
+   "id": "MAKKA_398E213N_S",
+   "at": [
+    2325.0,
+    1563.0
+   ],
+   "features": [
+    {
+     "id": "valley",
+     "from": 1,
+     "ar": "واد ضيق تحيط به الجبال، والبلد حول الكعبة",
+     "en": "A narrow valley shut in by hills, with the town laid out round the Kaaba",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "p. 113"
+      }
+     ]
+    },
+    {
+     "id": "hills",
+     "from": 1,
+     "ar": "جبال مكة من قياس الأرض اليوم، في مواضعها، مرفوعة نحو الضعف",
+     "en": "The hills of Mecca from measured ground of today, in their true places, about twice their height",
+     "sources": [
+      {
+       "id": "terrain"
+      }
+     ]
+    },
+    {
+     "id": "low-wall",
+     "from": 17,
+     "ar": "جدار دون قامة الرجل حول المسجد، بناه عمر بن الخطاب رضي الله عنه حين وسّعه",
+     "en": "A wall no higher than a man round the mosque, built by Umar ibn al-Khattab when he enlarged it",
+     "sources": [
+      {
+       "id": "baladhuri",
+       "at": "Makkah"
+      },
+      {
+       "id": "ei3",
+       "at": "Masdjid"
+      }
+     ]
+    },
+    {
+     "id": "first-porticoes",
+     "from": 26,
+     "to": 169,
+     "ar": "الأروقة الأولى: يُروى أن عثمان بن عفان رضي الله عنه أول من بناها، حين وسّع المسجد نحو سنة 26",
+     "en": "The first porticoes: Uthman ibn Affan is reported to have been the first to build them, when he enlarged the mosque about 26",
+     "sources": [
+      {
+       "id": "baladhuri",
+       "at": "Makkah"
+      },
+      {
+       "id": "ei3",
+       "at": "Masdjid"
+      },
+      {
+       "id": "creswell",
+       "at": "on the year 26"
+      }
+     ]
+    },
+    {
+     "id": "roofed",
+     "from": 65,
+     "to": 169,
+     "ar": "توسعة عبد الله بن الزبير رضي الله عنهما وتسقيفه، ثم سقف الساج من عمل عبد الملك",
+     "en": "Enlarged and roofed by Abd Allah ibn al-Zubayr, then given a roof of teak by Abd al-Malik",
+     "sources": [
+      {
+       "id": "ei3",
+       "at": "Masdjid"
+      }
+     ]
+    },
+    {
+     "id": "porticoes",
+     "from": 169,
+     "ar": "الأروقة الواسعة على أساطين الرخام حول المسجد، من عمل المهدي، وتمّت بعد وفاته سنة 169",
+     "en": "The deep porticoes on marble columns round the mosque, the work of al-Mahdi, finished after his death in 169",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "p. 116"
+      },
+      {
+       "id": "mecca-eb"
+      }
+     ]
+    },
+    {
+     "id": "houses",
+     "from": 380,
+     "ar": "بيوت من حجر أملس أسود وأبيض وأعاليها من آجر، ذات طبقات، مبيّضة",
+     "en": "Houses of smooth black and white stone with upper parts of brick, several storeys high and whitewashed",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "p. 113"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: الوادي الضيق بين الجبال والبيوت حول الكعبة. ولم يكن للمسجد أروقة بعد، ثم أدار عليه عمر بن الخطاب رضي الله عنه جدارا دون قامة الرجل. والجبال مأخوذة من قياس الأرض اليوم، مرفوعة نحو الضعف.",
+     "en": "Recorded: the narrow valley among the hills, and the houses round the Kaaba. The mosque had no porticoes yet; Umar ibn al-Khattab then put a wall round it, no higher than a man. The hills are taken from measured ground of today and raised to about twice their height."
+    },
+    {
+     "from": 26,
+     "ar": "المسجَّل: الكعبة وحولها الأروقة الأولى، ويُروى أن عثمان بن عفان رضي الله عنه أول من بناها نحو سنة 26، ثم زاد فيها ابن الزبير رضي الله عنهما ومن بعده. ولا نعلم هيئتها، فهي في النموذج خفيضة بسيطة. والجبال مأخوذة من قياس الأرض اليوم، مرفوعة نحو الضعف.",
+     "en": "Recorded: the Kaaba with the first porticoes round it, which Uthman ibn Affan is reported to have been the first to build, about 26; Ibn al-Zubayr and others after him added to them. Their form is not known, so in the model they are low and plain. The hills are taken from measured ground of today and raised to about twice their height."
+    },
+    {
+     "from": 169,
+     "ar": "المسجَّل: الوادي الضيق بين الجبال، والكعبة في صحن تحيط به الأروقة التي بناها المهدي على أساطين الرخام، وبيوت مبيّضة ذات طبقات. والجبال مأخوذة من قياس الأرض اليوم، مرفوعة نحو الضعف.",
+     "en": "Recorded: the narrow valley among the hills, the Kaaba in a court surrounded by the porticoes that al-Mahdi built on marble columns, and whitewashed houses of several storeys. The hills are taken from measured ground of today and raised to about twice their height."
+    }
+   ]
+  },
+  {
+   "id": "MADINA_396E244N_S",
+   "at": [
+    2314.7,
+    1410.5
+   ],
+   "features": [
+    {
+     "id": "first-mosque",
+     "from": 1,
+     "to": 29,
+     "ar": "المسجد النبوي الأول: سقفه من جريد النخل والطين على جذوع النخل",
+     "en": "The first mosque of the Prophet: a roof of palm leaves and clay on palm trunks",
+     "sources": [
+      {
+       "id": "ei3",
+       "at": "Masdjid"
+      },
+      {
+       "id": "baladhuri",
+       "at": "al-Madinah"
+      },
+      {
+       "id": "burckhardt",
+       "at": "pp. 200-201"
+      }
+     ]
+    },
+    {
+     "id": "stone-mosque",
+     "from": 29,
+     "to": 91,
+     "ar": "المسجد كما أعاد بناءه عثمان بن عفان رضي الله عنه سنة 29: جدرانه وأعمدته من الحجر، وسقفه من خشب الساج",
+     "en": "The mosque as Uthman ibn Affan rebuilt it in 29: walls and pillars of stone, and a roof of teak",
+     "sources": [
+      {
+       "id": "baladhuri",
+       "at": "al-Madinah"
+      },
+      {
+       "id": "ei3",
+       "at": "Masdjid"
+      },
+      {
+       "id": "burckhardt",
+       "at": "pp. 201-202"
+      }
+     ]
+    },
+    {
+     "id": "walid",
+     "from": 91,
+     "ar": "توسعة الوليد على يد عمر بن عبد العزيز، ولها أربع منارات في الأركان",
+     "en": "The enlargement by al-Walid, directed by Umar ibn Abd al-Aziz, with four towers at the corners",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "pp. 128-129"
+      },
+      {
+       "id": "ei3",
+       "at": "Masdjid"
+      },
+      {
+       "id": "baladhuri",
+       "at": "al-Madinah"
+      }
+     ]
+    },
+    {
+     "id": "hills",
+     "from": 1,
+     "ar": "أُحد شمالا وعَير جنوبا من قياس الأرض اليوم، مرفوعة نحو ثلاثة أضعاف",
+     "en": "Uhud to the north and Ayr to the south from measured ground of today, about three times their height",
+     "sources": [
+      {
+       "id": "terrain"
+      }
+     ]
+    },
+    {
+     "id": "palms",
+     "from": 5,
+     "ar": "بساتين النخل حول المدينة، وتمرها من أشهر غلتها قديما وحديثا",
+     "en": "Palm groves about the town, whose dates have been its chief produce since ancient times",
+     "sources": [
+      {
+       "id": "ei3",
+       "at": "al-Madina"
+      }
+     ]
+    },
+    {
+     "id": "green-dome",
+     "from": 678,
+     "ar": "القبة التي بناها السلطان قلاوون فوق الحجرة الشريفة سنة 678",
+     "en": "The dome that Sultan Qalawun had built above the Prophet's chamber in 678",
+     "sources": [
+      {
+       "id": "ei3",
+       "at": "al-Madina"
+      },
+      {
+       "id": "burckhardt",
+       "at": "dome of 678"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: المسجد النبوي الأول، وكان بسيطا من جذوع النخل والجريد، والنخيل حول المدينة. وأُحد وعَير مأخوذان من قياس الأرض اليوم، مرفوعان نحو ثلاثة أضعاف.",
+     "en": "Recorded: the first mosque of the Prophet, a plain one of palm trunks and palm leaves, and the palm groves about the town. Uhud and Ayr are taken from measured ground of today and raised to about three times their height."
+    },
+    {
+     "from": 29,
+     "ar": "المسجَّل: المسجد النبوي كما أعاد بناءه عثمان بن عفان رضي الله عنه سنة 29، بجدران وأعمدة من الحجر وسقف من الساج، والنخيل حول المدينة. ولا نعلم تفصيل هيئته، فالنموذج بسيط. وأُحد وعَير مأخوذان من قياس الأرض اليوم، مرفوعان نحو ثلاثة أضعاف.",
+     "en": "Recorded: the Prophet's mosque as Uthman ibn Affan rebuilt it in 29, with walls and pillars of stone and a roof of teak, and the palm groves about the town. Its form is not known in detail, so the model is plain. Uhud and Ayr are taken from measured ground of today and raised to about three times their height."
+    },
+    {
+     "from": 91,
+     "ar": "المسجَّل: المسجد النبوي بعد توسعة الوليد بمناراته الأربع، والنخيل حول المدينة. وأُحد وعَير مأخوذان من قياس الأرض اليوم، مرفوعان نحو ثلاثة أضعاف.",
+     "en": "Recorded: the Prophet's mosque as al-Walid enlarged it, with four towers at its corners, and the palm groves about the town. Uhud and Ayr are taken from measured ground of today and raised to about three times their height."
+    },
+    {
+     "from": 678,
+     "ar": "المسجَّل: المسجد النبوي ومناراته، والقبة التي بُنيت فوق الحجرة الشريفة سنة 678، والنخيل حول المدينة. وأُحد وعَير مأخوذان من قياس الأرض اليوم، مرفوعان نحو ثلاثة أضعاف.",
+     "en": "Recorded: the Prophet's mosque with its towers, the dome built above his chamber in 678, and the palm groves about the town. Uhud and Ayr are taken from measured ground of today and raised to about three times their height."
+    }
+   ]
+  },
+  {
+   "id": "BASRA_477E304N_S",
+   "at": [
+    2683.7,
+    1106.5
+   ],
+   "features": [
+    {
+     "id": "half-circle",
+     "from": 17,
+     "ar": "مدينة أطول جهاتها على النهر الواصل، وبيوتها نصف دائرة تنتهي إلى باب البادية",
+     "en": "A town with its longest side along the joining canal, its houses a half circle reaching to the Desert Gate",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 44"
+      }
+     ]
+    },
+    {
+     "id": "canals",
+     "from": 17,
+     "ar": "نهر معقل ونهر الأُبُلّة إلى دجلة العوراء",
+     "en": "The canals of Ma'qil and al-Ubulla, leading to the tidal river",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 44-46"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 17,
+     "ar": "المسجد الجامع",
+     "en": "The congregational mosque",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 45"
+      }
+     ]
+    },
+    {
+     "id": "palms",
+     "from": 17,
+     "ar": "بساتين النخل الكثيفة على الأنهار",
+     "en": "Dense palm gardens along the canals",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 46"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 17,
+     "ar": "المسجَّل: البيوت على هيئة نصف دائرة بين النهر والبادية، ونهر معقل ونهر الأُبُلّة، وبساتين النخل الكثيفة، والمسجد الجامع.",
+     "en": "Recorded: houses in a half circle between canal and desert, the canals of Ma'qil and al-Ubulla, dense palm gardens, and the congregational mosque."
+    }
+   ]
+  },
+  {
+   "id": "KUFA_443E320N_S",
+   "at": [
+    2532.4,
+    1019.4
+   ],
+   "features": [
+    {
+     "id": "camp",
+     "from": 17,
+     "ar": "بلد بُني معسكرا غربي الفرات، لا سور له",
+     "en": "A town founded as a camp west of the Euphrates, without a wall",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 75"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 17,
+     "ar": "المسجد الجامع في شرقي البلد، ودار الإمارة ملاصقة لجنوبيه",
+     "en": "The great mosque on the east side of the town, with the governor's house against its south side",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 75"
+      },
+      {
+       "id": "w-kufa"
+      }
+     ]
+    },
+    {
+     "id": "palms",
+     "from": 17,
+     "ar": "النخيل حول البلد",
+     "en": "Palm groves round the town",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 75"
+      }
+     ]
+    },
+    {
+     "id": "bridge",
+     "from": 300,
+     "ar": "جسر السفن على الفرات",
+     "en": "The bridge of boats over the Euphrates",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 83"
+      }
+     ]
+    },
+    {
+     "id": "ruin",
+     "from": 580,
+     "ar": "وجدها ابن جبير بلا سور وأكثرها خراب، والمسجد قائم",
+     "en": "Ibn Jubayr found it unwalled and mostly in ruins, the mosque still standing",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 75"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 17,
+     "ar": "المسجَّل: بلد غير مسور غربي الفرات، ومسجده الجامع ودار الإمارة ملاصقة له من الجنوب، والنخيل حوله.",
+     "en": "Recorded: an unwalled town west of the Euphrates, its great mosque with the governor's house against the south side, and palm groves round it."
+    },
+    {
+     "from": 580,
+     "ar": "رآها ابن جبير سنة 580 وأكثرها خراب والمسجد قائم، فالبيوت في النموذج قليلة متفرقة.",
+     "en": "Ibn Jubayr saw it in 580 mostly in ruins with the mosque still standing, so the houses of the model are few and scattered."
+    }
+   ]
+  },
+  {
+   "id": "NAYSABUR_587E361N_S",
+   "at": [
+    3188.0,
+    794.9
+   ],
+   "features": [
+    {
+     "id": "three-parts",
+     "from": 1,
+     "ar": "قهندز ومدينة لها أربعة أبواب وربض واسع حولهما",
+     "en": "A citadel, a city with four gates, and a wide suburb round both",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 383-384"
+      }
+     ]
+    },
+    {
+     "id": "markets",
+     "from": 250,
+     "to": 548,
+     "ar": "المربعة الكبيرة والمربعة الصغيرة وسوق ممتد بينهما يقطعه سوق آخر",
+     "en": "The great and the small market square, a long street of shops between them and another across it",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 384"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 287,
+     "ar": "الجامع في الرَّبَض، بناه عمرو بن الليث الصفار",
+     "en": "The Friday mosque in the suburb, built by Amr the Saffarid",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 383"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: القهندز والمدينة ذات الأبواب الأربعة والرَّبَض الواسع.",
+     "en": "Recorded: the citadel, the city with its four gates, and the wide suburb."
+    },
+    {
+     "from": 287,
+     "ar": "المسجَّل: القهندز والمدينة، والرَّبَض الواسع وفيه الجامع الذي بناه عمرو بن الليث، والمربعتان والسوقان المتقاطعان.",
+     "en": "Recorded: the citadel and the city, and the wide suburb with the mosque that Amr ibn al-Layth built, the two market squares, and the two streets of shops that cross."
+    }
+   ]
+  },
+  {
+   "id": "ISBAHAN_516E326N_S",
+   "at": [
+    2862.6,
+    985.4
+   ],
+   "features": [
+    {
+     "id": "two-cities",
+     "from": 1,
+     "ar": "مدينتان: اليهودية وهي الكبرى، وجَيّ شرقيها على نحو ميلين",
+     "en": "Two cities: al-Yahudiyya, the larger, and Jay some two miles to the east",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 203-204"
+      }
+     ]
+    },
+    {
+     "id": "river",
+     "from": 300,
+     "ar": "النهر تحت جَيّ وعليه جسر سفن",
+     "en": "The river below Jay, crossed by a bridge of boats",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 204"
+      }
+     ]
+    },
+    {
+     "id": "brick",
+     "from": 375,
+     "ar": "بناؤها أكثره من اللَّبِن",
+     "en": "Built mostly of unburnt brick",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 203"
+      }
+     ]
+    },
+    {
+     "id": "wall",
+     "from": 372,
+     "ar": "السور الذي بناه عضد الدولة حول اليهودية",
+     "en": "The wall that Adud al-Dawla built round al-Yahudiyya",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 204"
+      }
+     ]
+    },
+    {
+     "id": "saljuq-mosque",
+     "from": 479,
+     "ar": "جامع السلاجقة: جُدد في أيام ملكشاه (465-485)، وإليه يُنسب إيوانه الجنوبي، ووراءه قاعة كبيرة عليها قبة، والأواوين الثلاثة الأخرى على هيئتها الحاضرة أحدث منه",
+     "en": "The mosque of the Saljuqs: restored under Malik Shah (465-485), to whom the southern porch is credited; behind it is a great domed hall. The other three porches are later in their present form",
+     "sources": [
+      {
+       "id": "ei3",
+       "at": "Masdjid"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: مدينتان متجاورتان، اليهودية وجَيّ الحصينة، والنهر جنوبيهما.",
+     "en": "Recorded: two neighbouring cities, al-Yahudiyya and fortified Jay, and the river to the south."
+    },
+    {
+     "from": 372,
+     "ar": "المسجَّل: اليهودية داخل سور عضد الدولة، وجَيّ شرقيها، والنهر وعليه جسر السفن، والبناء باللَّبِن.",
+     "en": "Recorded: al-Yahudiyya inside the wall of Adud al-Dawla, Jay to the east, the river with its bridge of boats, and building in unburnt brick."
+    },
+    {
+     "from": 481,
+     "ar": "المسجَّل: الجامع كما جُدد في أيام ملكشاه، بقاعته ذات القبة وإيوانه الجنوبي، والسور، وجَيّ شرقي المدينة، والنهر. والنموذج يُظهر الأواوين الأربعة، وثلاثة منها أحدث.",
+     "en": "Recorded: the mosque as it was restored under Malik Shah, with its domed hall and southern porch, the wall, Jay to the east, and the river. The model shows all four porches, though three of them are later."
+    }
+   ]
+  },
+  {
+   "id": "HALAB_371E361N_S",
+   "at": [
+    2203.9,
+    790.6
+   ],
+   "features": [
+    {
+     "id": "mound",
+     "from": 1,
+     "ar": "القلعة على تلّها داخل البلد",
+     "en": "The castle on its hill in the town",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 360-364"
+      },
+      {
+       "id": "mw-aleppo-citadel"
+      }
+     ]
+    },
+    {
+     "id": "white-walls",
+     "from": 350,
+     "ar": "سور من حجر أبيض له ستة أبواب",
+     "en": "A wall of white stone with six gates",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 362-363"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 97,
+     "ar": "الجامع الكبير، أُسس في خلافة سليمان بن عبد الملك (96-99)",
+     "en": "The great mosque, founded in the reign of Sulayman ibn Abd al-Malik (96-99)",
+     "sources": [
+      {
+       "id": "ei2",
+       "at": "Halab"
+      }
+     ]
+    },
+    {
+     "id": "quwayq",
+     "from": 1,
+     "ar": "نهر قويق عند باب البلد، قليل الماء في الصيف",
+     "en": "The little river Quwayq at the city gate, low in summer",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "p. 363"
+      }
+     ]
+    },
+    {
+     "id": "minaret",
+     "from": 487,
+     "ar": "منارة الجامع المربعة من الحجر (483-487)، ارتفاعها نحو 45 مترا",
+     "en": "The square stone minaret of the mosque (483-487), about 45 metres high",
+     "sources": [
+      {
+       "id": "mw-aleppo-minaret"
+      }
+     ]
+    },
+    {
+     "id": "great-citadel",
+     "from": 610,
+     "ar": "القلعة كما بناها الظاهر غازي: سفح مرصوف بالحجر وأسوار وباب عظيم",
+     "en": "The citadel as al-Zahir Ghazi built it: a slope faced with stone, walls and a great gate",
+     "sources": [
+      {
+       "id": "mw-aleppo-citadel"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: القلعة على تلّها، والسور من الحجر الأبيض، والجامع، ونهر قويق.",
+     "en": "Recorded: the castle on its hill, the wall of white stone, the mosque, and the little river Quwayq."
+    },
+    {
+     "from": 487,
+     "ar": "المسجَّل: القلعة على تلّها، والسور من الحجر الأبيض، والجامع بمنارته المربعة التي تمّت سنة 487، ونهر قويق.",
+     "en": "Recorded: the castle on its hill, the wall of white stone, the mosque with the square minaret finished in 487, and the little river Quwayq."
+    },
+    {
+     "from": 610,
+     "ar": "المسجَّل: القلعة العظيمة كما بناها الظاهر غازي على التلّ، والسور من الحجر الأبيض، والجامع بمنارته المربعة، ونهر قويق.",
+     "en": "Recorded: the great citadel as al-Zahir Ghazi built it on the hill, the wall of white stone, the mosque with its square minaret, and the little river Quwayq."
+    }
+   ]
+  },
+  {
+   "id": "BAYTMAQDIS_352E317N_S",
+   "at": [
+    2114.1,
+    1033.3
+   ],
+   "features": [
+    {
+     "id": "platform",
+     "from": 1,
+     "ar": "ساحة الحرم في الجنوب الشرقي وفي وسطها صحن مرتفع يُصعد إليه بدرج",
+     "en": "The sacred enclosure in the south-east, with a raised platform reached by stairs",
+     "sources": [
+      {
+       "id": "mw-haram"
+      },
+      {
+       "id": "palestine",
+       "at": "p. 120"
+      }
+     ]
+    },
+    {
+     "id": "dome",
+     "from": 72,
+     "ar": "قبة الصخرة، بناها عبد الملك وتمّت سنة 72: مثمنة عليها قبة",
+     "en": "The Dome of the Rock, finished by Abd al-Malik in 72: an octagon under a dome",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 114-121"
+      },
+      {
+       "id": "mw-haram"
+      }
+     ]
+    },
+    {
+     "id": "aqsa",
+     "from": 96,
+     "ar": "المسجد الأقصى في الطرف الجنوبي",
+     "en": "The Aqsa mosque at the southern end",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "ch. iii"
+      }
+     ]
+    },
+    {
+     "id": "stone",
+     "from": 375,
+     "ar": "بنيانها كله من حجر، حسن متقن",
+     "en": "All its buildings of stone, fine and solid",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "p. 85"
+      }
+     ]
+    },
+    {
+     "id": "walls-down",
+     "from": 616,
+     "ar": "هُدمت أسوارها بأمر المعظم سنة 616، ثم جدّدها السلطان سليمان العثماني بعد نحو ثلاثة قرون",
+     "en": "al-Mu'azzam had the walls pulled down in 616; the Ottoman sultan Sulayman renewed them some three centuries later",
+     "sources": [
+      {
+       "id": "ei2",
+       "at": "al-Kuds"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: ساحة الحرم المسورة في الجنوب الشرقي، والسور والبيوت من الحجر. ولم تكن قبة الصخرة قد بُنيت.",
+     "en": "Recorded: the walled sacred enclosure in the south-east, and walls and houses of stone. The Dome of the Rock was not yet built."
+    },
+    {
+     "from": 72,
+     "ar": "المسجَّل: قبة الصخرة على صحنها المرتفع، وقد أتمّها عبد الملك سنة 72، والسور والبيوت من الحجر.",
+     "en": "Recorded: the Dome of the Rock on its raised platform, finished by Abd al-Malik in 72, and walls and houses of stone."
+    },
+    {
+     "from": 96,
+     "ar": "المسجَّل: قبة الصخرة على صحنها المرتفع، والمسجد الأقصى جنوبيها، والسور والبيوت من الحجر.",
+     "en": "Recorded: the Dome of the Rock on its raised platform, the Aqsa mosque to the south of it, and walls and houses of stone."
+    },
+    {
+     "from": 616,
+     "ar": "المسجَّل: قبة الصخرة والمسجد الأقصى والبيوت من الحجر. وقد هُدمت الأسوار سنة 616 فلا سور في النموذج.",
+     "en": "Recorded: the Dome of the Rock, the Aqsa mosque and houses of stone. The walls were pulled down in 616, so the model has none."
+    }
+   ]
+  },
+  {
+   "id": "HIMS_367E347N_S",
+   "at": [
+    2183.4,
+    872.2
+   ],
+   "features": [
+    {
+     "id": "citadel",
+     "from": 1,
+     "ar": "قلعة عالية على البلد تُرى من بعيد",
+     "en": "A citadel high above the town, seen from far off",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 353-354"
+      }
+     ]
+    },
+    {
+     "id": "paved",
+     "from": 1,
+     "ar": "طرقها وأسواقها مفروشة بالحجر",
+     "en": "Streets and markets paved with stone",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 353-354"
+      }
+     ]
+    },
+    {
+     "id": "river",
+     "from": 276,
+     "ar": "نهر عظيم (العاصي) منه شربهم",
+     "en": "A broad river (the Orontes) from which they drank",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "p. 353"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: القلعة العالية التي تُرى من بعيد، والطرق المفروشة بالحجر، ونهر العاصي.",
+     "en": "Recorded: the high citadel that is seen from far off, the streets paved with stone, and the river Orontes."
+    }
+   ]
+  },
+  {
+   "id": "HAMA_367E351N_S",
+   "at": [
+    2185.4,
+    850.7
+   ],
+   "features": [
+    {
+     "id": "castle-hill",
+     "from": 580,
+     "ar": "تلّ القلعة في وسط البلد عند النهر",
+     "en": "The castle hill in the middle of the town by the river",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 357-358"
+      }
+     ]
+    },
+    {
+     "id": "wheels",
+     "from": 580,
+     "ar": "النواعير الكثيرة على العاصي",
+     "en": "The many water-wheels on the Orontes",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 59, 357-359"
+      }
+     ]
+    },
+    {
+     "id": "bridge",
+     "from": 580,
+     "ar": "جسر كبير من الحجر إلى الرَّبَض",
+     "en": "A great stone bridge to the suburb",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "p. 358"
+      }
+     ]
+    },
+    {
+     "id": "walls",
+     "from": 580,
+     "ar": "سور عال على البلد الأعلى، والأسفل مسور من ثلاث جهات والنهر رابعتها",
+     "en": "High walls round the upper town; the lower one walled on three sides, with the river for the fourth",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "p. 358"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "النموذج على ما وصفه ابن جبير سنة 580: تلّ القلعة عند العاصي، والنواعير، والجسر الحجري، والسور. ولا نعلم كم سبقه من ذلك.",
+     "en": "The model follows what Ibn Jubayr described in 580: the castle hill by the Orontes, the water-wheels, the stone bridge and the walls. How much of it was older we do not know."
+    }
+   ]
+  },
+  {
+   "id": "MAWSIL_431E363N_S",
+   "at": [
+    2474.8,
+    783.3
+   ],
+   "features": [
+    {
+     "id": "half-circle",
+     "from": 1,
+     "ar": "مدينة على هيئة نصف دائرة غربي دجلة",
+     "en": "A town in the form of a half circle on the west bank of the Tigris",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 88"
+      }
+     ]
+    },
+    {
+     "id": "old-mosque",
+     "from": 132,
+     "ar": "جامع مروان بن محمد على نشز قرب دجلة",
+     "en": "The mosque of Marwan II on a rise near the Tigris",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 88"
+      }
+     ]
+    },
+    {
+     "id": "walls",
+     "from": 580,
+     "ar": "سور بأبراج ينزل إلى الشط ويمتد معه، وقلعة في أعلى البلد",
+     "en": "Walls with towers coming down to the river and along it, and a fortress in the upper town",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 88"
+      }
+     ]
+    },
+    {
+     "id": "hadba",
+     "from": 568,
+     "ar": "الجامع النوري (568) ومنارته المدورة من الآجر، نحو 45 مترا",
+     "en": "The mosque of Nur al-Din (568) with its round brick minaret, about 45 metres high",
+     "sources": [
+      {
+       "id": "w-hadba"
+      },
+      {
+       "id": "lands",
+       "at": "p. 88"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: مدينة على هيئة نصف دائرة غربي دجلة.",
+     "en": "Recorded: a town in a half circle on the west bank of the Tigris."
+    },
+    {
+     "from": 132,
+     "ar": "المسجَّل: مدينة على هيئة نصف دائرة غربي دجلة، وجامع مروان بن محمد على نشز قرب الشط، والقلعة.",
+     "en": "Recorded: a town in a half circle on the west bank of the Tigris, the mosque of Marwan II on a rise near the water, and the castle."
+    },
+    {
+     "from": 568,
+     "ar": "المسجَّل: السور النازل إلى دجلة، والقلعة، والجامع القديم قرب الشط، والجامع النوري (568) ومنارته المدورة من الآجر.",
+     "en": "Recorded: the walls that come down to the Tigris, the fortress, the old mosque near the water, and the mosque of Nur al-Din (568) with its round brick minaret."
+    }
+   ]
+  },
+  {
+   "id": "HARRAN_390E368N_S",
+   "at": [
+    2291.0,
+    751.7
+   ],
+   "features": [
+    {
+     "id": "oval",
+     "from": 132,
+     "ar": "سور من الحجر بيضي الشكل حول تلّ في الوسط",
+     "en": "A stone wall, oval in plan, round a hill in the middle",
+     "sources": [
+      {
+       "id": "tan"
+      },
+      {
+       "id": "lands",
+       "at": "p. 103"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 132,
+     "ar": "الجامع الذي بناه مروان بن محمد، واسع الصحن",
+     "en": "The mosque that Marwan II built, with a large court",
+     "sources": [
+      {
+       "id": "tan"
+      },
+      {
+       "id": "lands",
+       "at": "p. 103"
+      }
+     ]
+    },
+    {
+     "id": "tower",
+     "from": 132,
+     "ar": "منارته المربعة شمالي شرقي التلّ",
+     "en": "Its square tower, north-east of the hill",
+     "sources": [
+      {
+       "id": "tan"
+      }
+     ]
+    },
+    {
+     "id": "fortress",
+     "from": 132,
+     "ar": "حصن من حجارة متقنة في طرف البلد",
+     "en": "A fortress of finely set stone at the edge of the town",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 103"
+      },
+      {
+       "id": "tan"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل قبل عمارة مروان بن محمد: التلّ القديم في وسط البلد. وما سواه نمط.",
+     "en": "Recorded for the years before Marwan II built here: the ancient hill in the middle of the town. All else is a pattern."
+    },
+    {
+     "from": 132,
+     "ar": "المسجَّل: السور البيضي من الحجر، والتل في الوسط، والجامع بمنارته المربعة، والحصن. أما بيوت حران المقببة المعروفة اليوم فلم نجد ما يثبتها لهذه السنين، فلم نضعها.",
+     "en": "Recorded: the oval stone wall, the hill in the middle, the mosque with its square tower, and the fortress. We found nothing that proves the domed houses for which Harran is known today were there in these years, so they are left out."
+    }
+   ]
+  },
+  {
+   "id": "WASIT_463E321N_S",
+   "at": [
+    2620.2,
+    1011.0
+   ],
+   "features": [
+    {
+     "id": "two-banks",
+     "from": 84,
+     "to": 650,
+     "ar": "مدينة على جانبي دجلة بينهما جسر سفن، بناها الحجاج نحو سنة 84",
+     "en": "A city on both banks of the Tigris joined by a bridge of boats, founded by al-Hajjaj about 84",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 39-40"
+      }
+     ]
+    },
+    {
+     "id": "green-palace",
+     "from": 84,
+     "ar": "القبة الخضراء، قصر الحجاج في الجانب الغربي",
+     "en": "The Green Dome, the palace of al-Hajjaj on the west side",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 39"
+      }
+     ]
+    },
+    {
+     "id": "two-mosques",
+     "from": 84,
+     "ar": "جامعان، في كل جانب جامع",
+     "en": "Two Friday mosques, one on each side",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 39"
+      }
+     ]
+    },
+    {
+     "id": "palms",
+     "from": 300,
+     "ar": "النخيل حول البلد",
+     "en": "Palm groves round the town",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 40"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "قبل أن يبني الحجاج واسطا نحو سنة 84 لم يكن هنا إلا بلدة في الجانب الشرقي.",
+     "en": "Before al-Hajjaj built Wasit about 84 there was only a small town here, on the east bank."
+    },
+    {
+     "from": 84,
+     "ar": "المسجَّل: مدينة على جانبي دجلة بينهما جسر سفن، وقصر الحجاج ذو القبة الخضراء في الجانب الغربي، وجامع في كل جانب. ومجرى دجلة حينئذ كان من هنا.",
+     "en": "Recorded: a city on both banks of the Tigris joined by a bridge of boats, the palace of al-Hajjaj with its green dome on the west side, and a mosque on each. The Tigris then ran this way."
+    },
+    {
+     "from": 650,
+     "ar": "يذكر القزويني، وكان قاضيها، أن المدينة صارت في الجانب الغربي وحده.",
+     "en": "al-Qazwini, who was judge here, writes that the city now lay on the west bank alone."
+    }
+   ]
+  },
+  {
+   "id": "SAMARRA_438E342N_S",
+   "at": [
+    2509.1,
+    901.4
+   ],
+   "features": [
+    {
+     "id": "along-river",
+     "from": 221,
+     "to": 279,
+     "ar": "مدينة ممتدة سبعة فراسخ على شرقي دجلة، والشارع الأعظم معها",
+     "en": "A city stretching seven leagues along the east bank of the Tigris, with the Great Road beside it",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 53-54"
+      }
+     ]
+    },
+    {
+     "id": "palaces",
+     "from": 221,
+     "to": 279,
+     "ar": "قصور الخلفاء",
+     "en": "The palaces of the caliphs",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 53-55"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 237,
+     "ar": "جامع المتوكل، 240 في 156 مترا، في سور ذي أبراج",
+     "en": "The mosque of al-Mutawakkil, 240 by 156 metres, in a wall with round towers",
+     "sources": [
+      {
+       "id": "mit-samarra"
+      },
+      {
+       "id": "w-samarra"
+      }
+     ]
+    },
+    {
+     "id": "malwiya",
+     "from": 237,
+     "ar": "الملوية: منارة مفردة يُصعد إليها من ظاهرها",
+     "en": "The Malwiya: a tower standing by itself, with the way up on the outside",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 56"
+      },
+      {
+       "id": "mit-samarra"
+      },
+      {
+       "id": "w-samarra"
+      }
+     ]
+    },
+    {
+     "id": "ruin",
+     "from": 279,
+     "ar": "خَرِبت بعد رجوع الخلفاء إلى بغداد، فكان الماشي يمشي الميلين والثلاثة لا يرى عمارة",
+     "en": "It fell to ruin once the caliphs went back to Baghdad: one could walk two or three miles without seeing anything lived in",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "p. 196"
+      },
+      {
+       "id": "lands",
+       "at": "p. 53"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "قبل أن ينزلها المعتصم سنة 221 لم يكن هنا إلا قرية ودير.",
+     "en": "Before al-Mu'tasim settled here in 221 there was only a village and a monastery."
+    },
+    {
+     "from": 221,
+     "ar": "المسجَّل: مدينة ممتدة على شرقي دجلة، والشارع الأعظم معها، والقصور.",
+     "en": "Recorded: a city stretched along the east bank of the Tigris, with the Great Road beside it, and palaces."
+    },
+    {
+     "from": 237,
+     "ar": "المسجَّل: مدينة ممتدة على شرقي دجلة والشارع الأعظم معها، والقصور، وجامع المتوكل بأبراجه ومنارته الملوية.",
+     "en": "Recorded: a city stretched along the east bank of the Tigris with the Great Road beside it, palaces, and the towered mosque of al-Mutawakkil with its spiral minaret, the Malwiya."
+    },
+    {
+     "from": 279,
+     "ar": "رجع الخلفاء إلى بغداد فخَرِب أكثرها، وبقي الجامع والملوية وعمارة قليلة.",
+     "en": "The caliphs went back to Baghdad and most of the city fell to ruin. The mosque, the Malwiya and a small town remained."
+    }
+   ]
+  },
+  {
+   "id": "RAYY_515E356N_S",
+   "at": [
+    2856.2,
+    822.7
+   ],
+   "features": [
+    {
+     "id": "castle-hill",
+     "from": 290,
+     "ar": "قلعة على رأس جبل وعر تشرف على سطوح الرَّي كلها",
+     "en": "A castle on the top of a steep hill, looking down on all the roofs of Rayy",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 215"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 158,
+     "ar": "الجامع تحت القلعة، بناه المهدي وتمّ سنة 158",
+     "en": "The mosque below the castle, built by al-Mahdi and finished in 158",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 215"
+      }
+     ]
+    },
+    {
+     "id": "inner-city",
+     "from": 158,
+     "ar": "المدينة الداخلة وحولها خندق",
+     "en": "The inner city with a ditch round it",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 215"
+      }
+     ]
+    },
+    {
+     "id": "clay",
+     "from": 350,
+     "ar": "بيوت أكثرها من طين، وفيها الآجر",
+     "en": "Houses mostly of clay, with burnt brick too",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 214"
+      }
+     ]
+    },
+    {
+     "id": "streams",
+     "from": 350,
+     "ar": "نهران يدخلان الأرباض",
+     "en": "Two streams running through the suburbs",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 215"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: القلعة على جبلها الوعر فوق البلد، والبيوت من الطين.",
+     "en": "Recorded: the castle on its steep hill above the town, and houses of clay."
+    },
+    {
+     "from": 158,
+     "ar": "المسجَّل: القلعة على جبلها الوعر، وتحتها الجامع الذي أتمّه المهدي سنة 158، والمدينة الداخلة، ونهران في الأرباض، والبيوت من الطين.",
+     "en": "Recorded: the castle on its steep hill, below it the mosque that al-Mahdi finished in 158, the inner city, two streams in the suburbs, and houses of clay."
+    }
+   ]
+  },
+  {
+   "id": "HAMADHAN_485E347N_S",
+   "at": [
+    2722.9,
+    870.1
+   ],
+   "features": [
+    {
+     "id": "wall",
+     "from": 367,
+     "ar": "مدينة فرسخ في مثله، سورها له أربعة أبواب",
+     "en": "A city a league square, its wall with four gates",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 194"
+      }
+     ]
+    },
+    {
+     "id": "old-castle",
+     "from": 1,
+     "ar": "القلعة القديمة في الوسط من طين، وتُسمى الشهرستان",
+     "en": "The ancient castle in the middle, of clay, called the Shahristan",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 194"
+      }
+     ]
+    },
+    {
+     "id": "markets",
+     "from": 375,
+     "ar": "ثلاثة صفوف من الأسواق، والجامع في أحدها",
+     "en": "Three rows of markets, with the mosque in one of them",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 194"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: القلعة القديمة من الطين في الوسط، وسور له أربعة أبواب، وثلاثة صفوف من الأسواق والجامع في أحدها.",
+     "en": "Recorded: the ancient castle of clay in the middle, a wall with four gates, and three rows of markets with the mosque in one of them."
+    }
+   ]
+  },
+  {
+   "id": "MARW_621E376N_S",
+   "at": [
+    3338.4,
+    706.7
+   ],
+   "features": [
+    {
+     "id": "kuhandiz",
+     "from": 1,
+     "ar": "قهندز عال كأنه مدينة، داخل المدينة القديمة ذات الأبواب الأربعة",
+     "en": "A high citadel as large as a town, inside the old city with its four gates",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 398-399"
+      },
+      {
+       "id": "w-merv"
+      }
+     ]
+    },
+    {
+     "id": "canals",
+     "from": 1,
+     "ar": "نهر الرزيق ونهر ماجان",
+     "en": "The canals of Raziq and Majan",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 399"
+      }
+     ]
+    },
+    {
+     "id": "majan",
+     "from": 132,
+     "ar": "رَبَض ماجان: الجامع الجديد ودار الإمارة، وقبتها من الآجر، بناها أبو مسلم",
+     "en": "The suburb of Majan with the new mosque and the domed government house, built by Abu Muslim",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 399"
+      }
+     ]
+    },
+    {
+     "id": "malikshah",
+     "from": 485,
+     "to": 617,
+     "ar": "السور الذي بناه ملكشاه حول المدينة",
+     "en": "The great wall that Malik Shah built round the city",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 402"
+      }
+     ]
+    },
+    {
+     "id": "sanjar",
+     "from": 552,
+     "ar": "قبة سنجر الزرقاء، تُرى من مسيرة يوم",
+     "en": "The blue dome over the tomb of Sanjar, seen from a day's march away",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 401"
+      }
+     ]
+    },
+    {
+     "id": "sack",
+     "from": 617,
+     "ar": "خرّب المغول المدينة",
+     "en": "The Mongols laid the city waste",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 402"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: القهندز العالي داخل المدينة القديمة ذات الأبواب الأربعة، والأنهار المشتقة.",
+     "en": "Recorded: the high citadel inside the old city with its four gates, and the canals."
+    },
+    {
+     "from": 132,
+     "ar": "المسجَّل: القهندز العالي والمدينة القديمة، وغربيها رَبَض ماجان على نهره وفيه الجامع ودار الإمارة ذات القبة، من بناء أبي مسلم.",
+     "en": "Recorded: the high citadel and the old city, and to the west the suburb of Majan on its canal, with the mosque and the domed government house that Abu Muslim built."
+    },
+    {
+     "from": 485,
+     "ar": "المسجَّل: سور ملكشاه حول المدينة الغربية، والقهندز والمدينة القديمة شرقيها، والأنهار المشتقة.",
+     "en": "Recorded: the wall of Malik Shah round the western city, the citadel and the old city to the east, and the canals."
+    },
+    {
+     "from": 552,
+     "ar": "المسجَّل: سور ملكشاه حول المدينة الغربية، وفي وسطها قبة سنجر الزرقاء عند الجامع، والقهندز والمدينة القديمة شرقيها.",
+     "en": "Recorded: the wall of Malik Shah round the western city, in its middle the blue dome of Sanjar beside the mosque, and the citadel and the old city to the east."
+    },
+    {
+     "from": 617,
+     "ar": "خرّب المغول المدينة سنة 617. بقي قبر سنجر والأسوار، والعمارة قليلة.",
+     "en": "The Mongols laid the city waste in 617. The tomb of Sanjar and the walls remained, and little else."
+    }
+   ]
+  },
+  {
+   "id": "HARA_621E343N_S",
+   "at": [
+    3340.6,
+    894.5
+   ],
+   "features": [
+    {
+     "id": "square",
+     "from": 350,
+     "ar": "مدينة نصف فرسخ في مثله، لها أربعة أبواب إلى الجهات الأربع",
+     "en": "A city half a league square, with four gates to the four quarters",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 408"
+      }
+     ]
+    },
+    {
+     "id": "markets",
+     "from": 350,
+     "ar": "سوق عند كل باب، والجامع في وسط السوق الأعظم",
+     "en": "A market at each gate, and the mosque in the middle of the chief market",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 408"
+      }
+     ]
+    },
+    {
+     "id": "citadel",
+     "from": 350,
+     "ar": "القهندز",
+     "en": "The citadel",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 408"
+      }
+     ]
+    },
+    {
+     "id": "gardens",
+     "from": 350,
+     "ar": "جنوبيها كالبستان إلى هراة رود، وشماليها قفر لا ماء فيه",
+     "en": "South of it the land like a garden as far as the river, north of it bare and without water",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 408"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: مدينة مربعة لها أربعة أبواب، والجامع في وسط السوق، والقهندز، والبساتين جنوبيها إلى النهر، والأرض القَفر شماليها.",
+     "en": "Recorded: a square city with four gates, the mosque in the middle of the market, the citadel, gardens to the south as far as the river, and bare land to the north."
+    }
+   ]
+  },
+  {
+   "id": "BALKH_668E367N_S",
+   "at": [
+    3555.9,
+    757.4
+   ],
+   "features": [
+    {
+     "id": "three-walls",
+     "from": 1,
+     "ar": "ثلاثة أسوار بعضها داخل بعض",
+     "en": "Three walls, one within another",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 420"
+      }
+     ]
+    },
+    {
+     "id": "centre",
+     "from": 340,
+     "ar": "الأسواق والجامع في وسط البلد",
+     "en": "The markets and the mosque in the middle of the city",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 420"
+      }
+     ]
+    },
+    {
+     "id": "mudbrick",
+     "from": 340,
+     "ar": "البيوت والسور من اللَّبِن",
+     "en": "Houses and wall of sun-dried brick",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 420"
+      }
+     ]
+    },
+    {
+     "id": "stream",
+     "from": 340,
+     "ar": "نهر دهاس يمر بباب النوبهار، والبساتين حول البلد",
+     "en": "The stream Dahas passing the gate of Nawbahar, and gardens all round",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 420"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: ثلاثة أسوار بعضها داخل بعض، والأسواق والجامع في الوسط، والبناء باللَّبِن، ونهر دهاس، والبساتين حول البلد.",
+     "en": "Recorded: three walls one within another, the markets and the mosque in the middle, building in sun-dried brick, the stream Dahas, and gardens all round."
+    },
+    {
+     "from": 550,
+     "ar": "خرّب الغز بلخ سنة 550، وأعيد بناؤها قريبا من موضعها. يظهر النموذج مدينة واحدة السور من اللَّبِن والبساتين حولها.",
+     "en": "The Ghuzz laid Balkh waste in 550, and it was built again close by. The model shows a town with a single wall of sun-dried brick, and gardens round it."
+    }
+   ]
+  },
+  {
+   "id": "BUKHARA_644E398N_S",
+   "at": [
+    3445.9,
+    579.4
+   ],
+   "features": [
+    {
+     "id": "fortress",
+     "from": 1,
+     "ar": "القهندز خارج المدينة إلى الشمال الغربي كأنه مدينة صغيرة",
+     "en": "The fortress outside the city to the north-west, itself like a small town",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 461"
+      }
+     ]
+    },
+    {
+     "id": "rigistan",
+     "from": 340,
+     "ar": "الريكستان بين القهندز والمدينة، وفيه الجامع",
+     "en": "The Rigistan, the open sandy square between them, with the great mosque",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 461"
+      }
+     ]
+    },
+    {
+     "id": "seven-gates",
+     "from": 340,
+     "ar": "سور المدينة وله سبعة أبواب",
+     "en": "The city wall with its seven gates",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 461"
+      }
+     ]
+    },
+    {
+     "id": "river",
+     "from": 1,
+     "ar": "نهر السغد شماليها والبساتين حولها",
+     "en": "The river of Sughd to the north, and gardens round it",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 461"
+      }
+     ]
+    },
+    {
+     "id": "kalan",
+     "from": 521,
+     "ar": "المنارة الكبيرة المدورة من بناء أرسلان خان، تمت سنة 521",
+     "en": "The great round minaret of Arslan Khan, finished in 521",
+     "sources": [
+      {
+       "id": "barthold",
+       "at": "pp. 319-320"
+      },
+      {
+       "id": "ei3",
+       "at": "Manara"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: القهندز قائم وحده شمالي غربي المدينة، وبينهما الريكستان والجامع، والسور، ونهر السغد شماليها.",
+     "en": "Recorded: the fortress standing apart to the north-west, the Rigistan and the great mosque between it and the city, the wall, and the river of Sughd to the north."
+    },
+    {
+     "from": 521,
+     "ar": "المسجَّل: القهندز قائم وحده شمالي غربي المدينة، وبينهما الريكستان، والسور، والمنارة الكبيرة المدورة التي أتمّها أرسلان خان سنة 521، ونهر السغد.",
+     "en": "Recorded: the fortress standing apart to the north-west, the Rigistan between it and the city, the wall, the great round minaret that Arslan Khan finished in 521, and the river of Sughd."
+    }
+   ]
+  },
+  {
+   "id": "SAMARQAND_670E396N_S",
+   "at": [
+    3562.7,
+    589.7
+   ],
+   "features": [
+    {
+     "id": "high-ground",
+     "from": 1,
+     "to": 617,
+     "ar": "مدينة على نشز لها سور وخندق وأربعة أبواب، والقهندز فيها، والجامع تحته",
+     "en": "A city on high ground with a wall, a ditch and four gates, the fortress in it and the mosque below it",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 463-464"
+      }
+     ]
+    },
+    {
+     "id": "suburb",
+     "from": 340,
+     "to": 617,
+     "ar": "الرَّبَض أسفل منها إلى النهر، يحيط به سور نصف دائرة",
+     "en": "The suburb below it towards the river, inside a half circle of wall",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 464"
+      }
+     ]
+    },
+    {
+     "id": "trees",
+     "from": 340,
+     "ar": "كأنها شجر كلها: في كل دار بستان، والسَّرو العظيم",
+     "en": "It looked one mass of trees: a garden to every house, and tall cypresses",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "pp. 463-464"
+      }
+     ]
+    },
+    {
+     "id": "ruin",
+     "from": 617,
+     "to": 771,
+     "ar": "وجدها ابن بطوطة بلا سور، قليلة البيوت بين الخراب",
+     "en": "Ibn Battuta found it without walls, a few houses among ruins",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 465"
+      }
+     ]
+    },
+    {
+     "id": "timur",
+     "from": 771,
+     "ar": "عمّرها تيمور وجعلها قاعدته، ولها سور من تراب",
+     "en": "Timur rebuilt it as his capital, with a wall of earth",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 465"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: المدينة المسورة على النشز وفيها القهندز والجامع تحته، والرَّبَض أسفل منها إلى نهر السغد، والبساتين والسَّرو في كل موضع.",
+     "en": "Recorded: the walled city on the high ground with the fortress and the mosque below it, the suburb going down to the river of Sughd, and gardens and cypresses everywhere."
+    },
+    {
+     "from": 617,
+     "ar": "خرّبها المغول سنة 616 أو 617، ووجدها ابن بطوطة بلا سور، قليلة البيوت بين الخراب.",
+     "en": "The Mongols laid it waste in 616 or 617, and Ibn Battuta found it without walls, a few houses among ruins."
+    },
+    {
+     "from": 771,
+     "ar": "عمّرها تيمور وجعلها قاعدة ملكه. المسجَّل: سور من تراب، ومساجد وبساتين.",
+     "en": "Timur rebuilt it as his capital. Recorded: a wall of earth, mosques and gardens."
+    }
+   ]
+  },
+  {
+   "id": "JURJAN_549E373N_R",
+   "at": [
+    3014.7,
+    726.1
+   ],
+   "features": [
+    {
+     "id": "two-halves",
+     "from": 340,
+     "ar": "مدينتان على جانبي النهر: شهرستان في الشرق وبكراباذ في الغرب",
+     "en": "Two towns on either side of the river: Shahrastan on the east and Bakrabad on the west",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 377"
+      }
+     ]
+    },
+    {
+     "id": "bridge",
+     "from": 340,
+     "ar": "جسر سفن بينهما",
+     "en": "A bridge of boats between them",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 377"
+      }
+     ]
+    },
+    {
+     "id": "clay-brick",
+     "from": 340,
+     "ar": "البناء باللَّبِن",
+     "en": "Built of clay brick",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 377"
+      }
+     ]
+    },
+    {
+     "id": "gardens",
+     "from": 340,
+     "ar": "بساتين كثيرة الثمر",
+     "en": "Gardens rich in fruit",
+     "sources": [
+      {
+       "id": "lands",
+       "at": "p. 377"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: مدينتان على جانبي النهر بينهما جسر سفن، شهرستان وبكراباذ، والبناء باللَّبِن، والبساتين حولهما.",
+     "en": "Recorded: two towns on either side of the river with a bridge of boats between them, Shahrastan and Bakrabad, building in clay brick, and gardens round both."
+    }
+   ]
+  },
+  {
+   "id": "ISKANDARIYYA_299E311N_S",
+   "at": [
+    1873.2,
+    1064.5
+   ],
+   "features": [
+    {
+     "id": "pharos",
+     "from": 1,
+     "to": 724,
+     "ar": "المنار: أسفله مربع من حجر أبيض، ووسطه مثمن، وأعلاه مدور. وتختلف الروايات كثيرا في ارتفاعه",
+     "en": "The lighthouse: square below and of white stone, eight-sided above, round at the top. Accounts of its height differ greatly",
+     "sources": [
+      {
+       "id": "ei2",
+       "at": "al-Iskandariya"
+      }
+     ]
+    },
+    {
+     "id": "island",
+     "from": 1,
+     "to": 724,
+     "ar": "المنار في طرف جزيرة موصولة بالبر",
+     "en": "The lighthouse at the end of an island joined to the shore by a causeway",
+     "sources": [
+      {
+       "id": "ei2",
+       "at": "al-Iskandariya"
+      }
+     ]
+    },
+    {
+     "id": "stone",
+     "from": 375,
+     "ar": "بناؤها من حجر أبيض، نظيفة حسنة",
+     "en": "A clean and handsome town built of pale stone",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "Egypt"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: المنار بطبقاته الثلاث في طرف جزيرته، والمدينة على البحر من حجر أبيض. وقد تصدع المنار بالزلازل مرارا ورُمم.",
+     "en": "Recorded: the lighthouse with its three stages at the end of its island, and the town of pale stone on the sea. Earthquakes cracked the lighthouse more than once, and it was repaired."
+    },
+    {
+     "from": 724,
+     "ar": "أضرّت الزلازل بالمنار، ومنها ما رُمم بعده سنة 703، ثم سقط أكثره سنة 724، فلم يبق منه في النموذج إلا أسفله. والمسجَّل: مدينة على البحر من حجر أبيض.",
+     "en": "Earthquakes harmed the lighthouse, and the city had to be repaired in 703; most of it fell in 724, so the model keeps only its foot. Recorded: a town of pale stone on the sea."
+    }
+   ]
+  },
+  {
+   "id": "QAYRAWAN_101E357N_S",
+   "at": [
+    973.5,
+    818.6
+   ],
+   "features": [
+    {
+     "id": "mudbrick-mosque",
+     "from": 50,
+     "to": 221,
+     "ar": "مسجد عقبة الأول من اللَّبِن",
+     "en": "The first mosque of Uqba, of mud brick",
+     "sources": [
+      {
+       "id": "libre-kairouan"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 221,
+     "ar": "الجامع كما أعاد بناءه زيادة الله سنة 221: مستطيل 125 في 75 مترا، له صحن",
+     "en": "The mosque as Ziyadat Allah rebuilt it in 221: a rectangle of 125 by 75 metres with a court",
+     "sources": [
+      {
+       "id": "mw-kairouan"
+      },
+      {
+       "id": "libre-kairouan"
+      }
+     ]
+    },
+    {
+     "id": "tower",
+     "from": 221,
+     "ar": "منارة مربعة من ثلاث طبقات، نحو 32 مترا",
+     "en": "A square minaret of three stages, about 32 metres high",
+     "sources": [
+      {
+       "id": "mw-kairouan"
+      }
+     ]
+    },
+    {
+     "id": "basins",
+     "from": 248,
+     "ar": "مَواجل الأغالبة المدورة عند باب تونس، بناها أبو إبراهيم أحمد بن محمد (242-249)",
+     "en": "The round basins of the Aghlabids at the Tunis gate, built by Abu Ibrahim Ahmad ibn Muhammad (242-249)",
+     "sources": [
+      {
+       "id": "bakri",
+       "at": "Kairouan"
+      },
+      {
+       "id": "ei2",
+       "at": "Kairawan"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: المسجد الأول من اللَّبِن. وما سواه نمط.",
+     "en": "Recorded: the first mosque, of mud brick. All else is a pattern."
+    },
+    {
+     "from": 221,
+     "ar": "المسجَّل: الجامع كما أعيد بناؤه سنة 221، ومنارته المربعة ذات الطبقات الثلاث.",
+     "en": "Recorded: the mosque as it was rebuilt in 221, and its square minaret of three stages."
+    },
+    {
+     "from": 248,
+     "ar": "المسجَّل: الجامع ومنارته المربعة ذات الطبقات الثلاث، ومواجل الأغالبة المدورة خارج باب تونس.",
+     "en": "Recorded: the mosque and its square minaret of three stages, and the round basins of the Aghlabids outside the Tunis gate."
+    }
+   ]
+  },
+  {
+   "id": "QURTUBA_047W379N_S",
+   "at": [
+    294.4,
+    692.5
+   ],
+   "features": [
+    {
+     "id": "bridge",
+     "from": 100,
+     "ar": "القنطرة الرومانية القديمة على الوادي الكبير، أصلحها السمح بن مالك سنة 100",
+     "en": "The old Roman bridge over the Guadalquivir, repaired by al-Samh ibn Malik in 100",
+     "sources": [
+      {
+       "id": "ei1",
+       "at": "Cordova"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 170,
+     "ar": "الجامع: أحد عشر بلاطا، بدأه عبد الرحمن الداخل سنة 169 أو 170",
+     "en": "The great mosque: eleven aisles, begun by Abd al-Rahman I in 169 or 170",
+     "sources": [
+      {
+       "id": "mw-cordoba"
+      },
+      {
+       "id": "mit-cordoba"
+      }
+     ]
+    },
+    {
+     "id": "longer",
+     "from": 234,
+     "ar": "زيادة عبد الرحمن الأوسط إلى الجنوب، ثم زيادة الحكم (351-355)",
+     "en": "Lengthened southwards by Abd al-Rahman II, then by al-Hakam II (351-355)",
+     "sources": [
+      {
+       "id": "mw-cordoba"
+      },
+      {
+       "id": "mit-cordoba"
+      }
+     ]
+    },
+    {
+     "id": "minaret",
+     "from": 340,
+     "ar": "منارة عبد الرحمن الناصر",
+     "en": "The minaret of Abd al-Rahman III",
+     "sources": [
+      {
+       "id": "mw-cordoba"
+      }
+     ]
+    },
+    {
+     "id": "wider",
+     "from": 377,
+     "ar": "زيادة المنصور ثمانية بلاطات إلى الشرق",
+     "en": "al-Mansur's eight more aisles on the east side",
+     "sources": [
+      {
+       "id": "mw-cordoba"
+      }
+     ]
+    },
+    {
+     "id": "tiled-roofs",
+     "from": 325,
+     "ar": "سقوف من قرميد مائلة إلى الصحن في دُور الزهراء",
+     "en": "Tiled roofs sloping into the court, in the houses of Madinat al-Zahra",
+     "sources": [
+      {
+       "id": "zahra"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: القنطرة على الوادي الكبير. ولم يكن الجامع قد بُني.",
+     "en": "Recorded: the bridge over the Guadalquivir. The great mosque was not yet built."
+    },
+    {
+     "from": 170,
+     "ar": "المسجَّل: القنطرة على الوادي الكبير، والجامع ببلاطاته الأحد عشر كما بدأه عبد الرحمن الداخل.",
+     "en": "Recorded: the bridge over the Guadalquivir, and the great mosque with its eleven aisles as Abd al-Rahman I began it."
+    },
+    {
+     "from": 234,
+     "ar": "المسجَّل: القنطرة، والجامع بعد أن زاد عبد الرحمن الأوسط في طوله.",
+     "en": "Recorded: the bridge, and the great mosque after Abd al-Rahman II made it longer."
+    },
+    {
+     "from": 355,
+     "ar": "المسجَّل: القنطرة، والجامع بعد زيادة الحكم، ومنارة عبد الرحمن الناصر.",
+     "en": "Recorded: the bridge, the great mosque as al-Hakam II lengthened it, and the minaret of Abd al-Rahman III."
+    },
+    {
+     "from": 377,
+     "ar": "المسجَّل: القنطرة، والجامع في أوسع حاله بعد زيادة المنصور، ومنارته. وسقوف القرميد معروفة من دُور مدينة الزهراء القريبة.",
+     "en": "Recorded: the bridge, the great mosque at its widest after al-Mansur's enlargement, and its minaret. Tiled roofs are known from the houses of nearby Madinat al-Zahra."
+    }
+   ]
+  },
+  {
+   "id": "ISHBILIYYA_059W374N_S",
+   "at": [
+    240.7,
+    721.8
+   ],
+   "features": [
+    {
+     "id": "mosque",
+     "from": 572,
+     "ar": "جامع الموحدين",
+     "en": "The great mosque of the Almohads",
+     "sources": [
+      {
+       "id": "mw-seville"
+      }
+     ]
+    },
+    {
+     "id": "giralda",
+     "from": 594,
+     "ar": "منارته من الآجر (580-594)، ارتفاع بدنها نحو 51 مترا",
+     "en": "Its brick minaret (580-594), the shaft about 51 metres high",
+     "sources": [
+      {
+       "id": "mw-seville"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المدينة على الوادي الكبير، ولم نجد في ما قرأناه وصفا موثوقا لهيئتها في هذه السنين، فالنموذج كله نمط على موضعها من النهر.",
+     "en": "The town stands on the Guadalquivir. In what we read we found no reliable description of its form in these years, so apart from its place on the river the model is a pattern."
+    },
+    {
+     "from": 594,
+     "ar": "المسجَّل: جامع الموحدين ومنارته العالية من الآجر التي تمّت سنة 594، والمدينة على الوادي الكبير.",
+     "en": "Recorded: the great mosque of the Almohads with its tall brick minaret, finished in 594, and the town on the Guadalquivir."
+    }
+   ]
+  },
+  {
+   "id": "FAS_050W340N_S",
+   "at": [
+    283.1,
+    909.2
+   ],
+   "features": [
+    {
+     "id": "two-towns",
+     "from": 193,
+     "to": 462,
+     "ar": "مدينتان متقابلتان على جانبي الوادي، لكل منهما سور: بُدئ سور عدوة الأندلس سنة 192، وسور عدوة القرويين سنة 193",
+     "en": "Two towns facing each other across the river, each with its own wall: that of the Andalusian side begun in 192, that of the Qarawiyyin side in 193",
+     "sources": [
+      {
+       "id": "qirtas",
+       "at": "on the founding of Fez"
+      },
+      {
+       "id": "ei2",
+       "at": "Fas"
+      }
+     ]
+    },
+    {
+     "id": "mosques",
+     "from": 245,
+     "ar": "جامع القرويين وجامع الأندلسيين، لكل منهما منارة مربعة ليست بالعالية (القرن الرابع)",
+     "en": "The Qarawiyyin and the Andalusian mosque, each with a square minaret of modest height (fourth century)",
+     "sources": [
+      {
+       "id": "mw-fez-q"
+      },
+      {
+       "id": "mw-fez-a"
+      }
+     ]
+    },
+    {
+     "id": "one-wall",
+     "from": 462,
+     "ar": "جمعهما يوسف بن تاشفين في سور واحد",
+     "en": "Yusuf ibn Tashfin joined them within one wall",
+     "sources": [
+      {
+       "id": "ei2",
+       "at": "Fas"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "قبل أن يبني الأدارسة فاس لم يكن هنا بلد معروف.",
+     "en": "Before the Idrisids founded Fez no town is known here."
+    },
+    {
+     "from": 193,
+     "ar": "المسجَّل: مدينتان متقابلتان على جانبي الوادي لكل منهما سور، وفي كل منهما جامعها.",
+     "en": "Recorded: two towns facing each other across the river, each with its own wall and its own mosque."
+    },
+    {
+     "from": 462,
+     "ar": "المسجَّل: المدينتان على جانبي الوادي وقد جمعهما سور واحد، وجامع القرويين وجامع الأندلسيين بمنارتيهما.",
+     "en": "Recorded: the two towns on either side of the river, now within one wall, and the Qarawiyyin and Andalusian mosques with their minarets."
+    }
+   ]
+  },
+  {
+   "id": "x:مراكش",
+   "at": [
+    148.4,
+    1041.3
+   ],
+   "features": [
+    {
+     "id": "founded",
+     "from": 454,
+     "ar": "أسسها المرابطون سنة 454، وقيل سنة 462، ولم يُدر عليها يوسف بن تاشفين سورا",
+     "en": "Founded by the Almoravids in 454, or 462 by other accounts; Yusuf ibn Tashfin built no wall round it",
+     "sources": [
+      {
+       "id": "ei1",
+       "at": "Aghmat"
+      },
+      {
+       "id": "ei3",
+       "at": "Marrakesh"
+      }
+     ]
+    },
+    {
+     "id": "walls",
+     "from": 520,
+     "ar": "سور من طين له أبراج، بناه علي بن يوسف في ثمانية أشهر، والأرجح سنة 520",
+     "en": "A wall of clay with towers, built by Ali ibn Yusuf in eight months, probably in 520",
+     "sources": [
+      {
+       "id": "ei3",
+       "at": "Marrakesh"
+      }
+     ]
+    },
+    {
+     "id": "kutubiyya",
+     "from": 595,
+     "ar": "جامع الكتبية (بُدئ سنة 553) ومنارته المربعة من الحجر، 77 مترا",
+     "en": "The Kutubiyya mosque (begun in 553) with its square stone minaret, 77 metres high",
+     "sources": [
+      {
+       "id": "mw-kutubiyya"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "بلد جديد أسسه المرابطون سنة 454، وقيل سنة 462، ولم يكن له سور بعد، بل حصن صغير بجوار المسجد.",
+     "en": "A new town, founded by the Almoravids in 454, or 462 by other accounts. It had no wall yet, only a small castle beside the mosque."
+    },
+    {
+     "from": 520,
+     "ar": "المسجَّل: السور الطويل من الطين بأبراجه، والأرجح أنه بُني سنة 520.",
+     "en": "Recorded: the long wall of clay with its towers, probably built in 520."
+    },
+    {
+     "from": 595,
+     "ar": "المسجَّل: السور من الطين بأبراجه، وجامع الكتبية ومنارته المربعة العالية من الحجر.",
+     "en": "Recorded: the wall of clay with its towers, and the Kutubiyya mosque with its tall square minaret of stone."
+    }
+   ]
+  },
+  {
+   "id": "GHARNATA_035W372N_S",
+   "at": [
+    348.2,
+    733.4
+   ],
+   "features": [
+    {
+     "id": "old-hill",
+     "from": 403,
+     "ar": "قصبة بني زيري على ربوة البيازين، بناها حبوس بن ماكسن وزاد فيها ابنه باديس",
+     "en": "The castle of the Zirids on the hill of the Albaicin, built by Habbus ibn Maksan and enlarged by his son Badis",
+     "sources": [
+      {
+       "id": "ei4",
+       "at": "Zirids"
+      },
+      {
+       "id": "ei2",
+       "at": "Granada"
+      }
+     ]
+    },
+    {
+     "id": "alhambra-hill",
+     "from": 277,
+     "ar": "حصن قديم على الربوة المقابلة، أول ذكر معروف له سنة 277",
+     "en": "An old fort on the hill opposite, first mentioned in 277",
+     "sources": [
+      {
+       "id": "ei1",
+       "at": "Alhambra"
+      }
+     ]
+    },
+    {
+     "id": "alhambra",
+     "from": 635,
+     "ar": "الحمراء، بناها محمد بن الأحمر بعد أن دخل غرناطة سنة 635، من طين مدكوك ضارب إلى الحمرة",
+     "en": "The Alhambra, built by Muhammad ibn al-Ahmar after he took Granada in 635, of reddish rammed earth",
+     "sources": [
+      {
+       "id": "ei1",
+       "at": "Alhambra"
+      },
+      {
+       "id": "ei3",
+       "at": "Nasrids"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: ربوتان، على إحداهما قصبة بني زيري وعلى الأخرى حصن قديم.",
+     "en": "Recorded: two hills, the castle of the Zirids on one and an old fort on the other."
+    },
+    {
+     "from": 635,
+     "ar": "المسجَّل: الحمراء على ربوتها كما بناها ابن الأحمر بعد سنة 635 من طين ضارب إلى الحمرة، والقصبة القديمة على الربوة المقابلة.",
+     "en": "Recorded: the Alhambra on its hill, as Ibn al-Ahmar built it after 635 in reddish earth, and the old castle on the hill opposite."
+    }
+   ]
+  },
+  {
+   "id": "SUR_352E332N_S",
+   "at": [
+    2114.4,
+    952.8
+   ],
+   "features": [
+    {
+     "id": "in-the-sea",
+     "from": 438,
+     "to": 690,
+     "ar": "مدينة على صخرة في البحر، لا يلي البر من سورها إلا نحو مئة ذراع",
+     "en": "A town on a rock in the sea; only about a hundred yards of its wall stand on dry land",
+     "sources": [
+      {
+       "id": "khusraw",
+       "at": "Tyre"
+      }
+     ]
+    },
+    {
+     "id": "stone-wall",
+     "from": 438,
+     "to": 690,
+     "ar": "السور من حجر منحوت مشدود بالقار",
+     "en": "Walls of hewn stone set in bitumen",
+     "sources": [
+      {
+       "id": "khusraw",
+       "at": "Tyre"
+      }
+     ]
+    },
+    {
+     "id": "tall",
+     "from": 438,
+     "to": 690,
+     "ar": "خاناتها خمس طبقات وست",
+     "en": "Lodging-houses of five and six storeys",
+     "sources": [
+      {
+       "id": "khusraw",
+       "at": "Tyre"
+      }
+     ]
+    },
+    {
+     "id": "ruin",
+     "from": 690,
+     "ar": "خَرِبت سنة 690",
+     "en": "Laid in ruins in 690",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "p. 345"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "النموذج على ما وصفه ناصر خسرو سنة 438: مدينة على صخرة في البحر، سورها من حجر منحوت، وخاناتها خمس طبقات وست.",
+     "en": "The model follows what Nasir-i Khusraw described in 438: a town on a rock in the sea, walls of hewn stone, and lodging-houses of five and six storeys."
+    },
+    {
+     "from": 690,
+     "ar": "خَرِبت صور سنة 690، ووجدها ابن بطوطة خرابا وبقية من سورها.",
+     "en": "Tyre was laid in ruins in 690. Ibn Battuta found it so, with traces of its wall."
+    }
+   ]
+  },
+  {
+   "id": "RAMLA_348E319N_S",
+   "at": [
+    2098.7,
+    1025.5
+   ],
+   "features": [
+    {
+     "id": "founded",
+     "from": 96,
+     "ar": "مدينة جديدة خطّها سليمان بن عبد الملك في أرض رمل",
+     "en": "A new town that Sulayman ibn Abd al-Malik laid out on sandy ground",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 303-304"
+      }
+     ]
+    },
+    {
+     "id": "stone-brick",
+     "from": 375,
+     "ar": "ميل في ميل، بناؤها من حجر منحوت وآجر",
+     "en": "A mile each way, built of finely quarried stone and baked brick",
+     "sources": [
+      {
+       "id": "muqaddasi",
+       "at": "Syria"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 101,
+     "ar": "الجامع الأبيض: مستطيل 93 في 84 مترا، أتمّه عمر بن عبد العزيز",
+     "en": "The White Mosque: 93 by 84 metres, finished by Umar ibn Abd al-Aziz",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 303-304"
+      },
+      {
+       "id": "w-ramla"
+      }
+     ]
+    },
+    {
+     "id": "tower",
+     "from": 718,
+     "ar": "المنارة المربعة شمالي الجامع، أُعيد بناؤها سنة 718",
+     "en": "The square tower north of the mosque, rebuilt in 718",
+     "sources": [
+      {
+       "id": "ei3",
+       "at": "al-Ramla"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "قبل أن يخُطّ سليمان بن عبد الملك الرملة لم يكن هنا إلا الرمل.",
+     "en": "Before Sulayman ibn Abd al-Malik laid out al-Ramla there was only sand here."
+    },
+    {
+     "from": 96,
+     "ar": "المسجَّل: مدينة جديدة مخططة على أرض رمل، بناؤها من الحجر والآجر، وفي وسطها الجامع الأبيض.",
+     "en": "Recorded: a new town laid out on sandy ground, built of stone and brick, with the White Mosque in its middle."
+    },
+    {
+     "from": 718,
+     "ar": "المسجَّل: مدينة على أرض رمل، والجامع الأبيض ومنارته المربعة.",
+     "en": "Recorded: a town on sandy ground, the White Mosque and its square tower."
+    }
+   ]
+  },
+  {
+   "id": "SANA_442E153N_S",
+   "at": [
+    2523.7,
+    1851.8
+   ],
+   "features": [
+    {
+     "id": "houses",
+     "from": 290,
+     "ar": "بيوت مزينة بالجِصّ والآجر والحجارة المتناسقة، كما وصفها ابن رسته",
+     "en": "Houses adorned with gypsum, baked brick and even stones, as Ibn Rustah described them",
+     "sources": [
+      {
+       "id": "aramco"
+      }
+     ]
+    },
+    {
+     "id": "tall",
+     "from": 400,
+     "ar": "بيوت عالية: أسفلها من حجر وما فوقه من آجر، وبعض أجزائها من القرن الخامس وقبله",
+     "en": "Tall houses of stone below and brick above; parts of some are of the fifth century and earlier",
+     "sources": [
+      {
+       "id": "aramco"
+      },
+      {
+       "id": "sanaacenter"
+      }
+     ]
+    },
+    {
+     "id": "wall",
+     "from": 1,
+     "ar": "سور من طين",
+     "en": "A wall of clay",
+     "sources": [
+      {
+       "id": "sanaacenter"
+      }
+     ]
+    },
+    {
+     "id": "mosque",
+     "from": 6,
+     "ar": "الجامع الكبير من صدر الإسلام",
+     "en": "The great mosque, from the first years of Islam",
+     "sources": [
+      {
+       "id": "sanaacenter"
+      }
+     ]
+    }
+   ],
+   "phases": [
+    {
+     "from": 1,
+     "ar": "المسجَّل: بيوت عالية أسفلها من حجر وأعلاها من آجر مزين بالجِصّ، وسور من طين، والجامع الكبير. أما كم كان ارتفاعها في كل قرن فلا يُعلم.",
+     "en": "Recorded: tall houses, stone below and brick above, adorned with gypsum; a wall of clay; and the great mosque. How high the houses stood in each century is not known."
+    }
+   ]
+  }
+ ]
+}

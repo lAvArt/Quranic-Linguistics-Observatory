@@ -1,14 +1,23 @@
-import type { CorpusToken, PartOfSpeech } from "@/lib/schema/types";
+import { isQacTag, QAC_TAG_POS } from "@/lib/corpus/posLabel";
+import type { PartOfSpeech } from "@/lib/schema/types";
 
 export interface MorphologyEntry {
+  /** The whole written word, every mark kept. */
+  text: string;
+  /** Where the content segment sits inside `text`: the word minus its prefixes and endings. */
+  stemStart: number;
+  stemLen: number;
   root: string;
+  /** Dictionary form, or the content segment as written when the source names none. */
   lemma: string;
+  /** False when `lemma` is only the written segment (pronoun endings, الٓمٓ). */
+  hasLemma: boolean;
+  /** Raw tag from the source, e.g. ACC. `pos` is the class it belongs to. */
+  tag: string;
   pos: PartOfSpeech;
   features: Record<string, string>;
   stem: string | null;
 }
-
-const MORPHOLOGY_URL = "/data/quranic-corpus-morphology-0.4.txt";
 
 const BUCKWALTER_TO_ARABIC: Record<string, string> = {
   "'": "ء",
@@ -59,6 +68,42 @@ const BUCKWALTER_TO_ARABIC: Record<string, string> = {
   "{": "ٱ",
 };
 
+/** The marks of the written text that the letter table above leaves out. */
+const BUCKWALTER_MARKS: Record<string, string> = {
+  _: "\u0640",
+  "^": "\u0653",
+  "#": "\u0654",
+  ":": "\u06DC",
+  "@": "\u06DF",
+  '"': "\u06E0",
+  "[": "\u06E2",
+  ";": "\u06E3",
+  ",": "\u06E5",
+  ".": "\u06E6",
+  "!": "\u06E8",
+  "-": "\u06EA",
+  "+": "\u06EB",
+  "%": "\u06EC",
+  "]": "\u06ED",
+  // إِلْ يَاسِينَ (37:130:3) is one word of the source written with a space.
+  " ": " ",
+};
+
+/**
+ * A written form exactly as the source has it. Throws on a character it does
+ * not know: this is Quran text, so a dropped mark must stop the build rather
+ * than reach a reader.
+ */
+export function buckwalterToUthmani(form: string): string {
+  let output = "";
+  for (const ch of form) {
+    const mapped = BUCKWALTER_TO_ARABIC[ch] ?? BUCKWALTER_MARKS[ch];
+    if (mapped === undefined) throw new Error(`Unmapped character "${ch}" in "${form}"`);
+    output += mapped;
+  }
+  return output;
+}
+
 const BUCKWALTER_STRIP = new Set(["^", "@", "_", ".", ",", "2", "[", "]"]);
 const ARABIC_HAMZA_ON_YA = "ئ";
 const ARABIC_HAMZA_ON_WAW = "ؤ";
@@ -70,6 +115,12 @@ const ARABIC_WAW = "و";
 const LAST_HARAKA_KASRA = "i";
 const LAST_HARAKA_DAMMA = "u";
 
+/**
+ * Reading spelling for roots and lemmas: pause and spelling marks go, and a
+ * floating hamza gets a seat. The precomputed indexes under public/data key on
+ * these strings, so changing them means rebuilding every one. Written words go
+ * through buckwalterToUthmani instead.
+ */
 function buckwalterToArabic(input: string): string {
   let output = "";
   let lastHaraka: string | null = null;
@@ -113,30 +164,6 @@ function buckwalterToArabic(input: string): string {
   return output;
 }
 
-function normalizePos(rawPos: string): PartOfSpeech {
-  const pos = rawPos.toUpperCase();
-  if (pos.startsWith("V")) return "V";
-  if (pos === "ADJ") return "ADJ";
-  if (pos === "PRON" || pos === "REL" || pos === "DEM") return "PRON";
-  if (
-    pos === "P" ||
-    pos === "CONJ" ||
-    pos === "DET" ||
-    pos === "REM" ||
-    pos === "INL" ||
-    pos === "VOC" ||
-    pos === "NEG" ||
-    pos === "INTG" ||
-    pos === "COND" ||
-    pos === "SUB" ||
-    pos === "RSLT" ||
-    pos === "T"
-  ) {
-    return "P";
-  }
-  return "N";
-}
-
 function extractFeature(features: string[], key: string): string | null {
   const prefix = `${key}:`;
   const token = features.find((feature) => feature.startsWith(prefix));
@@ -160,139 +187,91 @@ function buildFeatureMap(features: string[]): Record<string, string> {
   return map;
 }
 
+interface Segment {
+  form: string;
+  tag: string;
+  features: string[];
+}
+
+export interface ParseOptions {
+  /** Throw on a tag the tagset does not list. Without it such a word counts as a particle. */
+  strict?: boolean;
+}
+
 /**
- * Parse the 128k-line morphology file in chunks, yielding to the event loop
- * between chunks so the first surah click doesn't freeze the main thread for
- * the entire parse.
+ * Parse the morphology file into one entry per word, in file order.
  *
- * Exported for unit testing; production code should go through
- * `loadMorphologyMap()`.
+ * A word is several segments: وَلَهُمْ is وَ + لَ + هُمْ. Its root, lemma, tag and
+ * features all come from ONE of them, the content segment, so they can never
+ * describe different parts of the word.
  */
-export async function parseMorphologyText(text: string): Promise<Map<string, MorphologyEntry>> {
-  const map = new Map<string, MorphologyEntry & { hasRoot: boolean; lemmaFromLem: boolean }>();
+export function parseMorphologyText(
+  text: string,
+  { strict = false }: ParseOptions = {},
+): Map<string, MorphologyEntry> {
+  const words = new Map<string, Segment[]>();
 
-  const lines = text.split(/\r?\n/);
-  const CHUNK = 8000;
-  for (let start = 0; start < lines.length; start += CHUNK) {
-    const end = Math.min(start + CHUNK, lines.length);
-    for (let li = start; li < end; li++) {
-      parseLine(lines[li], map);
-    }
-    if (end < lines.length) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-  }
-
-  // Strip internal flags before returning
-  const result = new Map<string, MorphologyEntry>();
-  for (const [key, value] of map.entries()) {
-    const { hasRoot: _hasRoot, lemmaFromLem: _lemmaFromLem, ...entry } = value;
-    result.set(key, entry);
-  }
-  return result;
-}
-
-function parseLine(line: string, map: Map<string, MorphologyEntry & { hasRoot: boolean; lemmaFromLem: boolean }>): void {
-  {
-    if (!line || line.startsWith("#")) return;
-
+  for (const line of text.split(/\r?\n/)) {
+    if (!line || line.startsWith("#")) continue;
     const parts = line.split("\t");
-    if (parts.length < 4) return;
+    if (parts.length < 4) continue;
+    const match = parts[0].match(/\((\d+:\d+:\d+):\d+\)/);
+    if (!match) continue;
 
-    const location = parts[0];
-    const tag = parts[2]?.trim();
-    const featureRaw = parts[3]?.trim() ?? "";
-
-    const match = location.match(/\((\d+):(\d+):(\d+):(\d+)\)/);
-    if (!match) return;
-
-    const key = `${match[1]}:${match[2]}:${match[3]}`;
-    const featureTokens = featureRaw.split("|").filter(Boolean);
-    const root = extractFeature(featureTokens, "ROOT");
-    const lemma = extractFeature(featureTokens, "LEM");
-    const posRaw = extractFeature(featureTokens, "POS") ?? tag;
-    const normalizedPos = normalizePos(posRaw || "N");
-
-    const entry = map.get(key) ?? {
-      root: "",
-      lemma: "",
-      pos: normalizedPos,
-      features: {},
-      stem: null,
-      hasRoot: false,
-      lemmaFromLem: false,
+    const features = parts[3].trim().split("|").filter(Boolean);
+    const segment: Segment = {
+      form: parts[1],
+      tag: extractFeature(features, "POS") ?? parts[2].trim(),
+      features,
     };
-
-    if (root && !entry.hasRoot) {
-      // FIRST root-bearing segment wins for a multi-segment word, matching the
-      // convention in scripts/build-root-stats.ts. Only one word in the whole
-      // corpus carries two distinct roots: 20:94:2 "يَبْنَؤُمَّ" (segments ROOT:bny
-      // then ROOT:Amm) — first-wins attributes it to bny, where last-wins used
-      // to flip it to Amm and desync token roots from the root-stats index.
-      entry.root = buckwalterToArabic(root);
-      if (lemma) {
-        entry.lemma = buckwalterToArabic(lemma);
-        entry.lemmaFromLem = true;
-      }
-      entry.pos = normalizedPos;
-      entry.features = buildFeatureMap(featureTokens);
-      entry.stem = entry.lemma || entry.stem;
-      entry.hasRoot = true;
-    } else if (!root && !entry.hasRoot) {
-      if (lemma && !entry.lemmaFromLem) {
-        // A segment carrying a real LEM (the stem / proper noun) wins over a
-        // lemma set only from a surface form. Otherwise a leading proclitic
-        // (وَ / يٰ / بِ / لِ / ال — no LEM) would capture the word's lemma and a
-        // name like مُوسَىٰ in "وَمُوسَىٰ" / "يٰمُوسَىٰ" would be mis-attributed to
-        // the prefix, desyncing occurrence counts across surfaces.
-        entry.lemma = buckwalterToArabic(lemma);
-        entry.lemmaFromLem = true;
-        entry.pos = normalizedPos;
-        entry.features = buildFeatureMap(featureTokens);
-      } else if (!entry.lemma && parts[1]) {
-        entry.lemma = buckwalterToArabic(parts[1]);
-        entry.pos = entry.pos || normalizedPos;
-        if (!entry.features || Object.keys(entry.features).length === 0) {
-          entry.features = buildFeatureMap(featureTokens);
-        }
-      }
-      entry.stem = entry.lemma || entry.stem;
-    }
-
-    map.set(key, entry);
+    const segments = words.get(match[1]);
+    if (segments) segments.push(segment);
+    else words.set(match[1], [segment]);
   }
+
+  const entries = new Map<string, MorphologyEntry>();
+  for (const [id, segments] of words) entries.set(id, readWord(id, segments, strict));
+  return entries;
 }
 
-let morphologyMap: Map<string, MorphologyEntry> | null = null;
-let morphologyPromise: Promise<Map<string, MorphologyEntry>> | null = null;
-
-export async function loadMorphologyMap(): Promise<Map<string, MorphologyEntry>> {
-  if (morphologyMap) return morphologyMap;
-  if (!morphologyPromise) {
-    morphologyPromise = (async () => {
-      const response = await fetch(MORPHOLOGY_URL);
-      if (!response.ok) {
-        throw new Error(`Failed to load morphology data: ${response.status} ${response.statusText}`);
-      }
-      const text = await response.text();
-      morphologyMap = await parseMorphologyText(text);
-      return morphologyMap;
-    })();
-  }
-  return morphologyPromise;
+/**
+ * The segment that carries the word's meaning. The first ROOT wins: only
+ * 20:94:2 يَبْنَؤُمَّ has two (بني then امم), and scripts/build-root-stats.ts counts
+ * it under بني. A rootless word is described by its stem, never by a prefix, or
+ * وَمُوسَىٰ would be filed under وَ.
+ */
+function contentIndex(segments: Segment[]): number {
+  const rooted = segments.findIndex((s) => extractFeature(s.features, "ROOT"));
+  if (rooted >= 0) return rooted;
+  return Math.max(0, segments.findIndex((s) => s.features.includes("STEM")));
 }
 
-export function buildSampleMorphologyMap(tokens: CorpusToken[]): Map<string, MorphologyEntry> {
-  return new Map(
-    tokens.map((token) => [
-      token.id,
-      {
-        root: token.root,
-        lemma: token.lemma,
-        pos: token.pos,
-        features: token.morphology.features,
-        stem: token.morphology.stem,
-      },
-    ])
-  );
+function readWord(id: string, segments: Segment[], strict: boolean): MorphologyEntry {
+  const content = contentIndex(segments);
+  const forms = segments.map((s) => buckwalterToUthmani(s.form));
+  const stemStart = forms.slice(0, content).join("").length;
+  const surface = forms[content];
+
+  const { tag, features } = segments[content];
+  if (strict) {
+    const unknown = segments.find((s) => !isQacTag(s.tag));
+    if (unknown) throw new Error(`Unknown part-of-speech tag "${unknown.tag}" at ${id}`);
+  }
+
+  const root = extractFeature(features, "ROOT");
+  const lem = extractFeature(features, "LEM");
+  const lemma = lem ? buckwalterToArabic(lem) : surface;
+
+  return {
+    text: forms.join(""),
+    stemStart,
+    stemLen: surface.length,
+    root: root ? buckwalterToArabic(root) : "",
+    lemma,
+    hasLemma: Boolean(lem),
+    tag,
+    pos: isQacTag(tag) ? QAC_TAG_POS[tag] : "P",
+    features: buildFeatureMap(features),
+    stem: lemma || null,
+  };
 }

@@ -17,11 +17,15 @@ export const SITE_NAME = "Quran Observatory";
 
 export const LOCALES = ["en", "ar"] as const;
 
-/** hreflang map for a path (leading slash, "" for the locale root). */
+/**
+ * hreflang map for a path (leading slash, "" for the locale root). x-default is
+ * Arabic because that is what proxy.ts serves a reader who asks for neither
+ * language; the sitemap reuses this map so the two cannot disagree.
+ */
 export function languageAlternates(path: string): Record<string, string> {
     return {
         en: `${SITE_URL}/en${path}`,
         ar: `${SITE_URL}/ar${path}`,
-        "x-default": `${SITE_URL}/en${path}`,
+        "x-default": `${SITE_URL}/ar${path}`,
     };
 }

@@ -1,0 +1,82 @@
+{
+ "id": "fx-fourth",
+ "ar": "مسافر رابع",
+ "en": "Fourth Traveller",
+ "born": null,
+ "died": 160,
+ "about": {
+  "ar": null,
+  "en": null
+ },
+ "stops": [
+  {
+   "place": "fx-c",
+   "look": "round",
+   "year": null,
+   "kind": "lived",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-31"
+    }
+   ],
+   "people": [],
+   "leg": null
+  },
+  {
+   "place": "fx-b",
+   "look": "town",
+   "year": 150,
+   "kind": "judged",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-32"
+    }
+   ],
+   "people": [],
+   "leg": {
+    "km": 420,
+    "line": [
+     2380,
+     900,
+     2500,
+     820,
+     2700,
+     760
+    ]
+   }
+  },
+  {
+   "place": "fx-a",
+   "look": "citadel",
+   "year": null,
+   "kind": "buried",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-33"
+    }
+   ],
+   "people": [],
+   "leg": {
+    "km": 290,
+    "line": [
+     2700,
+     760,
+     2840,
+     680,
+     3000,
+     650
+    ],
+    "guess": true
+   }
+  }
+ ]
+}

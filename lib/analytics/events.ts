@@ -71,10 +71,6 @@ export function trackHelpOpened(vizMode: VisualizationMode | "unknown") {
   safeTrack("help_opened", { viz_mode: vizMode });
 }
 
-export function trackBreadcrumbUsed(level: "quran" | "surah" | "ayah" | "root") {
-  safeTrack("breadcrumb_used", { level });
-}
-
 export function trackFirstTaskFeedback(rating: "helpful" | "not_helpful") {
   safeTrack("first_task_feedback", { rating });
 }

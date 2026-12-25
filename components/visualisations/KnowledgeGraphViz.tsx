@@ -10,6 +10,7 @@ import { useKnowledge } from "@/lib/context/KnowledgeContext";
 import { fitGraphToView } from "@/lib/viz/fitToView";
 import { motionSafeDuration, motionSafeStagger, prefersReducedMotion } from "@/lib/viz/motionPrefs";
 import { useTranslations } from "next-intl";
+import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { Link } from "@/i18n/routing";
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -85,6 +86,7 @@ export default function KnowledgeGraphViz({
     const [nodes, setNodes] = useState<KGNode[]>([]);
     const [links, setLinks] = useState<KGLink[]>([]);
     const [isMounted, setIsMounted] = useState(false);
+    const portalTarget = usePortalTarget("viz-sidebar-portal");
     const [viewMode, setViewMode] = useState<"neural" | "flow">("neural");
     const viewModeRef = useRef<"neural" | "flow">("neural");
     const simulationRef = useRef<d3.Simulation<KGNode, KGLink> | null>(null);
@@ -458,6 +460,7 @@ export default function KnowledgeGraphViz({
             <div className="kg-view-switch" data-tour-id="kg-view-switch">
                 <button
                     className={`kg-switch-btn ${viewMode === "neural" ? "active" : ""}`}
+                    style={viewMode === "neural" ? { color: "var(--accent-ink)" } : undefined}
                     onClick={() => setViewMode("neural")}
                     title={tkg("viewToggle.neuralTitle")}
                 >
@@ -476,6 +479,7 @@ export default function KnowledgeGraphViz({
                 </button>
                 <button
                     className={`kg-switch-btn ${viewMode === "flow" ? "active" : ""}`}
+                    style={viewMode === "flow" ? { color: "var(--accent-ink)" } : undefined}
                     onClick={() => setViewMode("flow")}
                     title={tkg("viewToggle.flowTitle")}
                 >
@@ -521,6 +525,7 @@ export default function KnowledgeGraphViz({
                                     <button
                                         type="button"
                                         className="kg-empty-btn-primary"
+                                        style={{ color: "var(--accent-ink)" }}
                                         onClick={() => onExploreRoots()}
                                     >
                                         {tkg("empty.exploreRoots")}
@@ -786,9 +791,7 @@ export default function KnowledgeGraphViz({
             </div>
 
             {/* Legend portal */}
-            {isMounted &&
-                typeof document !== "undefined" &&
-                document.getElementById("viz-sidebar-portal") &&
+            {portalTarget &&
                 createPortal(
                     <div className="viz-left-stack">
                         {/* Zoom controls */}
@@ -854,7 +857,7 @@ export default function KnowledgeGraphViz({
                             </div>
                         )}
                     </div>,
-                    document.getElementById("viz-sidebar-portal")!
+                    portalTarget
                 )}
         </section>
     );

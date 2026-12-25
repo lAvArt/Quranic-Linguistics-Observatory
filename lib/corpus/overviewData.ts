@@ -23,14 +23,6 @@ export function buildVisualizationCorpusTokens(
   shellTokens: CorpusToken[],
   deepTokens: CorpusToken[]
 ): CorpusToken[] {
-  // Note: the `sampleAyahDependency` demo fixture is deliberately NOT merged
-  // here. Its hand-split of ayah 1:5 into five word positions disagrees with
-  // the real corpus (four positions — 1:5:3 is the fused "وَإِيَّاكَ"), so merging
-  // it injected a phantom token "1:5:5" and inflated a genuine full load to
-  // 77,430 tokens (and root عون by +1 in surah 1). The Ayah-Dependency graph
-  // does not need the fixture in this pool: it renders from whatever tokens it
-  // is given (shell tokens already cover ayah 1:5 with the correct four-word
-  // split) and synthesizes fallback dependency edges itself.
   return mergeCorpusTokens(shellTokens, deepTokens);
 }
 

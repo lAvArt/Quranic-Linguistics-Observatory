@@ -1,4 +1,58 @@
 {
+    "PosTag": {
+        "N": "Noun",
+        "PN": "Proper noun",
+        "IMPN": "Imperative verbal noun",
+        "T": "Time adverb",
+        "LOC": "Location adverb",
+        "ADJ": "Adjective",
+        "PRON": "Personal pronoun",
+        "DEM": "Demonstrative pronoun",
+        "REL": "Relative pronoun",
+        "V": "Verb",
+        "P": "Preposition",
+        "DET": "Definite article",
+        "EMPH": "Emphatic lām prefix",
+        "IMPV": "Imperative lām prefix",
+        "PRP": "Purpose lām prefix",
+        "CONJ": "Coordinating conjunction",
+        "SUB": "Subordinating conjunction",
+        "ACC": "Accusative particle",
+        "AMD": "Amendment particle",
+        "ANS": "Answer particle",
+        "AVR": "Aversion particle",
+        "CAUS": "Particle of cause",
+        "CERT": "Particle of certainty",
+        "CIRC": "Circumstantial particle",
+        "COM": "Comitative particle",
+        "COND": "Conditional particle",
+        "EQ": "Equalization particle",
+        "EXH": "Exhortation particle",
+        "EXL": "Explanation particle",
+        "EXP": "Exceptive particle",
+        "FUT": "Future particle",
+        "INC": "Inceptive particle",
+        "INT": "Particle of interpretation",
+        "INTG": "Interrogative particle",
+        "NEG": "Negative particle",
+        "PREV": "Preventive particle",
+        "PRO": "Prohibition particle",
+        "REM": "Resumption particle",
+        "RES": "Restriction particle",
+        "RET": "Retraction particle",
+        "RSLT": "Result particle",
+        "SUP": "Supplemental particle",
+        "SUR": "Surprise particle",
+        "VOC": "Vocative particle",
+        "INL": "Quranic initials",
+        "group": {
+            "N": "Noun",
+            "V": "Verb",
+            "P": "Particle",
+            "ADJ": "Adjective",
+            "PRON": "Pronoun"
+        }
+    },
     "Meta": {
         "title": "Quran Observatory",
         "description": "Explore the Quran through interactive linguistic graphs, root-to-word flows, and advanced corpus visualization tools.",
@@ -14,13 +68,10 @@
         "frequencyDescription": "The most frequent roots in the Qur'an, ranked — with how many words each carries, how many surahs it reaches, and what the top 10, 100 and 500 roots add up to. Plus every proper noun the corpus tags, from Musa to Yajuj and Majuj."
     },
     "Home": {
-        "eyebrow": "Search the Qur'an by meaning",
         "headline": "كِتَـٰبٌ فُصِّلَتْ ءَايَـٰتُهُۥ قُرْءَانًا عَرَبِيًّا لِّقَوْمٍ يَعْلَمُونَ",
         "wordmark1": "Quranic Linguistics",
         "wordmark2": "Observatory",
-        "placeholder": "Search a root or word — ر-ح-م, mercy, knowledge…",
-        "placeholderShort": "Search a root or word…",
-        "enterHint": "Enter",
+        "placeholder": "Type a root, a word or a name",
         "matched": "matched root {root}",
         "matchedName": "matched {name}",
         "matchesCount": "{n} matches — pick one",
@@ -28,13 +79,10 @@
         "kindName": "Name",
         "kindRoot": "Root",
         "back": "Back",
-        "seeAll": "Full breakdown",
-        "statOccurrences": "occurrences",
-        "todaysRoot": "Today's root",
-        "occurrences": "× occurrences",
-        "statSurahs": "sūrahs",
-        "statVerses": "unique verses",
-        "statForms": "word forms",
+        "occurrences": "{n, plural, one {occurrence} other {occurrences}}",
+        "statSurahs": "{n, plural, one {sūrah} other {sūrahs}}",
+        "statVerses": "{n, plural, one {unique verse} other {unique verses}}",
+        "statForms": "{n, plural, one {word form} other {word forms}}",
         "exactLabel": "Match precision",
         "granRoot": "Root",
         "granWord": "Word",
@@ -48,46 +96,64 @@
         "exploreRoot": "See it in context",
         "exploreName": "See it in context",
         "seeNetwork": "Study the root network",
-        "readVerses": "{n, plural, one {Read the verse} other {Read all # verses}}",
         "compareForms": "{n, plural, one {Compare the form} other {Compare # forms}}",
-        "noMatch": "No exact match for “{q}”. Try one of these:",
-        "skipToApp": "Skip to the full Observatory",
-        "wordByWord": "Word by word",
+        "noMatch": "No match for “{q}” here",
         "closeVerse": "Close",
-        "openInGraphs": "Open in graph tools",
         "dictAlmaany": "Look up {word} in Almaany (Lisān al-ʿArab)",
         "dictDoha": "Look up {word} in the Doha Historical Dictionary",
         "versesTitle": "Ayahs with this word",
         "versesCount": "{shown} of {total}",
+        "versesFirst": "first {shown}",
         "versesOpenHint": "Tap to list them",
         "seeAllVerses": "See all {total} in the full corpus",
-        "pos": {
-            "N": "noun",
-            "V": "verb",
-            "ADJ": "adjective",
-            "PRON": "pronoun",
-            "P": "particle"
-        },
         "versePrev": "Previous verse",
         "verseNext": "Next verse",
         "pairButton": "Find verses with two words",
         "pairPlaceholder": "Type a second word — show verses containing both",
         "pairSearching": "Searching…",
-        "pairCount": "{n} verses contain both {x} and {y} — shown below.",
+        "pairCount": "{n, plural, one {{n} verse contains} other {{n} verses contain}} both {x} and {y} — shown below.",
         "pairNone": "No verse contains both {x} and {y}.",
         "pairWindowLabel": "Search window",
         "pairWinAyah": "Same verse",
         "pairWinW5": "Within 5 words",
         "pairWinAdjacent": "± {n, plural, one {# verse} other {# verses}}",
-        "pairOccurrencesWith": "× times with “{y}”",
+        "pairOccurrencesWith": "{n, plural, one {occurrence} other {occurrences}} with “{y}”",
         "pairClear": "Back to the full result",
         "pairSpanLabel": "How many adjacent verses",
         "pairSpanLess": "Narrower",
         "pairSpanMore": "Wider",
         "pairSeeAll": "See all {n} results in Search",
-        "didYouKnowKicker": "Did you know",
-        "didYouKnowBody": "100 roots carry 60% of every root-bearing word in the Qur'ān.",
-        "didYouKnowLink": "See how the roots rank"
+        "headlineRef": "Fuṣṣilat · 41:3",
+        "purpose": "Find any word in the Quran by root, word or meaning",
+        "submit": "Search",
+        "tryLabel": "Try",
+        "examples": {
+            "first": {
+                "term": "mercy",
+                "kind": "meaning"
+            },
+            "second": {
+                "term": "Moses",
+                "kind": "name"
+            },
+            "third": {
+                "term": "رحم",
+                "kind": "root"
+            }
+        },
+        "todayLine": "Today's root: <r>{root}</r> · <g>{gloss}</g>",
+        "waysLabel": "Sections of the site",
+        "wayGraphs": "Explore the graphs",
+        "waySearch": "Advanced search",
+        "wayQuiz": "Quizzes",
+        "kindWord": "Word",
+        "noMatchCta": "Search the full corpus",
+        "allInSearch": "See all results in Search",
+        "loadingIndex": "Loading the index…",
+        "indexFailed": "The index could not be loaded",
+        "versesLoading": "Loading the verses…",
+        "versesFailed": "Verses could not be loaded",
+        "retry": "Try again"
     },
     "Frequency": {
         "kicker": "Did you know",
@@ -183,40 +249,20 @@
         "goHome": "Go Home"
     },
     "MobileNavMenu": {
-        "theme": "Theme",
-        "language": "Language"
+        "label": "Menu"
     },
     "JourneyRail": {
-        "label": "App mode navigation",
-        "groupViews": "Views",
-        "groupPages": "Pages",
-        "discover": "Overview",
-        "discoverHint": "All 114 surahs at a glance",
-        "root": "Roots",
-        "rootHint": "Explore a root's network across the corpus",
-        "ayah": "Surah",
-        "ayahHint": "Map one surah word by word",
-        "searchRoute": "Search",
-        "searchHint": "Search the whole corpus",
-        "studyRoute": "Study",
-        "studyHint": "Your tracked roots and study plan",
-        "quizRoute": "Quiz",
-        "quizHint": "Quiz yourself on what you've tracked",
-        "collapsePanel": "Hide info panel",
-        "expandPanel": "Show info panel"
+        "label": "App mode navigation"
     },
     "ContextDrawer": {
         "label": "Context panel",
         "panelLabel": "Panel tabs",
         "explain": "Explain",
-        "inspect": "Inspect",
-        "search": "Search",
+        "inspect": "Details",
         "index": "Index",
-        "close": "Close drawer",
-        "scan": "Live scanner",
-        "hideScan": "Hide scanner",
         "expand": "Show details",
-        "collapse": "Hide details"
+        "collapse": "Hide details",
+        "inspectHint": "Click anything in the graph to see its details here"
     },
     "Footer": {
         "github": "GitHub",
@@ -272,18 +318,17 @@
                 "description": "All available corpus data is loaded."
             },
             "fallback": {
-                "title": "Full corpus unavailable",
-                "description": "Using sample data for now."
+                "title": "Full data could not be loaded",
+                "description": "Only a small sample is shown."
             }
         },
-        "navigation": {
-            "breadcrumbsLabel": "Visualization breadcrumbs",
-            "contextLabel": "Current visualization context",
-            "quran": "Entire Quran",
-            "surahWithName": "Surah {id}: {name}",
-            "surahValue": "Surah {id}",
-            "ayahValue": "Ayah {ayah}",
-            "rootValue": "Root {root}"
+        "selection": {
+            "label": "Current selection",
+            "ayah": "Ayah {ayah}",
+            "ayahElsewhere": "{surah}, ayah {ayah}",
+            "clearRoot": "Clear root",
+            "clearLemma": "Clear word",
+            "clearAyah": "Clear ayah"
         },
         "feedbackPrompt": {
             "question": "Was this first task helpful?",
@@ -294,30 +339,171 @@
         "overlay": {
             "loadingText": "Preparing the full corpus for deeper exploration...",
             "visualizationLoading": "Loading visualization...",
-            "fallbackTitle": "Using fallback corpus data",
-            "fallbackDescription": "Explore remains available, but some deeper results may be limited until the full dataset is reachable.",
+            "fallbackTitle": "Full data could not be loaded",
+            "fallbackDescription": "What you see is a small sample of the text, so counts and results are incomplete. Check your connection and try again.",
+            "retry": "Retry",
+            "expandNotifications": "Show notifications",
+            "collapseNotifications": "Hide notifications",
             "loadingTitle": "Loading the full corpus",
             "loadingDescription": "You can start exploring now across {surahCount} surahs. Views that span the whole corpus fill in as the rest of it arrives.",
-            "shellReadyTitle": "Ready to explore",
-            "shellReadyDescription": "You can browse {surahCount} surahs and {rootCount} roots now; the rest of the corpus loads as you need it.",
             "searchUnavailableTitle": "Search is temporarily limited",
             "searchUnavailableDescription": "Quick exploration still works, but search-driven jumps may be reduced until the search service is reachable again.",
-            "dismissContextTransform": "Dismiss",
             "expandPanel": "Show info panel",
             "collapsePanel": "Hide info panel"
         },
         "vizSuggestion": {
-            "traceRoot": "Try Root Network to trace this root across the corpus",
-            "exploreSurah": "Try Radial Sura to explore this chapter visually",
-            "analyzeAyah": "Try Dependency view to analyze this verse's syntax",
-            "switch": "Switch",
+            "traceRoot": "Want to see the words that come from this root?",
+            "exploreSurah": "Want to see this surah's words spread across its ayahs?",
+            "analyzeAyah": "Want to see the root and type of each word in this ayah?",
+            "switch": "Show",
             "dismiss": "Dismiss suggestion"
-        }
+        },
+        "surahPicker": "Choose a surah"
+    },
+    "SearchPage": {
+        "placeholder": "Word, root, name or meaning",
+        "clear": "Clear",
+        "modesLabel": "Search by",
+        "modes": {
+            "all": "All",
+            "word": "Word",
+            "root": "Root",
+            "name": "Name",
+            "meaning": "Meaning",
+            "phrase": "Phrase"
+        },
+        "preparing": "Getting the text of the Quran ready…",
+        "failed": {
+            "title": "The search could not load",
+            "body": "Check your connection, then try again.",
+            "retry": "Try again"
+        },
+        "examples": {
+            "title": "Search the whole Quran",
+            "hint": "Type Arabic with or without vowels, or in Latin letters. Every result is counted.",
+            "word": "A word",
+            "root": "A root, letter by letter",
+            "name": "A name",
+            "meaning": "An English meaning",
+            "phrase": "A phrase",
+            "verse": "A verse"
+        },
+        "count": {
+            "words": "{n, plural, one {# word} other {# words}}",
+            "times": "{n, plural, one {# time} other {# times}}",
+            "ayahs": "{n, plural, one {# ayah} other {# ayahs}}",
+            "surahs": "{n, plural, one {# surah} other {# surahs}}"
+        },
+        "numbers": "{words} in {ayahs}, {surahs}",
+        "lead": {
+            "word": "<q>{term}</q>",
+            "phrase": "<q>{term}</q>",
+            "name": "The name <q>{term}</q>",
+            "lemma": "All forms of <q>{term}</q>",
+            "translit": "“{typed}” sounds like <q>{term}</q>",
+            "root": "{n, plural, one {Root} other {Roots}} <q>{term}</q>",
+            "meaning": "“{typed}” matched the general sense of {n, plural, one {root} other {roots}} <q>{term}</q>",
+            "described": "“{typed}” matched the description of {n, plural, one {a name} other {names}}: <q>{term}</q>",
+            "tag": "Every word of this kind: {term}",
+            "verse": "{term}",
+            "surah": "Surah {term}"
+        },
+        "listSeparator": ", ",
+        "tiers": {
+            "label": "How close to what you typed",
+            "1": "As typed",
+            "2": "With prefixes or endings",
+            "3": "Other forms",
+            "4": "Close spelling"
+        },
+        "wholeRoot": "Whole root <q>{root}</q>",
+        "didYouMean": "Did you mean",
+        "tryInstead": "Try instead",
+        "searchAll": "Search everything",
+        "readingKinds": {
+            "surah": "Surah",
+            "name": "Name",
+            "root": "Root",
+            "lemma": "Word",
+            "translit": "Sounds like",
+            "meaning": "Meaning"
+        },
+        "loosened": {
+            "spelling": "No word is spelled exactly like this. These are the closest spellings.",
+            "affix": "This exact form is not in the Quran. These are its closest relatives.",
+            "prefix": "No whole word matches yet. These begin with what you typed.",
+            "same-ayah": "These words never follow one another like this. These ayahs contain all of them, perhaps in other forms.",
+            "some-words": "No result matches everything you typed. These match part of it."
+        },
+        "coverage": "English meanings are recorded for {covered} of {total} roots, about {share} of the words. Other matches may exist.",
+        "miss": {
+            "unfinished": "Keep typing…",
+            "meaning-in-english": "Meanings are searched in English, like mercy.",
+            "no-such-verse": "There is no such verse.",
+            "no-meaning": "No meaning recorded for this yet.",
+            "nothing": "Nothing found for “{typed}”.",
+            "filtered": "Nothing left with these filters."
+        },
+        "missHint": {
+            "unfinished": "A word, a verse like 2:255, or a root like ر ح م.",
+            "meaning-in-english": "Choose “All” to find the Arabic word itself.",
+            "no-such-verse": "Write the surah and ayah numbers like 2:255. The Quran has 114 surahs.",
+            "no-meaning": "Try the Arabic word, or how it sounds, like rahma.",
+            "nothing": "Try fewer letters, or search by root.",
+            "filtered": "Remove a filter to see more."
+        },
+        "filters": {
+            "title": "Filters",
+            "open": "Filters",
+            "close": "Close filters",
+            "active": "Active filters",
+            "remove": "Remove filter: {name}",
+            "clear": "Clear all",
+            "apply": "Show {words}",
+            "place": "Revealed in",
+            "makkah": "Makkah",
+            "madinah": "Madinah",
+            "surah": "Surah",
+            "pos": "Part of speech",
+            "lemma": "Dictionary word",
+            "more": "Show all {n}",
+            "less": "Show fewer"
+        },
+        "sort": {
+            "label": "Order",
+            "closest": "Closest first",
+            "mushaf": "Mushaf order"
+        },
+        "results": "Results",
+        "showing": "{shown} of {total} ayahs shown",
+        "loadMore": "Load more",
+        "card": {
+            "openGraph": "Open in graph",
+            "copy": "Copy reference",
+            "copied": "Copied",
+            "meanings": "Word meanings",
+            "hideMeanings": "Hide word meanings",
+            "meaningsLoading": "Fetching the word meanings…",
+            "meaningsFailed": "The word meanings could not be fetched.",
+            "meaningsCredit": "Word meanings from Quran.com",
+            "noRoot": "No root",
+            "root": "Root {root}"
+        },
+        "explore": {
+            "title": "Explore this root",
+            "titleWord": "Explore this word",
+            "titlePlain": "Explore roots and surahs",
+            "hint": "How it spreads across the surahs, what is mentioned near it, and an index of every root",
+            "hintPlain": "What each surah is made of, and an index of every root and word",
+            "loading": "Loading…"
+        },
+        "suggestions": "Suggestions",
+        "suggestionAyahs": "{n, plural, one {# ayah} other {# ayahs}}"
     },
     "SearchWorkspace": {
         "kicker": "Search Workspace",
-        "title": "Find roots, ayahs, lemmas, and glosses faster",
-        "description": "Use quick search for immediate jumps, then inspect the corpus index to keep your place and compare results across the corpus.",
+        "title": "Search the Quran",
+        "description": "Find every occurrence of a word by its spelling, root, name or meaning, with exact counts.",
         "status": {
             "full": "Full corpus ready",
             "fallback": "Fallback corpus",
@@ -380,14 +566,15 @@
         "showLegend": "Show legend and controls",
         "hideLegend": "Hide legend and controls",
         "showTools": "Show details",
-        "hideTools": "Hide details",
-        "controls": "Controls",
-        "details": "Details",
-        "search": "Search"
+        "hideTools": "Hide details"
     },
     "GlobalSearch": {
+        "engineResults": "In the Quran",
+        "seeAll": "See all {n} results",
+        "title": "Search",
+        "close": "Close search",
         "ariaLabel": "Search roots, words, meanings",
-        "placeholder": "Search the corpus — root:, lemma:, pos:, ayah:, gloss:",
+        "placeholder": "Search a word, root, name, meaning or ayah",
         "noResults": "No results found",
         "matchRoot": "Root: {root} ({count} occurrences)",
         "matchLemma": "Lemma: {lemma}",
@@ -425,77 +612,58 @@
             "clear": "Clear filters"
         }
     },
-    "VisualizationSwitcher": {
-        "select": "Select",
-        "dropdownTitle": "Choose Visualization",
-        "moreVisualizations": "Show all visualizations",
-        "lessVisualizations": "Show fewer visualizations",
-        "showMore": "+{count} more in this category",
-        "lightTheme": "Light theme",
-        "darkTheme": "Dark theme",
-        "groups": {
-            "overview": {
-                "label": "Overview",
-                "description": "What does the Quran look like?"
-            },
-            "explore-surah": {
-                "label": "Explore a Surah",
-                "description": "Study a specific chapter"
-            },
-            "trace-root": {
-                "label": "Trace a Root",
-                "description": "Follow a word family across the corpus"
-            },
-            "track-progress": {
-                "label": "Track Progress",
-                "description": "Your study journey"
-            }
+    "VizCatalog": {
+        "group": {
+            "quran": "The whole Quran",
+            "surah": "A surah or ayah",
+            "root": "A root"
         },
-        "modes": {
-            "corpus-architecture": {
-                "label": "Quran Structure Map",
-                "description": "Global corpus hierarchy map showing structure overview"
-            },
-            "surah-distribution": {
-                "label": "Surah Distribution",
-                "description": "Linear distribution plot of all 114 Surahs and their sizes"
-            },
-            "radial-sura": {
-                "label": "Radial Sura",
-                "description": "Circular layout showing verse structure with root connections"
-            },
-            "root-network": {
-                "label": "Root Network",
-                "description": "Force-directed graph of trilateral roots and their lemmas"
-            },
-            "arc-flow": {
-                "label": "Arc Flow",
-                "description": "Arc diagram with frequency bars and flowing connections"
-            },
-            "dependency-tree": {
-                "label": "Dependency",
-                "description": "Traditional syntax dependency graph for single verses"
-            },
-            "sankey-flow": {
-                "label": "Sankey Flow",
-                "description": "Root-to-lemma flow visualization with proportional widths"
-            },
-            "knowledge-graph": {
-                "label": "Knowledge Graph",
-                "description": "Neural map of your tracked roots and learning progress"
-            },
-            "collocation-network": {
-                "label": "Collocation Network",
-                "description": "Analyze co-occurring roots and semantic neighborhoods"
-            },
-            "concordance-rings": {
-                "label": "Concordance Rings",
-                "description": "Two or three roots across all 114 surahs, and where they share an ayah"
-            }
+        "corpus-architecture": {
+            "name": "Surah map",
+            "question": "How big is each surah, and which roots stand out?"
+        },
+        "surah-distribution": {
+            "name": "Surah lengths",
+            "question": "Which surahs are longest, and which are Makki or Madani?"
+        },
+        "radial-sura": {
+            "name": "Surah ring",
+            "question": "How are a surah's words spread across its ayahs?"
+        },
+        "dependency-tree": {
+            "name": "Words of an ayah",
+            "question": "What are the root and type of each word?"
+        },
+        "root-network": {
+            "name": "Roots in a surah",
+            "question": "Which roots occur most here?"
+        },
+        "sankey-flow": {
+            "name": "Forms of a root",
+            "question": "Which words come from this root?"
+        },
+        "collocation-network": {
+            "name": "Companions of a root",
+            "question": "Which roots often appear with it?"
+        },
+        "concordance-rings": {
+            "name": "Where roots meet",
+            "question": "Where do roots meet in one ayah?"
+        },
+        "arc-flow": {
+            "name": "Root arcs",
+            "question": "Which roots share an ayah?"
+        },
+        "knowledge-graph": {
+            "name": "My roots",
+            "question": "Which roots am I tracking?"
         }
     },
-    "LanguageSwitcher": {
-        "switchLabel": "Switch to {locale}"
+    "VisualizationSwitcher": {
+        "title": "What do you want to see?",
+        "lightTheme": "Light theme",
+        "darkTheme": "Dark theme",
+        "close": "Close"
     },
     "CorpusIndex": {
         "tabs": {
@@ -504,7 +672,7 @@
             "lemma": "Lemma"
         },
         "searchPlaceholder": "Filter...",
-        "verses": "verses",
+        "verses": "{n, plural, one {# verse} other {# verses}}",
         "noResults": "No results found",
         "tabsAriaLabel": "Index categories",
         "scopedTo": "in {name}",
@@ -575,7 +743,6 @@
             "click": "Click a node to lock this view."
         },
         "status": {
-            "locked": "LOCKED",
             "preview": "PREVIEW"
         },
         "clearSelection": "Clear selection",
@@ -604,7 +771,6 @@
         },
         "noGloss": "Translation not available for this form",
         "noGlossWithRoot": "Translation not available (root: {root})",
-        "posLegendHeading": "Color = part of speech",
         "rootDistribution": {
             "title": "Root Analysis",
             "meaning": "Meaning",
@@ -623,99 +789,48 @@
             "sortByOrder": "Sort by surah order",
             "occurrencesOfRoot": "× occurrences of root",
             "occurrencesOfName": "× occurrences of name",
+            "occurrencesOfWord": "× occurrences of word",
             "acrossSurahs": "across {count, plural, one {# surah} other {# surahs}}",
             "stillCounting": "still counting — corpus loading"
+        }
+    },
+    "VizTable": {
+        "toggle": "Table",
+        "loading": "Loading the view…",
+        "heading": "{view}: Surah {surah}",
+        "headingWithRoot": "{view}: Surah {surah}, root {root}",
+        "more": "Show {count} more",
+        "empty": "Nothing to list here.",
+        "estimateNote": "A statistical estimate from words that occur together, not a statement about meaning.",
+        "captions": {
+            "surahs": "The 114 surahs",
+            "ayahs": "Ayahs of {surah}",
+            "words": "Words of {surah} {ayah}",
+            "roots": "Roots of {surah}",
+            "forms": "Forms of the root {root}",
+            "collocates": "Words that occur together",
+            "concordance": "Surahs in the rings"
         },
-        "featuresMap": {
-            "keys": {
-                "case": "Case",
-                "gender": "Gender",
-                "number": "Number",
-                "type": "Type",
-                "pattern": "Pattern",
-                "definiteness": "Definiteness",
-                "person": "Person",
-                "mood": "Mood",
-                "voice": "Voice",
-                "aspect": "Aspect",
-                "form": "Form"
-            },
-            "values": {
-                "1": "1st Person",
-                "2": "2nd Person",
-                "3": "3rd Person",
-                "NOM": "Nominative",
-                "ACC": "Accusative",
-                "GEN": "Genitive",
-                "M": "Masculine",
-                "F": "Feminine",
-                "S": "Singular",
-                "D": "Dual",
-                "P": "Plural",
-                "DEF": "Definite",
-                "INDEF": "Indefinite",
-                "ACT": "Active",
-                "PASS": "Passive",
-                "PERF": "Perfect",
-                "IMPF": "Imperfect",
-                "IMP": "Imperative",
-                "IND": "Indicative",
-                "SUBJ": "Subjunctive",
-                "JUS": "Jussive",
-                "REL": "Relative",
-                "NEG": "Negative",
-                "proper": "Proper Noun",
-                "I": "I",
-                "II": "II",
-                "III": "III",
-                "IV": "IV",
-                "V": "V",
-                "VI": "VI",
-                "VII": "VII",
-                "VIII": "VIII",
-                "IX": "IX",
-                "X": "X",
-                "XI": "XI",
-                "XII": "XII"
-            },
-            "pos": {
-                "N": "Noun",
-                "PN": "Proper Noun",
-                "V": "Verb",
-                "ADJ": "Adjective",
-                "P": "Preposition",
-                "PRON": "Pronoun",
-                "DEM": "Demonstrative",
-                "REL": "Relative Pronoun",
-                "CONJ": "Conjunction",
-                "PART": "Particle",
-                "NEG": "Negative Particle",
-                "INTG": "Interrogative Particle",
-                "VOC": "Vocative Particle",
-                "EMPH": "Emphatic Particle",
-                "RES": "Restriction Particle",
-                "COND": "Conditional Particle",
-                "ANS": "Answer Particle",
-                "PREV": "Preventive Particle",
-                "INC": "Inceptive Particle",
-                "SUR": "Surprise Particle",
-                "SUP": "Supplemental Particle",
-                "EXP": "Explanation Particle",
-                "AMD": "Amendment Particle",
-                "EXH": "Exhortation Particle",
-                "AVR": "Aversion Particle",
-                "CERT": "Certainty Particle",
-                "RET": "Retraction Particle",
-                "EXL": "Exceptive Particle",
-                "FUT": "Future Particle",
-                "INL": "Interjectional Particle",
-                "COM": "Comitative Particle",
-                "RSLT": "Result Particle",
-                "CIRC": "Circumstantial Particle",
-                "CAUS": "Cause Particle",
-                "T": "Time Adverb",
-                "LOC": "Location Adverb"
-            }
+        "columns": {
+            "surah": "Surah",
+            "number": "No.",
+            "place": "Revealed in",
+            "ayahs": "Ayahs",
+            "words": "Words",
+            "occurrences": "Root {root}",
+            "ayah": "Ayah",
+            "word": "Word",
+            "position": "Place in ayah",
+            "type": "Type",
+            "root": "Root",
+            "form": "Form",
+            "wordsInSurah": "Words in the surah",
+            "wordsInQuran": "Words in the Quran",
+            "formsInSurah": "Forms in the surah",
+            "together": "Times together",
+            "pmi": "Strength (PMI)",
+            "ayahsWithRoot": "Ayahs with {root}",
+            "meetings": "Ayahs with all"
         }
     },
     "Visualizations": {
@@ -748,7 +863,6 @@
             "noun": "Noun",
             "verb": "Verb",
             "adjective": "Adjective",
-            "preposition": "Preposition",
             "lemmas": "lemmas",
             "panAndZoom": "Pan & Zoom",
             "connections": "connections",
@@ -787,26 +901,29 @@
             "global": "Global",
             "makki": "Makki",
             "madani": "Madani",
-            "revelationPlace": "Revelation"
+            "revelationPlace": "Revelation",
+            "particle": "Particle",
+            "pronoun": "Pronoun"
         },
         "SurahDistribution": {
-            "selectedRoot": "Selected / contains selected root",
-            "sizeAyahs": "Size = ayahs",
+            "selectedRoot": "Ring: contains the root {root}",
+            "sizeAyahs": "Dot size = ayahs",
             "heightWords": "Height = words",
-            "xAxis": "SURAH INDEX",
-            "yAxis": "WORDS",
-            "surah": "Surah",
-            "words": "Words",
-            "caption": "Every sūrah by length and revelation place",
+            "xAxis": "Surah number",
+            "yAxis": "Words",
+            "caption": "Every surah by length and place of revelation",
+            "rootSummary": "{root}: {count, plural, one {# word} other {# words}} in {surahs, plural, one {# surah} other {# surahs}}",
+            "rootHere": "{root}: {count, plural, =0 {does not occur here} one {# word} other {# words}}",
+            "wordsAndAyahs": "{words, plural, one {# word} other {# words}} · {ayahs, plural, one {# ayah} other {# ayahs}}",
             "Help": {
-                "title": "Surah Distribution Graph",
-                "description": "Compares surahs by token volume in one view.",
-                "yAxisLabel": "Y-Axis Height",
-                "yAxisText": "Higher position means more tokens in that surah.",
-                "xAxisLabel": "X-Axis Sequence",
-                "xAxisText": "Surahs are ordered by Mushaf sequence (1 to 114).",
-                "highlightsLabel": "Highlights",
-                "highlightsText": "Highlighted nodes contain the currently selected root or lemma."
+                "title": "Surah Distribution",
+                "description": "All 114 surahs at a glance, by length and place of revelation.",
+                "yAxisLabel": "Height",
+                "yAxisText": "The higher the dot, the more words the surah has. The scale is compressed at the top so short surahs stay apart.",
+                "xAxisLabel": "Order",
+                "xAxisText": "Surahs run left to right in mushaf order, from 1 to 114.",
+                "highlightsLabel": "Selected root",
+                "highlightsText": "Select a root to ring the surahs it occurs in and count its words in each. Zoom in to see more counts, or open the table for all of them."
             }
         },
         "ArcFlow": {
@@ -831,7 +948,7 @@
             "linksPOS": "Links connect adjacent POS pairs",
             "linksAyah": "Links connect ayahs through selected-context transitions",
             "tokens": "tokens",
-            "posMapping": "POS keys: N noun, V verb, ADJ adjective, PRON pronoun, P preposition, PART particle, CONJ conjunction.",
+            "posMapping": "N noun, V verb, ADJ adjective, PRON pronoun, P particle.",
             "searchRoot": "Search Root",
             "searchRootPlaceholder": "Type an Arabic root...",
             "searchRootHint": "{count} roots in the current scope. Type to find and pin a root.",
@@ -853,76 +970,67 @@
             "sharedVerses": "{count, plural, one {# shared verse} other {# shared verses}}"
         },
         "RadialSura": {
-            "advanced": "Advanced Visualization",
             "title": "Radial Surah Map",
-            "structuralMap": "Structural Map",
-            "meta": "{ayahCount} Ayat · {rootCount} Unique Roots",
-            "hideHelp": "Hide Help",
-            "showHelp": "Show Help",
-            "hints": "Hover for preview, click to pin, drag to pan, scroll to zoom.",
-            "helpText": "Bars represent ayahs (length = token count, color = dominant POS). Arcs connect ayahs that share roots.",
-            "filtering": "Filtering: {root}",
-            "matchSummary": "{matchCount, plural, one {# match} other {# matches}} · {matchAyahCount, plural, one {# ayah} other {# ayahs}}",
-            "overviewLine": "overview · {count, plural, one {# ayah} other {# ayahs}} — zoom for words",
-            "matchesLabel": "Matches",
-            "linkedVerses": "Linked verses: {verses}",
-            "selectedRoot": "Selected Root",
-            "ayahPinned": "Pinned — click another ayah to switch",
-            "ayahHoverHint": "Hover preview — click to pin",
-            "nodeAyah": "Ayah {id}",
-            "nodeTokens": "{count} Tokens",
-            "rootConnection": "Root Connection",
-            "from": "From",
-            "to": "To",
-            "ayahBar": "Ayah Bar",
-            "legendNoun": "Noun",
-            "legendVerb": "Verb",
-            "legendAdj": "Adjective",
-            "legendPrep": "Preposition",
-            "legendRoot": "Root Connection",
-            "legendBar": "Ayah Bar",
-            "zoomIn": "Zoom In",
-            "zoomOut": "Zoom Out",
-            "dragPan": "Drag to pan · scroll to zoom",
+            "hubSize": "{ayahs, plural, one {# ayah} other {# ayahs}} · {words, plural, one {# word} other {# words}}",
+            "matchSummary": "{matchCount, plural, one {once} other {# times}} · {matchAyahCount, plural, one {# ayah} other {# ayahs}}",
+            "wholeSurah": "Whole surah",
+            "zoomIn": "Zoom in",
+            "zoomOut": "Zoom out",
+            "canvasLabel": "{surah}: the words of the surah written around a circle. Use the arrow keys to move between its {ayahs} ayahs.",
             "Help": {
-                "title": "Radial Surah Map",
-                "description": "A circular map of one surah showing every ayah and root-based links between ayahs.",
-                "ringsLabel": "Rings & Ayahs",
-                "ringsText": "Each outer bar corresponds to one ayah. Longer bars indicate more tokens in that ayah.",
-                "dotsLabel": "Token Dots",
-                "dotsText": "Ayah endpoints are marked with dots; color reflects dominant part of speech.",
-                "navLabel": "Navigation",
-                "navText": "Hover to inspect, click to focus, and follow root arcs to trace local thematic links."
+                "title": "The surah in a circle",
+                "description": "Every word of the surah, written around a circle. It starts with ayah 1 at the top and runs to the left, as Arabic does.",
+                "wordsLabel": "Words",
+                "wordsText": "Each small stroke is a word, coloured by its type. Zoom in and the strokes become the words themselves.",
+                "arcsLabel": "Roots",
+                "arcsText": "Arcs inside the circle join ayahs where the same root returns. Choose a word to see everywhere its root appears in the surah.",
+                "navLabel": "Moving around",
+                "navText": "Select an ayah to read it, drag to turn the circle to the next ones, and choose Whole surah to go back."
             }
         },
         "AyahDependency": {
-            "controls": "Dependency Controls",
-            "title": "Ayah Dependency",
-            "total": "{count} total",
+            "title": "Words of an ayah",
+            "heading": "{surah}, ayah {ayah}",
+            "wordCount": "{count, plural, one {# word} other {# words}}",
             "prevAyah": "Previous ayah",
             "nextAyah": "Next ayah",
-            "tokens": "Tokens",
-            "links": "Links",
-            "canvas": "Canvas",
-            "zoomIn": "Zoom In",
-            "zoomOut": "Zoom Out",
-            "fit": "Fit to View",
-            "relations": "Relation Labels",
-            "selectedToken": "Selected Token",
-            "hoveredToken": "Hovered Token",
-            "tokenDetails": "Token Details",
-            "analysisSummary": "Analysis Summary",
-            "hoverToken": "Hovered Token",
-            "empty": "Hover or click a token rectangle",
-            "noTokens": "No tokens available for {surah} in current dataset.",
-            "ayahTextLabel": "Ayah",
+            "lemma": "Lemma",
+            "outlined": "Words of the root {root}",
+            "noTokens": "The words of {surah} have not loaded yet.",
             "Help": {
-                "title": "Dependency Tree",
-                "description": "Shows the grammatical dependency structure of a single ayah.",
-                "treeLabel": "Tree Structure",
-                "treeText": "Words are arranged by dependency depth, from heads to dependents.",
-                "linksLabel": "Links",
-                "linksText": "Curves and labels show grammatical dependency relations between words."
+                "title": "Words of an ayah",
+                "description": "Read a surah, and see each word’s root, type and form.",
+                "cardLabel": "About each word",
+                "cardText": "The word as written in the mushaf, then its type, its root and its lemma (the dictionary form). A dash means the corpus gives none, as for most particles. In English, a short gloss from Quran.com appears where its words match the corpus one for one.",
+                "stepLabel": "Moving around",
+                "stepText": "Choose the surah’s name to go to another surah or ayah. On a wide screen, switch between word cards and the running text. Words of the selected root are marked."
+            },
+            "Reader": {
+                "hint": "Tap a word to see its root, type and lemma. The number at the end of an ayah does the same for the keyboard.",
+                "ayahWords": "Ayah {ayah}: open its words",
+                "wordLabel": "{word}, from ayah {ayah}",
+                "close": "Close",
+                "prevWord": "Previous word",
+                "nextWord": "Next word",
+                "type": "Type",
+                "allOfRoot": "{count, plural, one {The one occurrence of {root}} other {All # occurrences of {root}}}",
+                "allOfWord": "All occurrences of this word",
+                "chooseSurah": "Choose a surah",
+                "findSurah": "Name, number or 2:255",
+                "continueAt": "Continue at {place}",
+                "ayahCount": "{count, plural, one {# ayah} other {# ayahs}}",
+                "noSurah": "No surah matches “{query}”.",
+                "surahText": "Text of surah {surah}",
+                "otherSurahs": "Other surahs",
+                "prevSurah": "Previous surah",
+                "nextSurah": "Next surah",
+                "textSize": "Text size",
+                "smaller": "Smaller text",
+                "larger": "Larger text",
+                "sizeOf": "{step} of {count}",
+                "showText": "Reading text",
+                "showWords": "Word by word",
+                "root": "Root"
             }
         },
         "CorpusArchitecture": {
@@ -976,27 +1084,25 @@
             }
         },
         "RootFlow": {
-            "title": "Root to Lemma Flow",
-            "filterByRoot": "Filter by Root",
-            "allRoots": "All roots",
-            "notFound": "Root '{root}' not found in {scope}. Try selecting 'All roots'.",
-            "noFlows": "No flows found for {scope}.",
-            "showMore": "Show More",
-            "helpLeftRight": "Left column lists roots; right column lists lemmas.",
-            "helpBands": "Each curved band maps one root to one lemma.",
-            "helpThickness": "Thicker bands mean higher frequency in the current scope.",
-            "helpHover": "Hover a band to preview a sample token; click to inspect.",
-            "rootNode": "Roots",
-            "lemmaNode": "Word forms",
+            "title": "Forms of a root",
+            "chooseRoot": "Root",
+            "noRoot": "Choose a root",
+            "scopeQuran": "Whole Quran",
+            "scopeSurah": "In {surah}",
+            "startTitle": "Choose a root to see its forms",
+            "startBody": "The roots that occur most in {surah}:",
+            "loading": "Loading the roots…",
+            "wordCount": "{count, plural, one {# word} other {# words}}",
+            "notInSurah": "The root {root} does not occur in {surah}.",
+            "notFound": "The root {root} was not found in the Quran.",
+            "widthNote": "Ribbon width = number of words",
             "Help": {
-                "title": "Root-Lemma Flow",
-                "description": "A Sankey view of how roots distribute across derived lemmas.",
-                "widthLabel": "Flow Width",
-                "widthText": "Band thickness represents occurrence count for that root-lemma pair.",
-                "leftRightLabel": "Left to Right",
-                "leftRightText": "Left side shows roots, right side shows lemmas; each band is one mapping.",
-                "scopeLabel": "Scope Awareness",
-                "scopeText": "Counts update with your active scope (whole corpus or selected surah)."
+                "title": "Forms of a root",
+                "description": "One root and every form it takes, from the commonest to the rarest.",
+                "widthLabel": "Ribbons",
+                "widthText": "Each ribbon joins the root to one of its forms. The wider it is, the more words have that form. Click a form to read its first occurrence.",
+                "scopeLabel": "Whole Quran or one surah",
+                "scopeText": "Counts cover the whole Quran at first. Switch to the surah to count only the words found there."
             }
         },
         "RootNetwork": {
@@ -1008,23 +1114,23 @@
             "dragPan": "Drag to pan - wheel to zoom",
             "noTokens": "No token data loaded for this surah yet. Keep corpus loading, then retry this surah.",
             "noMorphology": "Morphology data unavailable for this surah. Roots/lemmas require a full morphology dataset.",
-            "rootTrilateral": "Root (trilateral)",
-            "nounLemma": "Noun lemma",
-            "verbLemma": "Verb lemma",
+            "rootTrilateral": "Root",
+            "nounLemma": "Noun form",
+            "verbLemma": "Verb form",
             "complexity": "Complexity",
             "totalAvailable": "Total Available",
             "rootNodes": "Root Nodes",
             "lemmaNodes": "Lemma Nodes",
             "tokenNodes": "Token Nodes",
             "Help": {
-                "title": "Root Network Graph",
-                "description": "A force graph of root-lemma relationships in the current scope.",
-                "rootsLabel": "Roots & Lemmas",
-                "rootsText": "Larger central nodes are roots; smaller nodes are lemmas derived from them.",
-                "distanceLabel": "Link Distance",
-                "distanceText": "Shorter links usually indicate stronger or more frequent root-lemma association.",
-                "sizeLabel": "Node Size",
-                "sizeText": "Node size reflects occurrence frequency in the selected scope."
+                "title": "Root Network",
+                "description": "The commonest roots of the surah, each with its three commonest forms around it.",
+                "rootsLabel": "Roots and forms",
+                "rootsText": "The selected root sits in the centre, or the commonest one when none is selected. Smaller dots joined to a root are its forms; point at a root to name them.",
+                "distanceLabel": "Position",
+                "distanceText": "More frequent roots sit nearer the centre. Distance between two roots carries no other meaning.",
+                "sizeLabel": "Size",
+                "sizeText": "A dot grows with the number of times its root or form occurs in the surah."
             }
         },
         "KnowledgeGraph": {
@@ -1068,6 +1174,7 @@
             "pmi": "PMI (Pointwise Mutual Information) Score",
             "rawCount": "Co-occurrence count",
             "noData": "Select a root (from search or graph) to display collocations.",
+            "noneFound": "{term} does not occur with any other word often enough to draw a network.",
             "targetNode": "Target Root",
             "collocateNode": "Secondary collocate",
             "lemmasLabel": "Lemma samples",
@@ -1218,6 +1325,11 @@
                 "theme": "By part of speech",
                 "frequency": "By frequency",
                 "identity": "By root"
+            },
+            "short": {
+                "theme": "Type",
+                "frequency": "Count",
+                "identity": "Root"
             }
         },
         "modes": {
@@ -1247,7 +1359,7 @@
         "actions": {
             "resetCurrent": "Reset {mode}",
             "title": "Experience",
-            "replayExperience": "Replay onboarding + walkthrough",
+            "replayExperience": "Show the welcome again",
             "installApp": "Install app",
             "installing": "Preparing install prompt...",
             "installed": "App installed",
@@ -1263,7 +1375,8 @@
             "stats": "{total} tracked · {learning} learning · {learned} learned",
             "export": "Export Knowledge (JSON)",
             "import": "Import Knowledge"
-        }
+        },
+        "close": "Close"
     },
     "VizExport": {
         "button": "Export",
@@ -1338,7 +1451,7 @@
                 "body": "Switch to distribution views to compare where that root appears most."
             },
             "inspectGrammar": {
-                "title": "Inspect one ayah's grammar",
+                "title": "Analyse the words of one ayah",
                 "body": "Open word details to review lemma, POS, and morphology for a selected token."
             }
         }
@@ -1365,17 +1478,17 @@
             },
             "switcher": {
                 "title": "Visualization switcher",
-                "body": "Switch between complementary graph modes to study structure, flow, and syntax from different angles."
+                "body": "Switch between complementary graph modes to study surahs, roots, and words from different angles."
             },
             "canvas": {
                 "title": "Main canvas",
                 "body": "Most visualizations support hover for preview, click for focus, drag to pan, and wheel to zoom."
             },
             "corpusArchitecture": {
-                "title": "Quran Structure Map"
+                "title": "Surah map"
             },
             "rootNetwork": {
-                "title": "Root Network Graph"
+                "title": "Roots in a surah"
             },
             "currentSelection": {
                 "title": "Current selection panel",
@@ -1386,7 +1499,7 @@
                 "body": "This legend explains colors and symbols for the current graph, so you can read relationships faster and avoid misinterpretation."
             },
             "dependencyTree": {
-                "title": "Dependency Tree + Word Details"
+                "title": "Words of an ayah + word details"
             },
             "mobileWelcome": {
                 "title": "Mobile quick tour",
@@ -1417,8 +1530,8 @@
                 "description": "Follow a three-letter root to every word it generates."
             },
             "inspectVerse": {
-                "title": "Inspect a verse's grammar",
-                "description": "Zoom into one ayah and break down every token's morphology."
+                "title": "Analyse the words of an ayah",
+                "description": "Pick an ayah and see the root and type of each word in it."
             },
             "testKnowledge": {
                 "title": "Test what you know",
@@ -1432,7 +1545,7 @@
             "searchRoot": "Search for a root",
             "selectOccurrence": "Select an occurrence",
             "selectWord": "Select a word",
-            "searchGrammar": "Search grammar details",
+            "searchWord": "Search for a word to analyse",
             "searchAny": "Search for anything"
         },
         "checklist": {
@@ -1447,19 +1560,19 @@
         "readHeading": "How to read it",
         "useHeading": "How to use it",
         "surah-distribution": {
-            "summary": "A radial chart showing surah lengths and root frequency distribution across the Quran.",
+            "summary": "One dot for each surah, in mushaf order: the higher the dot, the more words it has.",
             "legend": {
                 "makki": "Makki surah",
                 "madani": "Madani surah",
-                "rootFrequency": "Root frequency"
+                "rootFrequency": "Ring: contains the selected root"
             },
             "hint": {
-                "hover": "Hover or tap a segment to see surah name and ayah count.",
-                "click": "Click a surah to dive into its token-level view.",
-                "zoom": "Scroll to zoom in or out."
+                "hover": "Hover or tap a dot to see the surah's name and length.",
+                "click": "Click a dot to open that surah; on a touch screen, tap it twice.",
+                "zoom": "Scroll or pinch to zoom; more counts appear as you zoom in."
             },
-            "purpose": "Quickly compare surah sizes and spot where specific roots concentrate.",
-            "claim": "How long each surah is, and where a root clusters."
+            "purpose": "Compare the lengths of surahs, and see which ones a root occurs in.",
+            "claim": "How long each surah is, and which ones hold a root."
         },
         "corpus-architecture": {
             "summary": "The 114 surahs as a ring: length inward, commonest roots outward. Open a surah to see all its roots, or pick a root to see every ayah that holds it.",
@@ -1477,80 +1590,80 @@
             "claim": "Every surah, its length and its roots, in one ring."
         },
         "radial-sura": {
-            "summary": "A circular layout of every token in one surah, colored by linguistic role.",
+            "summary": "One surah written around a circle, with arcs joining ayahs that share a root.",
             "legend": {
                 "noun": "Noun",
                 "verb": "Verb",
                 "adjective": "Adjective",
-                "preposition": "Preposition",
-                "ayahBoundary": "Ayah boundary"
+                "ayahBoundary": "Stroke: one word",
+                "particle": "Particle"
             },
             "hint": {
-                "hover": "Hover or tap a token to preview its gloss and POS.",
-                "click": "Click a token to open full details in the inspector.",
-                "drag": "Drag to pan around the surah.",
-                "zoom": "Scroll to zoom in or out."
+                "hover": "Hover or tap an ayah to preview it.",
+                "click": "Click an ayah to read it, or a word to follow its root.",
+                "drag": "Drag to move. Up close, dragging turns the circle to the next ayahs.",
+                "zoom": "Scroll or pinch to zoom until the words can be read."
             },
-            "purpose": "Read one surah visually and spot grammatical patterns at the token level.",
-            "claim": "Every word in one surah, laid out in a circle."
+            "purpose": "See a whole surah at once: its long and short ayahs, and where a root returns.",
+            "claim": "Every ayah of a surah, and the roots they share."
         },
         "dependency-tree": {
-            "summary": "A tree diagram showing syntactic dependencies between words in a verse.",
+            "summary": "The words of one ayah in reading order, each with its root, type and form.",
             "legend": {
-                "token": "Token (by part of speech)",
-                "edge": "Dependency edge"
+                "word": "Word (dot colour shows its type)",
+                "root": "Word of the selected root"
             },
             "hint": {
-                "hover": "Hover or tap a node to highlight its dependents.",
-                "click": "Click a node to see full morphology.",
-                "zoom": "Scroll to zoom in on a dense ayah."
+                "hover": "Hover or tap a word to preview its details.",
+                "click": "Choose a word to open its full details.",
+                "step": "Use Previous ayah and Next ayah to read on."
             },
-            "purpose": "Study how words in an ayah relate grammatically.",
-            "claim": "Which word each word depends on, grammatically."
+            "purpose": "Read an ayah word by word and see which root each word comes from.",
+            "claim": "Each word of an ayah: its root, type and form."
         },
         "arc-flow": {
-            "summary": "Arcs connect co-occurring roots and lemmas within each ayah.",
+            "summary": "Bars rank the commonest roots; arcs join roots that occur in the same ayah.",
             "legend": {
-                "token": "Token (by part of speech)",
-                "arc": "Syntactic arc"
+                "token": "Bar: a root, longer the more it occurs",
+                "arc": "Share an ayah"
             },
             "hint": {
                 "hover": "Hover or tap an arc to see which pair it connects.",
-                "click": "Click a token to lock focus on its connections.",
-                "pan": "Drag to pan across a busy ayah."
+                "click": "Click a bar to lock its connections.",
+                "pan": "Drag to pan; scroll or pinch to zoom."
             },
-            "purpose": "Discover which roots and lemmas appear together in the same verse.",
-            "claim": "Which roots and lemmas share a verse."
+            "purpose": "Find which roots appear together in the same ayah.",
+            "claim": "Which roots share an ayah."
         },
         "root-network": {
-            "summary": "A force-directed graph where nodes are roots and edges show co-occurrence.",
-            "legend": {
-                "root": "Root node",
-                "lemma": "Lemma node",
-                "link": "Derivation link"
-            },
-            "hint": {
-                "hover": "Hover or tap a root node to see its frequency and connections.",
-                "click": "Click to lock focus and filter the network.",
-                "drag": "Drag nodes to rearrange the layout."
-            },
-            "purpose": "Explore how roots relate to each other across the entire corpus.",
-            "claim": "Which roots keep company with each other, across the Quran."
-        },
-        "sankey-flow": {
-            "summary": "A flow diagram tracing how one root branches into lemmas and tokens.",
+            "summary": "The commonest roots of a surah, each with its commonest forms around it.",
             "legend": {
                 "root": "Root",
-                "lemma": "Lemma",
-                "flow": "Derivation flow"
+                "lemma": "Form of the root",
+                "link": "Joins a form to its root"
             },
             "hint": {
-                "hover": "Hover or tap a flow band to see the count and path.",
-                "click": "Click a lemma or token to focus the inspector.",
-                "path": "Follow the path: root, then lemma, then token."
+                "hover": "Hover or tap a root to see its count and name its forms.",
+                "click": "Click a root to centre it among the roots that share ayahs with it.",
+                "drag": "Drag a dot to move it; double-click to release it."
             },
-            "purpose": "Trace the derivational flow from root to every surface form.",
-            "claim": "How one root branches into lemmas, then tokens."
+            "purpose": "See which roots a surah leans on, and the forms they take there.",
+            "claim": "The roots a surah uses most, and their forms."
+        },
+        "sankey-flow": {
+            "summary": "One root on one side, and every form it takes on the other, joined by ribbons.",
+            "legend": {
+                "root": "Root",
+                "lemma": "Form",
+                "flow": "Ribbon: wider means more words"
+            },
+            "hint": {
+                "hover": "Hover or tap a form to follow its ribbon.",
+                "click": "Click a form to read its first occurrence.",
+                "path": "Switch between the whole Quran and the current surah to compare counts."
+            },
+            "purpose": "See which forms a root takes, and how often each occurs.",
+            "claim": "One root, and how often each of its forms occurs."
         },
         "collocation-network": {
             "summary": "A network of root pairs that frequently appear near each other.",
@@ -1869,6 +1982,8 @@
         "anchorSwitchHint": "Switch between the exact written form and the whole word family",
         "pairedWith": "with “{pair}”",
         "previewLoading": "Fetching the ayah…",
+        "previewFailed": "The ayah could not be fetched.",
+        "previewRetry": "Try again",
         "prevAyah": "Previous ayah",
         "nextAyah": "Next ayah",
         "openInObservatory": "Open in the Observatory"
@@ -1885,6 +2000,7 @@
         "blurb": "Free and open source. Morphology from the Quranic Arabic Corpus.",
         "home": "Home",
         "search": "Corpus search",
+        "frequency": "Root frequency",
         "study": "Study Hub",
         "quiz": "Quizzes"
     },
@@ -1909,5 +2025,13 @@
             "p1": "Quizzes are generated from the corpus itself rather than drawn from a fixed question bank. Each one is built from the roots and morphology of real Quranic text, so the words you are asked about are words that genuinely occur, in the forms they genuinely take.",
             "p2": "You can work across the whole corpus or narrow to a single root you are studying. Results feed back into the Study Hub, so the roots you keep getting wrong come round again."
         }
+    },
+    "SiteTabs": {
+        "explore": "Explore",
+        "search": "Search",
+        "quran": "Quran",
+        "study": "Study",
+        "label": "Sections",
+        "quiz": "Quiz"
     }
 }

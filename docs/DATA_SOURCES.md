@@ -9,17 +9,41 @@ This project combines canonical linguistic data, runtime verse APIs, and normali
 - Provider: University of Leeds
 - Website: <https://corpus.quran.com/>
 - Repository: <https://github.com/kaisdukes/quranic-corpus>
-- Usage: morphology, roots, lemmas, part-of-speech data, and dependency metadata
+- Usage: morphology, roots, lemmas, and part-of-speech data
 - Bundled file: `public/data/quranic-corpus-morphology-0.4.txt`
 - Retrieval date for bundled file: 2026-02-06
 - License note from source header: verbatim redistribution is allowed, modifications are not
+
+### Quran text (Tanzil)
+
+- Provider: Tanzil project, Uthmani text 1.0.2, website <http://tanzil.info>
+- It reaches this project inside the morphology file above, which spells each word
+  segment by segment in Buckwalter transliteration.
+- License: Creative Commons BY-ND 3.0. The text may not be changed, so the build
+  keeps every mark and stops on a character it cannot map.
+- The source has no pause marks, and shadda comes before the vowel, as in the file.
+
+## Corpus file
+
+`npm run data:corpus` (`scripts/build-corpus.ts`) turns the morphology file into
+`public/data/corpus.<hash>.json` and writes its name to `lib/corpus/corpusAsset.ts`.
+Charts, search and the two routes under `app/api/corpus/` all read this one file, so
+word numbers and text always agree. No database is involved. Commit both outputs. The
+build refuses to write unless word, ayah and surah totals are exact and every root count
+equals `root-stats.json`, so rebuild `root-stats.json` first when the source changes.
+
+Part of speech: each word keeps the raw tag of its content segment (`CorpusToken.tag`).
+`QAC_TAG_POS` in `lib/corpus/posLabel.ts` maps it to one of five classes, following
+<https://corpus.quran.com/documentation/tagset.jsp>. Show it through `posTagKey()`.
+
+The copyright notices of both sources are inside the file, under `source.notice`.
 
 ## Runtime Text Source
 
 ### Quran.com API
 
 - API docs: <https://api-docs.quran.com/>
-- Usage in repo: chapter, verse, translation, and word-level text retrieval through `lib/api/quranApi.ts`
+- Usage in repo: single verses with word translations, on request, through `lib/api/quranApi.ts`
 - Role: runtime display and enrichment source, not the internal UI contract
 
 ## Storage and Derivatives
@@ -48,6 +72,7 @@ read at build time. They are derived straight from the morphology source, so the
 
 | File | Built by | Used by |
 | --- | --- | --- |
+| `corpus.<hash>.json` | `npm run data:corpus` | Charts, search, `/api/corpus/*` |
 | `root-stats.json` | `npm run data:roots` | Landing page search and "today's root" |
 | `root-frequency.json` | `npm run data:root-dist` | `/frequency` — tiers, leaderboard, coverage, charts |
 | `name-stats.json` | `npm run data:names` | Proper-noun search |

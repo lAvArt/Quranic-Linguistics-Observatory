@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import type { CorpusToken } from "@/lib/schema/types";
-import { SURAH_NAMES } from "@/lib/data/surahData";
+import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import { normalizeArabicForSearch } from "@/lib/search/indexes";
 
 
@@ -21,7 +21,7 @@ const PAGE_SIZE = 25;
 
 type TabMode = "surah" | "root" | "lemma";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 export default function CorpusIndex({
     tokens,
@@ -33,6 +33,7 @@ export default function CorpusIndex({
     selectedSurahId,
 }: CorpusIndexProps) {
     const t = useTranslations('CorpusIndex');
+    const locale = useLocale();
     const [activeTab, setActiveTab] = useState<TabMode>("surah");
     const [searchQuery, setSearchQuery] = useState("");
     const [page, setPage] = useState(0);
@@ -76,16 +77,16 @@ export default function CorpusIndex({
             return Object.entries(SURAH_NAMES)
                 .map(([id, data]) => ({
                     id: parseInt(id),
-                    label: `${id}. ${data.name}`,
-                    subLabel: data.arabic,
-                    count: data.verses.toString() + " " + t('verses'), // Dynamic suffix
+                    label: `${id}. ${locale === "ar" ? data.arabic : data.name}`,
+                    subLabel: locale === "ar" ? data.name : data.arabic,
+                    count: t('verses', { n: data.verses }), // Dynamic suffix
                     tokenCount: 0, // Placeholder, actual count is in computed data
                     value: parseInt(id),
                 }))
                 .filter((item) => {
                     if (!query) return true;
-                    const normalizedSubLabel = normalizeArabicForSearch(item.subLabel);
-                    return item.label.toLowerCase().includes(query) || normalizedSubLabel.includes(normalizedQuery);
+                    const names = `${item.label} ${item.subLabel}`;
+                    return names.toLowerCase().includes(query) || normalizeArabicForSearch(names).includes(normalizedQuery);
                 })
                 .sort((a, b) => a.id - b.id);
         } else if (activeTab === "root") {
@@ -117,7 +118,7 @@ export default function CorpusIndex({
                 })
                 .sort((a, b) => b.count - a.count);
         }
-    }, [activeTab, searchQuery, data, t]);
+    }, [activeTab, searchQuery, data, t, locale]);
 
     // Pagination is derived, never stored: reset to the first page whenever
     // the underlying list changes shape (tab, filter, or scope switch).
@@ -130,7 +131,7 @@ export default function CorpusIndex({
         setPage(0);
     };
 
-    const scopedSurahName = selectedSurahId ? SURAH_NAMES[selectedSurahId]?.name ?? `#${selectedSurahId}` : null;
+    const scopedSurahName = selectedSurahId ? surahDisplayName(selectedSurahId, locale) : null;
 
     return (
         <div className={`corpus-index ${className}`}>

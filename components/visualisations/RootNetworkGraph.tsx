@@ -8,8 +8,12 @@ import type { CorpusToken } from "@/lib/schema/types";
 import { getNodeColor, resolveVisualizationTheme } from "@/lib/schema/visualizationTypes";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
 import { fitGraphToView } from "@/lib/viz/fitToView";
-import { motionSafeDuration, prefersReducedMotion } from "@/lib/viz/motionPrefs";
-import { useTranslations } from "next-intl";
+import { motionSafeDuration } from "@/lib/viz/motionPrefs";
+import { useVisibleArea } from "@/lib/viz/useVisibleArea";
+import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
+import { useLocale, useTranslations } from "next-intl";
+import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
+import { surahDisplayName } from "@/lib/data/surahData";
 
 interface RootNetworkGraphProps {
   tokens: CorpusToken[];
@@ -35,6 +39,8 @@ interface NetworkNode {
   radius: number;
   color: string;
   tokens: CorpusToken[];
+  /** The root a lemma belongs to; a root names itself. */
+  root: string;
 }
 
 interface NetworkLink {
@@ -46,7 +52,7 @@ interface NetworkLink {
 // ---------------------------------------------------------------------------
 // Root constellation tuning — a mandala/solar-system, not a free scatter:
 // ROOT hubs sit on a gravitational orbit (or two, banded by frequency) around
-// the center glow; each hub's (<=3) lemma satellites are its close moons,
+// one root at the centre; each hub's (<=3) lemma satellites are its close moons,
 // pulled in by a short, strong root->lemma link rather than joining any
 // shared ring themselves. The previous layout pinned every root to one FIXED
 // radius and every lemma to another with no regard for canvas size, which
@@ -66,9 +72,7 @@ const ROOT_COLLIDE_PAD = 10; // extra radius so root labels have breathing room
 const LEMMA_COLLIDE_PAD = 3;
 // Root orbit: a single ring when there's room, or two frequency-banded rings
 // (the most frequent roots inner, the rest outer) once a single ring would be
-// crowded — reuses ROOT_LABEL_ALWAYS_THRESHOLD/ROOT_LABEL_TOP_N below so
-// "dense enough to need decluttering" and "which roots are most prominent"
-// stay one consistent judgment instead of two separately-tuned thresholds.
+// crowded.
 const ROOT_ORBIT_SINGLE_RATIO = 0.32; // x min(canvasW, canvasH) — single-ring case
 const ROOT_ORBIT_INNER_RATIO = 0.2; // x min(canvasW, canvasH) — top roots, two-ring case
 const ROOT_ORBIT_OUTER_RATIO = 0.36; // x min(canvasW, canvasH) — the rest, two-ring case
@@ -90,32 +94,23 @@ const PRE_TICK_MAX_ITERATIONS = 300;
 const SYNC_PRETICK_MAX_NODES = 150;
 const AUTO_FIT_DURATION_MS = 600;
 
-// Label hierarchy — with 30+ rendered roots (the corpus-wide default),
-// labeling every root/lemma is collision soup. Thin the default set and let
-// hover/selection/deep-link-highlight or zooming in reveal the rest.
-const ROOT_LABEL_ALWAYS_THRESHOLD = 24; // <= this many rendered roots: label them all, single orbit ring
-const ROOT_LABEL_TOP_N = 12; // above the threshold: only the N most frequent label by default + inner ring
-const ROOT_LABEL_ZOOM_THRESHOLD = 1.4; // zoomed in this far reveals the rest of the roots
+const SINGLE_ORBIT_MAX_ROOTS = 24; // <= this many rendered roots share one orbit ring
+const INNER_ORBIT_ROOTS = 12; // above it: this many of the commonest on the inner ring
 const FOCUS_COMPANION_COUNT = 8; // focused entry: searched root + this many strongest verse-mates
 const LEMMA_LABEL_ZOOM_THRESHOLD = 1.8; // lemma labels need either focus or this much zoom
-
-// Center "stellar core" — a small, crisp sun anchoring the orbit, not a
-// diffuse blur. Fixed pixel sizes on purpose (not canvas-scaled): the point
-// is for it to stay small next to the orbit rings regardless of canvas
-// size. SUN_GLOW_RADIUS was 80px in an earlier pass and still read as a
-// fuzzy cloud with a perceptible edge even with an eased gradient — 48px
-// with the many-small-steps falloff on the <radialGradient> below (see its
-// stops) is what actually reads as a compact, edgeless star. Don't retune
-// either in isolation; they were tuned together against a screenshot crop.
-const SUN_GLOW_RADIUS = 48; // gradient reaches full transparency here
-const SUN_CORONA_RADIUS = 14; // thin accent ring echoing the orbit decoration
-const SUN_CORONA_OPACITY = 0.3; // flat across both themes — only the glow's own stops scale with theme (see sunGlow below)
-
-function zoomTierFor(scale: number): 0 | 1 | 2 {
-  if (scale >= LEMMA_LABEL_ZOOM_THRESHOLD) return 2;
-  if (scale >= ROOT_LABEL_ZOOM_THRESHOLD) return 1;
-  return 0;
-}
+/** Every rendered root is labelled, so a phone starts with as many as fit. */
+const DEFAULT_ROOT_LIMIT = 30;
+const COMPACT_ROOT_LIMIT = 12;
+const COMPACT_WIDTH = 600;
+/** Screen pixels. Labels keep these sizes at every zoom (see --label-unit). */
+const ROOT_LABEL_PX = 15;
+const LEMMA_LABEL_PX = 13;
+/** Room for the "Show full network" pill under a focused layout. */
+const EXPAND_PILL_SPACE = 56;
+const CENTRE_FORM_ANGLE = Math.PI / 3.2;
+const CENTRE_FORM_GAP = 34;
+/** Radius of a lemma's transparent hit circle: 24px across even when fitted at 0.86. */
+const LEMMA_HIT_RADIUS = 14;
 
 export default function RootNetworkGraph({
   tokens,
@@ -130,16 +125,21 @@ export default function RootNetworkGraph({
 }: RootNetworkGraphProps) {
   const t = useTranslations("Visualizations.RootNetwork");
   const ts = useTranslations("Visualizations.Shared");
+  const tf = useTranslations("Visualizations.RootFlow");
+  const locale = useLocale();
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const simulationRef = useRef<d3.Simulation<NetworkNode, NetworkLink> | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const gRef = useRef<SVGGElement>(null);
 
-  const [dimensions, setDimensions] = useState({ width: 900, height: 650 });
+  const portalTarget = usePortalTarget("viz-sidebar-portal");
+  const area = useVisibleArea(containerRef);
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
-  const [rootLimit, setRootLimit] = useState(30);
+  // Null until the reader moves the slider, so the default can follow the width.
+  const [chosenRootLimit, setRootLimit] = useState<number | null>(null);
+  const rootLimit = chosenRootLimit ?? (area.width > 0 && area.width < COMPACT_WIDTH ? COMPACT_ROOT_LIMIT : DEFAULT_ROOT_LIMIT);
   // Cognitive-load mediator: arriving with a searched/selected root starts in
   // a focused neighborhood (that root + its strongest verse-mates) instead of
   // the full root field; "Show full network" expands. Re-arms whenever the
@@ -152,14 +152,11 @@ export default function RootNetworkGraph({
       setFocusExpanded(false);
     }
   }, [highlightRoot]);
-  const isFocusEntry = Boolean(highlightRoot) && !focusExpanded;
   const [nodes, setNodes] = useState<NetworkNode[]>([]);
   const [links, setLinks] = useState<NetworkLink[]>([]);
-  const [isMounted, setIsMounted] = useState(false);
-  // Current zoom tier (see zoomTierFor) — drives the label LOD reveal as the
-  // user zooms in. A tier (not the raw scale) so re-renders only happen on
-  // threshold crossings, not on every zoom-event delta.
-  const [zoomTier, setZoomTier] = useState<0 | 1 | 2>(0);
+  // A flag (not the raw scale) so re-renders only happen when the threshold is
+  // crossed, not on every zoom-event delta.
+  const [lemmaLabelsByZoom, setLemmaLabelsByZoom] = useState(false);
   // True only on the large-N async fallback path (see the force-simulation
   // effect / SYNC_PRETICK_MAX_NODES), from the moment the simulation starts
   // until its alpha drops under SETTLE_ALPHA_THRESHOLD — hides edges while
@@ -184,16 +181,19 @@ export default function RootNetworkGraph({
   const autoFitDoneRef = useRef(false);
 
   const themeColors = resolveVisualizationTheme(theme);
-  // Framer-motion entrance/pulse animations below are JS-driven and bypass
-  // the global CSS prefers-reduced-motion rule (globals.css) — gate them
-  // manually. Read once per render; matchMedia-backed, SSR-safe.
-  const reduceMotion = prefersReducedMotion();
-
   // Filter tokens by surah if selected
   const scopedTokens = useMemo(() => {
     if (!selectedSurahId) return tokens;
     return tokens.filter(t => t.sura === selectedSurahId);
   }, [tokens, selectedSurahId]);
+
+  // A selected root this surah lacks has no neighbourhood to focus on.
+  const rootIsHere = useMemo(
+    () => Boolean(highlightRoot) && scopedTokens.some((token) => token.root === highlightRoot),
+    [scopedTokens, highlightRoot]
+  );
+  const isFocusEntry = rootIsHere && !focusExpanded;
+  const rootIsMissing = Boolean(highlightRoot) && !rootIsHere && tokens.length >= FULL_CORPUS_TOKEN_FLOOR;
 
   // Total unique roots in the scoped tokens
   const totalRoots = useMemo(() => {
@@ -222,9 +222,11 @@ export default function RootNetworkGraph({
   const effectiveRootLimit = Math.min(rootLimit, totalRoots || rootLimit);
 
   // Build network data from tokens
-  const { initialNodes, initialLinks, topRootLabelIds, lemmaHubId, maxLinkWeight, renderedRootCount } = useMemo(() => {
+  const { initialNodes, initialLinks, innerOrbitIds, centreId, maxLinkWeight, renderedRootCount } = useMemo(() => {
     const rootMap = new Map<string, { count: number; tokens: CorpusToken[]; lemmas: Set<string> }>();
-    const lemmaMap = new Map<string, { count: number; tokens: CorpusToken[]; root: string }>();
+    // Keyed by root and lemma: a few lemmas (عاد, جواب) occur under two roots.
+    const lemmaMap = new Map<string, { count: number; tokens: CorpusToken[] }>();
+    const lemmaKey = (root: string, lemma: string) => `${root}|${lemma}`;
 
     // Aggregate by root and lemma
     for (const token of scopedTokens) {
@@ -238,10 +240,9 @@ export default function RootNetworkGraph({
       rootData.tokens.push(token);
       rootData.lemmas.add(token.lemma);
 
-      if (!lemmaMap.has(token.lemma)) {
-        lemmaMap.set(token.lemma, { count: 0, tokens: [], root: token.root });
-      }
-      const lemmaData = lemmaMap.get(token.lemma)!;
+      const key = lemmaKey(token.root, token.lemma);
+      if (!lemmaMap.has(key)) lemmaMap.set(key, { count: 0, tokens: [] });
+      const lemmaData = lemmaMap.get(key)!;
       lemmaData.count++;
       lemmaData.tokens.push(token);
     }
@@ -293,22 +294,16 @@ export default function RootNetworkGraph({
       sortedRoots.sort((a, b) => b[1].count - a[1].count);
     }
 
-    // Root label hierarchy: sortedRoots is already frequency-descending, so
-    // the first ROOT_LABEL_TOP_N are exactly "the most frequent roots
-    // rendered" — used below to thin default labels once there are more
-    // than ROOT_LABEL_ALWAYS_THRESHOLD roots on screen.
-    const topRootLabelIds = new Set(
-      sortedRoots.slice(0, ROOT_LABEL_TOP_N).map(([root]) => `root-${root}`)
-    );
+    // The selected root, or else the commonest one, holds the centre.
+    const centreRoot =
+      highlightRoot && sortedRoots.some(([root]) => root === highlightRoot) ? highlightRoot : sortedRoots[0]?.[0];
+    const centreId = centreRoot ? `root-${centreRoot}` : null;
+    // sortedRoots is frequency-descending, so these are the commonest.
+    const innerOrbitIds = new Set(sortedRoots.slice(0, INNER_ORBIT_ROOTS).map(([root]) => `root-${root}`));
 
     const maxFreq = Math.max(...sortedRoots.map(([, d]) => d.count), 1);
     const nodesResult: NetworkNode[] = [];
     const linksResult: NetworkLink[] = [];
-    const includedLemmas = new Set<string>();
-    // Maps a lemma satellite's node id to its hub root's node id, so the
-    // label-hierarchy/hover logic can reveal a hub's satellites together
-    // with it (hovering a root reveals its lemmas' labels too).
-    const lemmaHubId = new Map<string, string>();
 
     // Add root nodes — scale radius based on how many roots are shown
     const scaleFactor = effectiveRootLimit <= 20 ? 1 : effectiveRootLimit <= 50 ? 0.7 : 0.45;
@@ -330,37 +325,33 @@ export default function RootNetworkGraph({
         radius,
         color: rootColor,
         tokens: data.tokens,
+        root,
       });
 
       // Add lemma nodes for this root (limit to top 3 per root)
       const rootLemmas = [...data.lemmas]
-        .map((l) => ({ lemma: l, data: lemmaMap.get(l)! }))
+        .map((l) => ({ lemma: l, data: lemmaMap.get(lemmaKey(root, l))! }))
         .sort((a, b) => b.data.count - a.data.count)
         .slice(0, 3);
 
       for (const { lemma, data: lemmaData } of rootLemmas) {
-        const lemmaNodeId = `lemma-${lemma}`;
-        if (!includedLemmas.has(lemma)) {
-          includedLemmas.add(lemma);
-          const lemmaRadius = (4 + (lemmaData.count / maxFreq) * 10) * scaleFactor;
-          const lemmaFrequencyRatio = lemmaData.count / maxFreq;
-          const lemmaColor =
-            lexicalColorMode === "frequency"
-              ? getFrequencyColor(lemmaFrequencyRatio, theme)
-              : lexicalColorMode === "identity"
-                ? getIdentityColor(lemma, theme)
-                : getNodeColor(lemmaData.tokens[0]?.pos ?? "N");
-          nodesResult.push({
-            id: lemmaNodeId,
-            label: lemma,
-            type: "lemma",
-            frequency: lemmaData.count,
-            radius: lemmaRadius,
-            color: lemmaColor,
-            tokens: lemmaData.tokens,
-          });
-        }
-        lemmaHubId.set(lemmaNodeId, rootNodeId);
+        const lemmaNodeId = `lemma-${lemmaKey(root, lemma)}`;
+        const lemmaColor =
+          lexicalColorMode === "frequency"
+            ? getFrequencyColor(lemmaData.count / maxFreq, theme)
+            : lexicalColorMode === "identity"
+              ? getIdentityColor(lemma, theme)
+              : getNodeColor(lemmaData.tokens[0]?.pos ?? "N");
+        nodesResult.push({
+          id: lemmaNodeId,
+          label: lemma,
+          type: "lemma",
+          frequency: lemmaData.count,
+          radius: Math.max(4, (4 + (lemmaData.count / maxFreq) * 10) * scaleFactor),
+          color: lemmaColor,
+          tokens: lemmaData.tokens,
+          root,
+        });
 
         // Create link from root to lemma
         linksResult.push({
@@ -376,76 +367,63 @@ export default function RootNetworkGraph({
     return {
       initialNodes: nodesResult,
       initialLinks: linksResult,
-      topRootLabelIds,
-      lemmaHubId,
+      innerOrbitIds,
+      centreId,
       maxLinkWeight,
       // Roots actually rendered (post root-limit slider), distinct from the
-      // totalRoots memo above (corpus-wide count, used for the slider's max)
-      // — this is what "how many root labels are on screen" cares about.
+      // totalRoots memo above (corpus-wide count, used for the slider's max).
       renderedRootCount: sortedRoots.length,
     };
   }, [scopedTokens, themeColors.nodeColors.default, effectiveRootLimit, lexicalColorMode, theme, isFocusEntry, highlightRoot]);
 
-  // Root orbit radius/radii, scaled to the canvas — shared by the force
-  // simulation (below) and the decorative orbital-ring circles (in the
-  // render) so the decoration always matches the actual structure. Single
-  // ring below the same "dense" threshold the label hierarchy uses; two
-  // frequency-banded rings above it so 30+ roots aren't crammed onto one
-  // ring shoulder-to-shoulder (`inner === outer` in the single-ring case, so
-  // downstream code doesn't need to branch on which mode is active).
+  // The part of the canvas the panels leave free. Laying out inside it keeps
+  // the automatic fit near 1:1, which is what lets labels hold a readable size
+  // without running into each other.
+  const layout = useMemo(() => {
+    const height = Math.max(0, area.height - (isFocusEntry || rootIsMissing ? EXPAND_PILL_SPACE : 0));
+    return { width: area.width, height, cx: area.x + area.width / 2, cy: area.y + height / 2 };
+  }, [area, isFocusEntry, rootIsMissing]);
+
+  // Root orbit radii, shared by the force simulation (below) and the decorative
+  // orbital rings (in the render) so the decoration always matches the actual
+  // structure. Two frequency-banded rings once one would be crowded;
+  // `inner === outer` in the single-ring case.
   const rootOrbitRadii = useMemo(() => {
-    const minCanvasDim = Math.min(dimensions.width, dimensions.height);
-    if (renderedRootCount > ROOT_LABEL_ALWAYS_THRESHOLD) {
-      return { inner: minCanvasDim * ROOT_ORBIT_INNER_RATIO, outer: minCanvasDim * ROOT_ORBIT_OUTER_RATIO };
+    const minDim = Math.min(layout.width, layout.height);
+    if (renderedRootCount > SINGLE_ORBIT_MAX_ROOTS) {
+      return { inner: minDim * ROOT_ORBIT_INNER_RATIO, outer: minDim * ROOT_ORBIT_OUTER_RATIO };
     }
-    const single = minCanvasDim * ROOT_ORBIT_SINGLE_RATIO;
+    const single = minDim * ROOT_ORBIT_SINGLE_RATIO;
     return { inner: single, outer: single };
-  }, [dimensions, renderedRootCount]);
-
-  // Update dimensions on resize
-  useEffect(() => {
-    setIsMounted(true);
-    if (!containerRef.current) return;
-
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        // Use the full viewport size for the "web" feel
-        setDimensions({
-          width: Math.max(entry.contentRect.width, 900),
-          height: Math.max(entry.contentRect.height, 800),
-        });
-      }
-    });
-
-    observer.observe(containerRef.current);
-
-    // Initial size
-    const rect = containerRef.current.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      setDimensions({
-        width: Math.max(rect.width, 600),
-        height: Math.max(rect.height, 500),
-      });
-    }
-
-    return () => observer.disconnect();
-  }, []);
+  }, [layout, renderedRootCount]);
 
   // Initialize D3 force simulation — a mandala/solar-system: ROOT hubs are
   // pulled onto a canvas-scaled orbit (one ring, or two frequency bands —
-  // see rootOrbitRadii above) around the center glow, then repel each other
+  // see rootOrbitRadii above) around the centre root, then repel each other
   // (charge) to spread out along it instead of clumping; each hub's lemma
   // satellites are its close moons, pulled in by a short, strong link
   // instead of joining any ring themselves (see the tuning block above).
   useEffect(() => {
-    if (!svgRef.current || initialNodes.length === 0) return;
+    if (!svgRef.current || initialNodes.length === 0 || layout.width <= 0) return;
 
-    const centerX = dimensions.width / 2;
-    const centerY = dimensions.height / 2;
-    const chargeDistanceMax = Math.max(dimensions.width, dimensions.height) * CHARGE_DISTANCE_MAX_RATIO;
+    const { cx: centerX, cy: centerY } = layout;
+    const chargeDistanceMax = Math.max(layout.width, layout.height) * CHARGE_DISTANCE_MAX_RATIO;
 
     // Clone nodes to avoid mutating original
-    const nodesCopy = initialNodes.map((n) => ({ ...n }));
+    // The centre root is pinned, and so is a fan of its forms above it: with
+    // nothing pulling them to one side they would settle on top of its label.
+    const centre = initialNodes.find((n) => n.id === centreId);
+    const centreForms = initialNodes.filter((n) => n.type === "lemma" && n.root === centre?.root);
+    const nodesCopy: NetworkNode[] = initialNodes.map((n) => {
+      if (n === centre) return { ...n, x: centerX, y: centerY, fx: centerX, fy: centerY };
+      const index = centreForms.indexOf(n);
+      if (!centre || index < 0) return { ...n };
+      const angle = -Math.PI / 2 + (index - (centreForms.length - 1) / 2) * CENTRE_FORM_ANGLE;
+      const reach = centre.radius + n.radius + CENTRE_FORM_GAP;
+      const x = centerX + Math.cos(angle) * reach;
+      const y = centerY + Math.sin(angle) * reach;
+      return { ...n, x, y, fx: x, fy: y };
+    });
     const linksCopy = initialLinks.map((l) => ({ ...l }));
 
     // New layout key (topology or canvas size changed) — arm one fresh
@@ -478,13 +456,14 @@ export default function RootNetworkGraph({
           .strength((d) => (d.type === "root" ? ROOT_CHARGE : LEMMA_CHARGE))
           .distanceMax(chargeDistanceMax)
       )
-      .force("center", d3.forceCenter(centerX, centerY))
       .force(
         "collision",
-        d3.forceCollide<NetworkNode>().radius((d) => d.radius + (d.type === "root" ? ROOT_COLLIDE_PAD : LEMMA_COLLIDE_PAD))
+        d3.forceCollide<NetworkNode>().radius((d) =>
+          d.type === "root" ? Math.max(d.radius + ROOT_COLLIDE_PAD, ROOT_LABEL_PX * 1.6) : d.radius + LEMMA_COLLIDE_PAD
+        )
       )
       // The gravitational structure: pulls ROOT hubs onto their orbit ring(s)
-      // — the most frequent (also the always-labeled top-N) on the inner
+      // — the most frequent on the inner
       // ring, the rest on the outer one once there are enough to need the
       // split (rootOrbitRadii — inner === outer when a single ring suffices).
       // Lemmas get zero radial pull; they already track their own hub tightly
@@ -493,11 +472,11 @@ export default function RootNetworkGraph({
         "radial",
         d3
           .forceRadial<NetworkNode>(
-            (d) => (topRootLabelIds.has(d.id) ? rootOrbitRadii.inner : rootOrbitRadii.outer),
+            (d) => (innerOrbitIds.has(d.id) ? rootOrbitRadii.inner : rootOrbitRadii.outer),
             centerX,
             centerY
           )
-          .strength((d) => (d.type === "root" ? ROOT_ORBIT_STRENGTH : 0))
+          .strength((d) => (d.type === "root" && d.id !== centreId ? ROOT_ORBIT_STRENGTH : 0))
       );
 
     simulationRef.current = simulation;
@@ -565,7 +544,7 @@ export default function RootNetworkGraph({
     return () => {
       simulation.stop();
     };
-  }, [initialNodes, initialLinks, dimensions, topRootLabelIds, rootOrbitRadii]);
+  }, [initialNodes, initialLinks, layout, innerOrbitIds, centreId, rootOrbitRadii]);
 
   // Auto-fit once the layout above settles, mirroring the "Focus" button but
   // automatic. On the (default) synchronous pre-tick path, positions are
@@ -585,7 +564,8 @@ export default function RootNetworkGraph({
 
     autoFitDoneRef.current = true;
     fitGraphToView(svgRef.current, gRef.current, zoomBehaviorRef.current, {
-      padding: 0.9,
+      padding: 0.94,
+      maxScale: 1.6,
       duration: motionSafeDuration(AUTO_FIT_DURATION_MS),
     });
   }, [nodes]);
@@ -601,8 +581,10 @@ export default function RootNetworkGraph({
       .scaleExtent([0.2, 5])
       .on("zoom", (event) => {
         g.attr("transform", event.transform.toString());
-        const tier = zoomTierFor(event.transform.k);
-        setZoomTier((prev) => (prev === tier ? prev : tier));
+        // Labels are sized in this unit, so they stay one size on screen and
+        // zooming in opens space between them instead of magnifying them.
+        g.style("--label-unit", `${1 / event.transform.k}px`);
+        setLemmaLabelsByZoom(event.transform.k >= LEMMA_LABEL_ZOOM_THRESHOLD);
         // A real user gesture (wheel/drag/touch) carries a sourceEvent; our
         // own programmatic fits (auto-fit-on-settle above, the Focus button)
         // call `.transform` directly and don't — only an actual user pan/zoom
@@ -618,7 +600,7 @@ export default function RootNetworkGraph({
     return () => {
       svg.on(".zoom", null);
     };
-  }, [isMounted, dimensions]);
+  }, []);
 
   // D3 Drag behavior for nodes. Keyed off the *set* of rendered node ids
   // (a string, not the `nodes` array) so this only rebinds when the
@@ -718,12 +700,18 @@ export default function RootNetworkGraph({
 
   const handleNodeClick = useCallback(
     (node: NetworkNode) => {
-      setSelectedNode(node.id === selectedNode ? null : node.id);
-      if (node.tokens.length > 0) {
-        onTokenFocus(node.tokens[0].id);
+      if (node.type === "root") {
+        setSelectedNode(null);
+        onRootSelect?.(node.root);
+        return;
       }
+      setSelectedNode(node.id);
+      // Root first: selecting a root clears the focused word, and a lemma must
+      // never be shown under some other root that happened to be selected.
+      if (node.root !== highlightRoot) onRootSelect?.(node.root);
+      if (node.tokens.length > 0) onTokenFocus(node.tokens[0].id);
     },
-    [selectedNode, onTokenFocus]
+    [highlightRoot, onRootSelect, onTokenFocus]
   );
 
   // Derive the highlight node id from the highlightRoot prop
@@ -747,100 +735,35 @@ export default function RootNetworkGraph({
     [highlightId]
   );
 
+  // Which side of its hub a root's forms settled on: the label takes the other.
+  const formsBelow = useMemo(() => {
+    const lean = new Map<string, number>();
+    for (const link of links) {
+      const source = link.source as NetworkNode;
+      const target = link.target as NetworkNode;
+      lean.set(source.id, (lean.get(source.id) ?? 0) + (target.y ?? 0) - (source.y ?? 0));
+    }
+    const below = new Set([...lean].filter(([, sum]) => sum > 0).map(([id]) => id));
+    // The centre's forms fan out above it, so their own labels go further up.
+    for (const node of nodes) if (node.type === "lemma" && node.fx != null) below.add(node.id);
+    return below;
+  }, [links, nodes]);
+
   const sidebarNode = useMemo(
     () => nodes.find((n) => n.id === (hoveredNode ?? selectedNode)) ?? null,
     [nodes, hoveredNode, selectedNode]
   );
 
-  // Center "stellar core" colors — see SUN_* constants above. Which CSS
-  // custom property actually resolves to amber flips with theme (dark
-  // theme's --accent IS amber; light theme's amber lives on --accent-2
-  // instead, since --accent there is teal — app/[locale]/globals.css vs.
-  // styles/dark-theme.css), so pick whichever token is amber for the active
-  // theme. Used for the corona ring (an "accent token" per the design spec,
-  // not a hardcoded literal) below.
-  const sunAmberToken = theme === "dark" ? "var(--accent)" : "var(--accent-2)";
-  const sunAmberColor =
-    theme === "dark" ? sunAmberToken : `color-mix(in srgb, ${sunAmberToken} 78%, black 22%)`;
-  // Three-tone glow family (core -> near -> outer) feeding the eased
-  // multi-stop <radialGradient> in defs below, plus the opacity at each of
-  // its five non-zero stops (0/8/18/32/55%; 100% is always fully
-  // transparent — see the stops themselves). Dark theme's hexes are pinned
-  // exactly per the design spec (tuned against the reported "blurry orange
-  // cloud" screenshot) rather than derived from a token, so a future accent
-  // change can't silently drift the fix back toward a blob. Light theme has
-  // no such screenshot anchor, so instead of a second hardcoded palette it
-  // derives the same three-tone shape from the theme's own amber token via
-  // color-mix (matching the sunAmberColor pattern above), at 70% of dark
-  // theme's stop opacities so it stays tasteful on a cream canvas.
-  const sunGlow =
-    theme === "dark"
-      ? {
-          core: "#fff4e0",
-          near: "#f5c98a",
-          outer: "#e8924a",
-          opacity: [0.95, 0.6, 0.26, 0.1, 0.03],
-        }
-      : {
-          core: `color-mix(in srgb, ${sunAmberToken} 25%, white 75%)`,
-          near: `color-mix(in srgb, ${sunAmberToken} 55%, white 45%)`,
-          outer: sunAmberColor,
-          opacity: [0.95, 0.6, 0.26, 0.1, 0.03].map((o) => o * 0.7),
-        };
-
   return (
     <section className="immersive-viz" data-theme={theme}>
-      {/* 
-      <div className="panel-head">
-          Removed for immersive mode 
-      </div>
-      */}
-
       <div ref={containerRef} className="viz-container" style={{ width: '100vw', height: '100vh', position: 'absolute', top: 0, left: 0 }}>
-        {!isMounted ? null : (
           <svg
             ref={svgRef}
-            viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
+            viewBox={`0 0 ${area.boxWidth || 1} ${area.boxHeight || 1}`}
             className="network-graph viz-canvas"
             style={{ width: '100%', height: '100%', cursor: 'grab' }}
           >
             <g ref={gRef}>
-              <defs>
-                {/* Stellar core anchoring the orbit — small and crisp, not a
-                    diffuse blur: near-white-warm hot core fading through
-                    amber to fully transparent well inside the innermost
-                    orbit ring (SUN_* constants above). Many small opacity
-                    steps (not one linear stop-to-transparent) so the edge is
-                    imperceptible instead of reading as a ring/blob
-                    boundary — don't collapse these back to 2-3 stops. */}
-                <radialGradient id="sunCoreGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor={sunGlow.core} stopOpacity={sunGlow.opacity[0]} />
-                  <stop offset="8%" stopColor={sunGlow.near} stopOpacity={sunGlow.opacity[1]} />
-                  <stop offset="18%" stopColor={sunGlow.outer} stopOpacity={sunGlow.opacity[2]} />
-                  <stop offset="32%" stopColor={sunGlow.outer} stopOpacity={sunGlow.opacity[3]} />
-                  <stop offset="55%" stopColor={sunGlow.outer} stopOpacity={sunGlow.opacity[4]} />
-                  <stop offset="100%" stopColor={sunGlow.outer} stopOpacity={0} />
-                </radialGradient>
-
-                {/* Glow filter for nodes */}
-                <filter id="nodeGlow" x="-100%" y="-100%" width="300%" height="300%">
-                  <feGaussianBlur stdDeviation="6" result="coloredBlur" />
-                  <feMerge>
-                    <feMergeNode in="coloredBlur" />
-                    <feMergeNode in="coloredBlur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-
-                <filter id="subtleGlow" x="-50%" y="-50%" width="200%" height="200%">
-                  <feGaussianBlur stdDeviation="3" result="coloredBlur" />
-                  <feMerge>
-                    <feMergeNode in="coloredBlur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-
               {/* Background orbital ring(s) — decoration aligned to the actual
                   root orbit(s) driving the force simulation (rootOrbitRadii
                   above), so the ring the eye sees matches the ring the hubs
@@ -851,33 +774,12 @@ export default function RootNetworkGraph({
                 {Array.from(new Set([rootOrbitRadii.inner, rootOrbitRadii.outer])).map((r) => (
                   <circle
                     key={r}
-                    cx={dimensions.width / 2}
-                    cy={dimensions.height / 2}
+                    cx={layout.cx}
+                    cy={layout.cy}
                     r={r}
                     className="orbital-ring"
                   />
                 ))}
-              </g>
-
-              {/* Center glow — the gravitational "sun" the root orbit(s)
-                  circle. Wrapped in its own translated <g> (rather than
-                  setting cx/cy on the circle itself) so the breathing scale
-                  below animates from the sun's own center, not the SVG's
-                  origin — same pattern the per-node highlight pulse uses. */}
-              <g transform={`translate(${dimensions.width / 2}, ${dimensions.height / 2})`}>
-                {/* Thin corona ring echoing the orbit decoration */}
-                <circle r={SUN_CORONA_RADIUS} fill="none" stroke={sunAmberColor} strokeWidth={1} opacity={SUN_CORONA_OPACITY} />
-                <motion.circle
-                  r={SUN_GLOW_RADIUS}
-                  fill="url(#sunCoreGlow)"
-                  initial={{ scale: 1, opacity: 1 }}
-                  animate={reduceMotion ? { scale: 1, opacity: 1 } : { scale: [1, 1.04, 1], opacity: [1, 0.95, 1] }}
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { repeat: Infinity, duration: 6, ease: "easeInOut" }
-                  }
-                />
               </g>
 
               {/* Links — ONE layer-level fade (this <motion.g>) instead of a
@@ -973,7 +875,6 @@ export default function RootNetworkGraph({
                         opacity: edgeOpacity,
                         fill: "none",
                       }}
-                      filter={isHighlighted ? "url(#subtleGlow)" : undefined}
                     />
                   );
                 })}
@@ -985,11 +886,7 @@ export default function RootNetworkGraph({
                   removes). Each node's own <g> below is now plain: its
                   `transform` is written by React's ordinary reconciliation
                   every render, exactly like CollocationNetworkGraph's node
-                  groups. Framer-motion survives only on the highlighted-
-                  root pulse ring inside (never more than a handful of nodes
-                  at once, and its own geometry doesn't change per tick) —
-                  the same pattern CollocationNetworkGraph uses for its
-                  target-node ring. Keyed by nodeIdsKey so this fade replays
+                  groups. Keyed by nodeIdsKey so this fade replays
                   on a real topology change, not on positional ticks. */}
               <motion.g
                 key={`nodes-${nodeIdsKey}`}
@@ -1007,19 +904,10 @@ export default function RootNetworkGraph({
                   const isHighlighted = isHovered || isSelected || isSearchHighlighted;
                   const isRoot = node.type === "root";
 
-                  // Label hierarchy: with 24+ rendered roots, labeling every
-                  // root/lemma is collision soup — thin the default set and
-                  // let hover/selection/deep-link or zooming in reveal the
-                  // rest. A lemma's hub root counts as "highlighted" too, so
-                  // hovering a hub reveals its satellites' labels together.
-                  const hubId = isRoot ? node.id : lemmaHubId.get(node.id);
-                  const isHubHighlighted = !isRoot && highlightId !== null && hubId === highlightId;
-                  const hierarchyAllowsLabel = isRoot
-                    ? renderedRootCount <= ROOT_LABEL_ALWAYS_THRESHOLD ||
-                      topRootLabelIds.has(node.id) ||
-                      zoomTier >= 1
-                    : zoomTier >= 2;
-                  const labelVisible = isHighlighted || isHubHighlighted || (showLabels && hierarchyAllowsLabel);
+                  // Every root is named. A lemma is named with its root (so
+                  // pointing at a hub names its satellites) or once zoomed in.
+                  const labelVisible =
+                    isRoot || isHighlighted || highlightId === `root-${node.root}` || (showLabels && lemmaLabelsByZoom);
 
                   return (
                     <g
@@ -1030,33 +918,13 @@ export default function RootNetworkGraph({
                       style={{ cursor: "grab" }}
                       onMouseEnter={() => handleNodeHover(node)}
                       onMouseLeave={() => handleNodeHover(null)}
-                      onClick={() => {
-                        handleNodeClick(node);
-                        if (node.type === "root" && onRootSelect) {
-                          onRootSelect(node.label);
-                        }
-                      }}
+                      onClick={() => handleNodeClick(node)}
                     >
-                      {/* Outer glow ring for highlighted root nodes — kept on
-                          framer-motion on purpose: at most a handful exist
-                          at once (only isRoot && isHighlighted nodes), and
-                          its own r/fill/stroke never change per tick. */}
                       {isRoot && isHighlighted && (
-                        <motion.circle
-                          r={node.radius + 12}
-                          fill="none"
-                          stroke={themeColors.accent}
-                          strokeWidth={2}
-                          opacity={0.5}
-                          initial={{ scale: 0.8, opacity: 0 }}
-                          animate={{ scale: 1.1, opacity: 0.5 }}
-                          transition={
-                            reduceMotion
-                              ? { duration: 0 }
-                              : { repeat: Infinity, repeatType: "reverse", duration: 1 }
-                          }
-                        />
+                        <circle r={node.radius + 6} fill="none" stroke={themeColors.accent} strokeWidth={2} />
                       )}
+
+                      {!isRoot && <circle r={LEMMA_HIT_RADIUS} fill="transparent" />}
 
                       {/* Node circle */}
                       <circle
@@ -1067,7 +935,6 @@ export default function RootNetworkGraph({
                           stroke: "var(--line)",
                           strokeWidth: isRoot ? 2 : 1,
                         }}
-                        filter={isHighlighted ? "url(#nodeGlow)" : undefined}
                       />
 
                       {/* Inner highlight for root nodes */}
@@ -1083,15 +950,17 @@ export default function RootNetworkGraph({
                       {labelVisible && (
                         <text
                           className="node-label arabic-text"
-                          y={node.radius + 16}
                           textAnchor="middle"
                           paintOrder="stroke"
                           stroke="var(--bg-0)"
                           strokeWidth={3}
                           strokeLinejoin="round"
                           style={{
-                            opacity: isHighlighted ? 1 : 0.7,
-                            fontSize: isRoot ? "14px" : "11px",
+                            opacity: 1,
+                            fontSize: `calc(${isRoot ? ROOT_LABEL_PX : LEMMA_LABEL_PX} * var(--label-unit, 1px))`,
+                            transform: formsBelow.has(node.id)
+                              ? `translateY(calc(${-node.radius - (isHighlighted ? 8 : 2)}px - ${ROOT_LABEL_PX * 0.4} * var(--label-unit, 1px)))`
+                              : `translateY(calc(${node.radius + (isRoot && isHighlighted ? 6 : 0)}px + ${isRoot ? ROOT_LABEL_PX : LEMMA_LABEL_PX} * var(--label-unit, 1px)))`,
                             fontWeight: isRoot ? 600 : 400,
                             fill: "var(--ink)",
                           }}
@@ -1105,8 +974,28 @@ export default function RootNetworkGraph({
               </motion.g>
             </g>
           </svg>
-        )}
       </div>
+
+      {rootIsMissing && highlightRoot && selectedSurahId && (
+        <p
+          role="status"
+          style={{
+            position: "absolute",
+            zIndex: 2,
+            bottom: `calc(100% - ${area.y + area.height - 8}px)`,
+            left: area.x,
+            width: area.width,
+            margin: 0,
+            paddingInline: 16,
+            textAlign: "center",
+            fontSize: "0.85rem",
+            color: "var(--ink-secondary)",
+            pointerEvents: "none",
+          }}
+        >
+          {tf("notInSurah", { root: highlightRoot, surah: surahDisplayName(selectedSurahId, locale) })}
+        </p>
+      )}
 
       {/* Focused-entry escalation: always-visible affordance to the next
           cognitive level (the full field), independent of whether the left
@@ -1119,9 +1008,10 @@ export default function RootNetworkGraph({
           data-testid="root-network-focus-expand-pill"
           onClick={() => setFocusExpanded(true)}
           style={{
-            position: "fixed",
-            bottom: 150,
-            left: "50%",
+            position: "absolute",
+            top: area.y + area.height - EXPAND_PILL_SPACE + 4,
+            whiteSpace: "nowrap",
+            left: area.x + area.width / 2,
             transform: "translateX(-50%)",
             zIndex: 30,
             display: "inline-flex",
@@ -1148,7 +1038,7 @@ export default function RootNetworkGraph({
         </button>
       )}
 
-      {isMounted && typeof document !== 'undefined' && document.getElementById('viz-sidebar-portal') && createPortal(
+      {portalTarget && createPortal(
         <div className="viz-left-stack">
           <div className="viz-left-panel viz-zoom-panel">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -1300,7 +1190,7 @@ export default function RootNetworkGraph({
             </div>
           </div>
         </div>,
-        document.getElementById('viz-sidebar-portal')!
+        portalTarget
       )}
     </section>
   );

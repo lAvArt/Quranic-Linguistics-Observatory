@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 
 export default function NotFound() {
   const t = useTranslations("NotFound");
@@ -33,7 +33,7 @@ export default function NotFound() {
           text-align: center;
           max-width: 480px;
           padding: 3rem 2rem;
-          border-radius: 18px;
+          border-radius: 16px;
           background: var(--panel, rgba(255, 255, 255, 0.78));
           border: 1px solid var(--line, rgba(31, 28, 25, 0.12));
           backdrop-filter: blur(12px);
@@ -65,7 +65,7 @@ export default function NotFound() {
         .notfound-btn {
           display: inline-block;
           padding: 0.6rem 1.6rem;
-          border-radius: 99px;
+          border-radius: 10px;
           font-size: 0.9rem;
           font-weight: 600;
           text-decoration: none;

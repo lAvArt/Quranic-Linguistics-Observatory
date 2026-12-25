@@ -1,0 +1,156 @@
+{
+ "id": "fx-traveller",
+ "ar": "مسافر مختلق",
+ "en": "Invented Traveller",
+ "born": 120,
+ "died": 180,
+ "about": {
+  "ar": "شخص مختلق.",
+  "en": "An invented person."
+ },
+ "stops": [
+  {
+   "place": "fx-a",
+   "look": "citadel",
+   "year": 120,
+   "title": {
+    "ar": "محطة 1",
+    "en": "Stop 1"
+   },
+   "text": {
+    "ar": "وصف مختلق.",
+    "en": "Invented text."
+   },
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-1"
+    }
+   ],
+   "people": [
+    {
+     "id": "fx-1",
+     "ar": "فلان الأول",
+     "en": "First Person",
+     "died": 160,
+     "home": null,
+     "relation": "teacher",
+     "placeStated": true,
+     "quote": {
+      "ar": "نص مختلق للاختبار",
+      "entry": "fx-v01-1"
+     },
+     "about": {
+      "ar": null,
+      "en": null
+     },
+     "towns": [
+      "fx-a",
+      "fx-c"
+     ]
+    }
+   ],
+   "leg": null
+  },
+  {
+   "place": "fx-b",
+   "look": "town",
+   "year": null,
+   "title": {
+    "ar": "محطة 2",
+    "en": "Stop 2"
+   },
+   "text": {
+    "ar": "وصف مختلق.",
+    "en": "Invented text."
+   },
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-1"
+    }
+   ],
+   "people": [
+    {
+     "id": "fx-2",
+     "ar": "فلان الثاني",
+     "en": "Second Person",
+     "died": 150,
+     "home": null,
+     "relation": "teacher",
+     "placeStated": true,
+     "quote": {
+      "ar": "نص مختلق للاختبار",
+      "entry": "fx-v01-2"
+     },
+     "about": {
+      "ar": null,
+      "en": null
+     },
+     "towns": []
+    }
+   ],
+   "leg": {
+    "km": 300,
+    "line": [
+     3000,
+     650,
+     2850,
+     700,
+     2700,
+     760
+    ]
+   }
+  },
+  {
+   "place": "fx-c",
+   "look": "round",
+   "year": 175,
+   "title": {
+    "ar": "محطة 3",
+    "en": "Stop 3"
+   },
+   "text": {
+    "ar": "وصف مختلق.",
+    "en": "Invented text."
+   },
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-1"
+    }
+   ],
+   "people": [
+    {
+     "id": "fx-3",
+     "ar": "فلان الثالث",
+     "en": "Third Person",
+     "died": 190,
+     "home": null,
+     "relation": "teacher",
+     "placeStated": true,
+     "quote": {
+      "ar": "نص مختلق للاختبار",
+      "entry": "fx-v01-3"
+     },
+     "about": {
+      "ar": null,
+      "en": null
+     },
+     "towns": []
+    }
+   ],
+   "leg": {
+    "km": 420,
+    "line": [
+     2700,
+     760,
+     2500,
+     820,
+     2380,
+     900
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,588 @@
+.mhome {
+  /* ── Component palette ─────────────────────────────────────────────
+     Scoped custom properties; the defaults below are the dark
+     "slate-teal" values (must stay pixel-identical to the original
+     hardcoded palette). A light "reading mode" override follows.
+     POS / root hues stay fixed in both themes: color is data. */
+  --mh-canvas: #0E161A;
+  --mh-panel: #142026;
+  --mh-panel-rgb: 20, 32, 38;
+  --mh-raised: #1C2A31;
+  --mh-card-rgb: 28, 42, 49;
+  --mh-hairline: rgba(198, 222, 230, 0.08);
+  --mh-hairline-soft: rgba(198, 222, 230, 0.07);
+  --mh-hairline-strong: rgba(198, 222, 230, 0.14);
+  --mh-search-border: rgba(251, 234, 210, 0.18);
+  --mh-ink: #ECE4D8;
+  --mh-ink-rgb: 236, 228, 216;
+  --mh-ink-72: rgba(236, 228, 216, 0.7);
+  --mh-ink-55: rgba(236, 228, 216, 0.55);
+  --mh-ink-hi: #FBEAD2;
+  --mh-ink-hi-rgb: 251, 234, 210;
+  --mh-accent: #f0b074;
+  --mh-accent-rgb: 232, 146, 74;
+  --mh-accent-soft: rgba(232, 146, 74, 0.08);
+  --mh-accent-border: rgba(232, 146, 74, 0.4);
+  --mh-cta-bg: #E8924A;
+  --mh-cta-ink: #2A1606;
+  --mh-shadow-strong: rgba(0, 0, 0, 0.45);
+
+  position: fixed;
+  inset: 0;
+  background: var(--mh-canvas);
+  color: var(--mh-ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: var(--bottom-bar-h);
+  scroll-padding-top: var(--header-h);
+}
+/* Light "reading mode" — Observatory V3 parchment palette. */
+[data-theme="light"] .mhome {
+  --mh-canvas: #F7F3EA;
+  --mh-panel: #FFFFFF;
+  --mh-panel-rgb: 255, 255, 255;
+  --mh-raised: #EFE6D6;
+  --mh-card-rgb: 255, 255, 255;
+  --mh-hairline: rgba(31, 28, 25, 0.12);
+  --mh-hairline-soft: rgba(31, 28, 25, 0.1);
+  --mh-hairline-strong: rgba(31, 28, 25, 0.18);
+  --mh-search-border: rgba(31, 28, 25, 0.16);
+  --mh-ink: #1F1C19;
+  --mh-ink-rgb: 31, 28, 25;
+  --mh-ink-72: rgba(31, 28, 25, 0.7);
+  --mh-ink-55: rgba(31, 28, 25, 0.55);
+  --mh-ink-hi: #1F1C19;
+  --mh-ink-hi-rgb: 31, 28, 25;
+  --mh-accent: var(--accent);
+  --mh-accent-rgb: 15, 118, 110;
+  --mh-accent-soft: rgba(15, 118, 110, 0.1);
+  --mh-accent-border: rgba(15, 118, 110, 0.45);
+  --mh-cta-bg: var(--accent);
+  --mh-cta-ink: var(--accent-ink);
+  --mh-shadow-strong: rgba(31, 28, 25, 0.14);
+}
+/* Root/POS "data colors" (rootColor()/POS_COLOR) are tuned for the dark
+   slate-teal canvas and fall below text contrast on parchment (e.g. amber
+   #E8924A ≈ 2.2:1). A brightness/saturate filter darkens the rendered
+   glyphs enough to read while preserving each color's hue — "color is
+   data" still holds, only luminance shifts. Two strengths: large display
+   glyphs only need to clear the 3:1 large-text minimum; small labels and
+   counts must clear the stricter 4.5:1 body-text minimum, so they get a
+   deeper filter. Graphics (bars, dots, chip fills) are untouched — this
+   only ever targets colored TEXT. */
+[data-theme="light"] .mhome .mhome-ident-ar,
+[data-theme="light"] .mhome .mhome-verse-hl {
+  filter: brightness(0.62) saturate(1.15);
+}
+[data-theme="light"] .mhome .mhome-top-c,
+[data-theme="light"] .mhome .mhome-chooser-count,
+[data-theme="light"] .mhome .mhome-strip-tip-count {
+  filter: brightness(0.5) saturate(1.15);
+}
+.mhome-atmos {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Single centred breath. The second radial at 50% 102% put a glow under
+     the fold that read as a smear along the bottom edge. */
+  background:
+    radial-gradient(50% 56% at 50% 44%, rgba(var(--mh-accent-rgb), 0.06), transparent 60%);
+  transition: background 0.5s ease;
+}
+.mhome.has-result .mhome-atmos {
+  background: radial-gradient(48% 50% at 50% 26%, rgba(var(--mh-accent-rgb), 0.06), transparent 60%);
+}
+
+/* Idle: the ayah, what the page is for, the box. Once the box holds text the
+   intro gives up its height and the box rides up to just under the header;
+   position is binary, not per-letter, and lingers a moment after clearing. */
+.mhome-stack {
+  position: relative; z-index: 2;
+  width: min(680px, calc(100vw - 48px));
+  margin: 0 auto;
+  min-height: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  /* The floor keeps the ayah clear of the header on a short window. */
+  padding: max(18vh, calc(var(--header-h) + 36px)) 0 28px;
+  transition: padding-top 0.45s cubic-bezier(0.33, 0, 0.15, 1);
+}
+.mhome-stack.is-active { padding-top: calc(var(--header-h) + 32px); }
+
+/* Animating a grid row from 1fr to 0fr is what lets a block of unknown height
+   close smoothly and take no room once closed. */
+.mhome-intro {
+  display: grid; grid-template-rows: 1fr; text-align: center;
+  transition: grid-template-rows 0.45s cubic-bezier(0.33, 0, 0.15, 1), opacity 0.25s ease;
+}
+.mhome-intro-in { min-height: 0; overflow: hidden; }
+.mhome-stack.is-active .mhome-intro { grid-template-rows: 0fr; opacity: 0; }
+.mhome-headline {
+  /* Amiri: this is Quranic text (41:3) with Uthmani marks — needs an Arabic
+     typeface with full diacritic support, generous line-height so stacked
+     marks never clip. */
+  font-family: 'Amiri', var(--font-arabic, serif);
+  font-weight: 400; font-size: clamp(26px, 3.4vw, 38px);
+  line-height: 1.9; letter-spacing: 0; color: var(--mh-ink); margin: 0; text-wrap: balance;
+}
+.mhome .mhome-headline-ref { margin: 0; font: 400 14px/1.6 var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.62); }
+.mhome-purpose { margin: 22px 0 24px; font: 500 18px/1.5 var(--font-sans), sans-serif; color: var(--mh-ink); text-wrap: balance; }
+
+.mhome-search {
+  width: 100%;
+  display: flex; align-items: center; gap: 14px; height: 64px;
+  padding-block: 0; padding-inline: 22px 8px;
+  background: var(--mh-raised); border: 1px solid var(--mh-search-border); border-radius: 16px;
+  transition: border-color 0.25s ease;
+}
+.mhome-search:focus-within {
+  border-color: rgba(var(--mh-accent-rgb), 0.6);
+}
+.mhome-search-icon { flex: 0 0 auto; color: rgba(var(--mh-ink-hi-rgb), 0.7); }
+.mhome-search input {
+  flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none;
+  color: var(--mh-ink); font: 400 20px var(--font-sans), sans-serif; text-overflow: ellipsis;
+}
+.mhome-search input::placeholder { color: rgba(var(--mh-ink-rgb), 0.6); }
+.mhome-submit {
+  flex: none; height: 48px; min-width: 76px; padding: 0 18px; border: none; border-radius: 10px; cursor: pointer;
+  background: var(--mh-cta-bg); color: var(--mh-cta-ink); font: 600 16px var(--font-sans), sans-serif;
+  transition: filter 0.15s;
+}
+.mhome-submit:hover { filter: brightness(1.06); }
+.mhome-submit:focus-visible { outline: 2px solid var(--mh-ink); outline-offset: 2px; }
+.mhome-matched {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px;
+  font: 500 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.5);
+}
+.mhome-match-dot { width: 6px; height: 6px; border-radius: 999px; }
+
+.mhome-reveal { width: 100%; margin-top: 20px; }
+
+/* resting */
+.mhome-resting { display: flex; flex-direction: column; align-items: stretch; gap: 10px; animation: mhfade 0.4s ease; }
+.mhome-try { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.mhome .mhome-try-lab { font: 500 14px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.62); margin-inline-end: 4px; }
+.mhome-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 10px;
+  background: rgba(var(--mh-ink-rgb), 0.03); border: 1px solid var(--mh-hairline-strong);
+  font: 500 16px var(--font-sans), sans-serif; color: var(--mh-ink);
+  cursor: pointer; transition: border-color 0.15s, background 0.15s;
+}
+.mhome-chip:hover { border-color: var(--mh-accent-border); background: rgba(var(--mh-accent-rgb), 0.06); }
+.mhome-chip-ar { font-family: 'Amiri', serif; font-size: 18px; line-height: 1.4; }
+.mhome .mhome-chip-gloss { font-size: 14px; font-weight: 400; color: rgba(var(--mh-ink-rgb), 0.62); }
+.mhome-today {
+  align-self: center; min-height: 44px; padding: 0 12px; background: none; border: none; cursor: pointer;
+  font: 400 16px/1.6 var(--font-sans), sans-serif; color: var(--mh-ink-72);
+}
+.mhome-today:hover { color: var(--mh-ink); text-decoration: underline; text-decoration-color: var(--mh-accent); text-underline-offset: 6px; }
+/* The two classes are needed: globals.css colours every span in the dark theme
+   at a specificity a single class loses to. */
+.mhome .mhome-today-ar { font-family: 'Amiri', serif; font-size: 19px; color: var(--mh-accent); margin-inline: 3px; }
+.mhome-ways {
+  display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 18px;
+  border-block: 1px solid var(--mh-hairline-strong);
+}
+.mhome-ways a {
+  display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 12px;
+  font: 500 16px var(--font-sans), sans-serif; color: var(--mh-ink); text-decoration: none; text-align: center;
+  transition: color 0.15s;
+}
+.mhome-ways a + a { border-inline-start: 1px solid var(--mh-hairline-strong); }
+.mhome-ways a:hover { color: var(--mh-accent); }
+.mhome-chip:focus-visible, .mhome-today:focus-visible, .mhome-ways a:focus-visible,
+.mhome-all:focus-visible, .mhome-retry:focus-visible, .mhome-credit:focus-visible {
+  outline: 2px solid var(--mh-accent); outline-offset: 2px;
+}
+
+/* Closes the column, in the flow: pinned to the window it was printed over
+   whatever had scrolled beneath it. */
+.mhome-credit {
+  align-self: center; margin-top: auto; padding-top: 32px;
+  font: 500 12px var(--font-sans), sans-serif; text-align: center;
+  color: rgba(var(--mh-ink-rgb), 0.62); text-decoration: none;
+}
+.mhome-credit:hover { color: var(--mh-ink); }
+
+/* verse carousel — one ayah at a time, auto-advancing, dots + swipe */
+.mhome-carousel { display: flex; flex-direction: column; gap: 15px; }
+.mhome-carousel-viewport { position: relative; overflow: hidden; }
+.mhome-verse {
+  width: 100%; height: 190px; text-align: start; cursor: pointer;
+  display: grid; grid-template-rows: 1fr auto; gap: 14px;
+  padding: 20px 22px; border-radius: 16px;
+  background: rgba(var(--mh-card-rgb), 0.5); border: 1px solid var(--mh-hairline);
+  transition: border-color 0.18s, background 0.18s;
+}
+.mhome-verse:hover { border-color: var(--mh-accent-border); background: rgba(var(--mh-card-rgb), 0.8); }
+.mhome-verse.is-next { animation: mhSlideNext 0.42s cubic-bezier(0.16,1,0.3,1); }
+.mhome-verse.is-prev { animation: mhSlidePrev 0.42s cubic-bezier(0.16,1,0.3,1); }
+.mhome-verse-ar {
+  margin: 0; align-self: center;
+  font-family: 'Amiri', serif; font-size: 20px; line-height: 1.85; color: rgba(var(--mh-ink-rgb), 0.85);
+  /* 3 lines × 37px fits the card's 117px text area — clamp matches what
+     actually fits, so long verses ellipsize instead of clipping mid-line. */
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mhome-verse-hl { font-weight: 700; }
+.mhome-verse-ref { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mhome-verse-name { font: 500 14px var(--font-sans), sans-serif; color: var(--mh-ink); }
+.mhome-verse-num { font: 500 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.4); font-variant-numeric: tabular-nums; }
+
+.mhome-nav-row { display: flex; justify-content: center; align-items: center; min-height: 8px; }
+.mhome-dots { display: flex; justify-content: center; }
+/* The dot is drawn inside its button: six pixels to look at, a thumb's width
+   to press. The current one takes its colour from the button's own colour. */
+.mhome-dot {
+  width: 26px; height: 44px; padding: 0; border: none; background: none; cursor: pointer;
+  display: grid; place-items: center; color: rgba(var(--mh-ink-rgb), 0.3);
+}
+.mhome-dot::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; transition: width 0.22s; }
+.mhome-dot.is-active::before { width: 22px; }
+
+/* Carousel arrows. Inside the viewport because it clips (overflow: hidden),
+   so a negative offset would simply disappear. Logical insets, not left/right
+   — Lightning CSS compiles logical props behind :lang() at a specificity a
+   physical override cannot beat, so mixing the two loses silently in RTL. */
+.mhome-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  display: none; place-items: center; width: 34px; height: 34px; padding: 0;
+  border-radius: 999px; cursor: pointer;
+  background: rgba(var(--mh-card-rgb), 0.82);
+  border: 1px solid var(--mh-hairline-soft);
+  color: rgba(var(--mh-ink-rgb), 0.6);
+  opacity: 0; transition: opacity 0.18s, color 0.18s, border-color 0.18s, background 0.18s;
+}
+.mhome-nav-back { inset-inline-start: 10px; }
+.mhome-nav-fwd { inset-inline-end: 10px; }
+.mhome-nav:hover { color: var(--mh-ink); border-color: var(--mh-accent-border); background: rgba(var(--mh-card-rgb), 0.95); }
+/* Quiet until wanted — but never hidden from keyboard users, and always shown
+   on a device that cannot hover. */
+.mhome-carousel:hover .mhome-nav,
+.mhome-carousel:focus-within .mhome-nav { opacity: 1; }
+.mhome-nav:focus-visible { opacity: 1; }
+@media (hover: none) { .mhome-nav { opacity: 1; } }
+
+/* The carousel is focusable (see the tabIndex comment), so it needs a ring
+   that reads as intentional rather than the browser's default rectangle. */
+.mhome-carousel:focus { outline: none; }
+.mhome-carousel:focus-visible {
+  outline: 2px solid var(--mh-accent-border);
+  outline-offset: 5px;
+  border-radius: 18px;
+}
+
+.mhome-nav-count {
+  display: none; font: 500 12px var(--font-sans), sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--mh-ink-rgb), 0.42);
+}
+
+/* The swap the desktop ask is about: arrows + counter take over from the dot
+   row, which stays the touch affordance below the same 640px breakpoint the
+   rest of this component uses (NARROW_QUERY). */
+@media (min-width: 641px) {
+  .mhome-nav { display: grid; }
+  .mhome-dots { display: none; }
+  .mhome-nav-count { display: inline; }
+  /* Keep the ayah clear of the arrow targets. Symmetric, so physical padding
+     is direction-agnostic here and sidesteps the logical-prop trap above. */
+  .mhome-verse { padding: 20px 54px; }
+}
+
+@keyframes mhSlideNext { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+@keyframes mhSlidePrev { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
+/* In RTL, "next" enters from the left (reading direction is mirrored). */
+[dir="rtl"] .mhome-verse.is-next { animation-name: mhSlidePrev; }
+[dir="rtl"] .mhome-verse.is-prev { animation-name: mhSlideNext; }
+
+/* result verse carousel (ayahs containing the searched word) */
+/* correlation (pair) search */
+.mhome-pair-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 10px; cursor: pointer;
+  display: grid; place-items: center; font-size: 16px;
+  background: transparent; border: 1px solid var(--mh-hairline-soft);
+  color: rgba(var(--mh-ink-rgb), 0.55);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.mhome-pair-btn:hover, .mhome-pair-btn.is-on {
+  color: var(--mh-ink); border-color: var(--mh-accent-border);
+  background: rgba(var(--mh-card-rgb), 0.7);
+}
+.mhome-pair { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+/* Visually SECONDARY: narrower than the main bar and inset under it, so the
+   hierarchy reads at a glance instead of presenting two equal search bars. */
+.mhome-pair-bar {
+  width: min(560px, 92%); margin-inline: auto;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 16px; border-radius: 10px;
+  background: rgba(var(--mh-card-rgb), 0.55); border: 1px solid var(--mh-hairline);
+}
+.mhome-pair-bar input {
+  flex: 1; min-width: 0; background: none; border: none; outline: none;
+  font: 500 16px var(--font-sans), sans-serif; color: var(--mh-ink);
+}
+.mhome-pair-bar input::placeholder { color: rgba(var(--mh-ink-rgb), 0.38); }
+.mhome-pair-x {
+  flex: none; width: 24px; height: 24px; border-radius: 999px; cursor: pointer;
+  background: transparent; border: none; color: rgba(var(--mh-ink-rgb), 0.5); font-size: 16px;
+}
+.mhome-pair-x:hover { color: var(--mh-ink); }
+.mhome-pair-note { margin: 0; font: 400 14px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.65); }
+.mhome-pair-notewrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mhome-pair-with {
+  margin-inline-start: 10px; padding: 2px 10px; border-radius: 10px;
+  font-size: 16px; border: 1px solid var(--mh-accent-border); color: var(--mh-ink);
+  background: rgba(var(--mh-card-rgb), 0.6); cursor: pointer;
+}
+.mhome-pair-with:hover { background: rgba(var(--mh-card-rgb), 0.9); }
+.mhome-pair-windows { justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mhome-pair-span { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 6px; }
+.mhome-pair-span-n {
+  min-width: 42px; text-align: center; font: 600 14px var(--font-sans), sans-serif;
+  font-variant-numeric: tabular-nums; color: var(--mh-ink);
+}
+.mhome-pair-span .control-pill-btn:disabled { opacity: 0.35; cursor: default; }
+/* The whole card announces its scope: an accent edge band on the reading
+   side, so pair-scoped numbers can never pass for global ones even in a
+   crop that loses the chip and the note line. */
+.mhome-result.is-paired {
+  border-inline-start: 3px solid var(--mh-accent-border);
+  padding-inline-start: 16px;
+  border-radius: 4px;
+}
+
+.mhome-rv { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+.mhome-rv-lab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.mhome-rv-hint { text-align: center; font: 500 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.62); }
+.mhome-rv-open {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border-radius: 16px;
+  background: rgba(var(--mh-panel-rgb), 0.92); border: 1px solid var(--mh-hairline); animation: mhfade 0.3s ease;
+}
+.mhome-rv-list { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; padding-inline-end: 4px; }
+.mhome-rv-row {
+  text-align: start; cursor: pointer; display: grid; grid-template-rows: auto auto; gap: 8px;
+  padding: 14px 16px; border-radius: 10px; background: rgba(var(--mh-card-rgb), 0.5);
+  border: 1px solid var(--mh-hairline); transition: border-color 0.16s, background 0.16s;
+}
+.mhome-rv-row:hover { border-color: var(--mh-accent-border); background: rgba(var(--mh-card-rgb), 0.85); }
+.mhome-rv-ar {
+  margin: 0; font-family: 'Amiri', serif; font-size: 18px; line-height: 1.8; color: rgba(var(--mh-ink-rgb), 0.85);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mhome-rv-ref { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mhome-rv-more {
+  cursor: pointer; text-align: center; padding: 12px 16px; border-radius: 10px; text-decoration: none;
+  border: 1px dashed var(--mh-accent-border); background: transparent; color: var(--mh-accent);
+  font: 600 14px var(--font-sans), sans-serif; transition: background 0.16s, border-color 0.16s;
+}
+.mhome-rv-more:hover { background: rgba(var(--mh-card-rgb), 0.6); border-color: var(--mh-accent); }
+
+.mhome-bd-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.mhome-bd-eyebrow { font: 600 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.5); }
+.mhome-bd-close { background: none; border: none; color: rgba(var(--mh-ink-rgb), 0.5); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px; transition: color 0.15s; }
+.mhome-bd-close:hover { color: var(--mh-ink); }
+
+/* no match */
+.mhome-nomatch { text-align: center; animation: mhfade 0.3s ease; }
+.mhome-nomatch p { font: 500 18px var(--font-sans), sans-serif; color: var(--mh-ink); margin: 14px 0 20px; overflow-wrap: anywhere; }
+.mhome-loading { margin: 14px 0; text-align: center; font: 400 16px var(--font-sans), sans-serif; color: var(--mh-ink-72); }
+.mhome-retry {
+  min-height: 44px; padding: 0 18px; border-radius: 10px; cursor: pointer;
+  background: var(--mh-raised); border: 1px solid var(--mh-accent-border); color: var(--mh-ink);
+  font: 600 14px var(--font-sans), sans-serif;
+}
+.mhome-all {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12px;
+  font: 600 14px var(--font-sans), sans-serif; color: var(--mh-accent); text-underline-offset: 5px;
+}
+
+/* result chooser (disambiguation) */
+.mhome-chooser { display: flex; flex-direction: column; gap: 12px; animation: mhfade 0.4s ease; }
+.mhome-chooser-lab { font: 600 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.5); }
+.mhome-chooser-list { display: flex; flex-direction: column; gap: 8px; }
+.mhome-chooser-row {
+  display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 14px;
+  padding: 15px 18px; border-radius: 10px; cursor: pointer; text-align: start;
+  background: rgba(var(--mh-card-rgb), 0.5); border: 1px solid var(--mh-hairline);
+  transition: border-color 0.16s, background 0.16s, transform 0.16s;
+}
+.mhome-chooser-row:focus-visible { outline: 2px solid var(--mh-accent); outline-offset: 2px; }
+.mhome-chooser-row:hover { border-color: var(--mh-accent-border); background: rgba(var(--mh-card-rgb), 0.85); }
+[dir="ltr"] .mhome-chooser-row:hover { transform: translateX(2px); }
+[dir="rtl"] .mhome-chooser-row:hover { transform: translateX(-2px); }
+.mhome-chooser-dot { width: 9px; height: 9px; border-radius: 999px; }
+.mhome-chooser-ar { font-family: 'Amiri', serif; font-size: 22px; color: var(--mh-ink); }
+.mhome-chooser-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mhome-chooser-kind { font: 600 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.4); }
+.mhome-chooser-meta > span:last-child { font: 500 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mhome-chooser-count { font: 600 16px var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mhome-chooser-x { font-size: 12px; opacity: 0.6; margin-inline-start: 1px; }
+
+/* result */
+.mhome-result { animation: mhfade 0.4s ease; }
+/* Focused from script only, to hand over from the list it replaced. */
+.mhome-result:focus { outline: none; }
+.mhome-back {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-block: -10px 4px;
+  background: none; border: none; padding: 0; cursor: pointer;
+  font: 500 12px var(--font-sans), sans-serif; color: var(--mh-ink-55);
+  transition: color 0.15s;
+}
+.mhome-back:hover { color: var(--mh-ink); }
+[dir="rtl"] .mhome-back svg { transform: scaleX(-1); }
+.mhome .mhome-arrow { display: inline-block; color: inherit; }
+[dir="rtl"] .mhome-arrow { transform: scaleX(-1); }
+.mhome-result-head { display: flex; align-items: flex-end; gap: 24px; }
+.mhome-count {
+  font-family: var(--font-display), serif; font-weight: 300; font-size: clamp(58px, 9vw, 92px);
+  line-height: 0.82; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  color: var(--mh-ink-hi);
+}
+.mhome-count-lab { padding-bottom: 9px; }
+.mhome-occ { font: 500 14px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.6); }
+.mhome-ident { display: flex; align-items: center; gap: 9px; margin-top: 8px; flex-wrap: wrap; }
+.mhome-ident-ar { font-family: 'Amiri', serif; font-size: 26px; }
+.mhome-ident-tr { font: 400 14px var(--font-sans), sans-serif; color: var(--mh-ink); }
+.mhome-ident-gl { font: 400 14px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.5); }
+.mhome-dict { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.mhome-dict-badge {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--mh-hairline); background: rgba(var(--mh-card-rgb), 0.5);
+  font: 500 14px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.6);
+  text-decoration: none; transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.mhome-dict-badge:hover { color: var(--mh-ink); border-color: var(--mh-accent-border); background: rgba(var(--mh-card-rgb), 0.85); }
+.mhome-dict-badge svg { opacity: 0.7; }
+
+/* exact-match drill-down: root → word (lemma) → exact form */
+.mhome-drill { display: flex; gap: 8px; margin-top: 18px; }
+.mhome-drill-tab {
+  flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 9px 10px; border-radius: 10px; cursor: pointer;
+  background: rgba(var(--mh-card-rgb), 0.45); border: 1px solid var(--mh-hairline-soft);
+  color: rgba(var(--mh-ink-rgb), 0.6); transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.mhome-drill-tab:hover:not(:disabled) { border-color: var(--mh-accent-border); color: var(--mh-ink); }
+.mhome-drill-tab.is-active { background: rgba(var(--mh-card-rgb), 0.85); }
+.mhome-drill-tab:disabled { opacity: 0.4; cursor: not-allowed; }
+.mhome-drill-lab { font: 600 12px var(--font-sans), sans-serif; }
+.mhome-drill-n { font: 600 16px var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; color: var(--mh-ink); }
+.mhome-drill-tab:not(.is-active) .mhome-drill-n { color: rgba(var(--mh-ink-rgb), 0.6); }
+.mhome-drill-hint { margin-top: 8px; font: 400 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.55); }
+
+/* occurrence stats — proper tiles, not cramped text */
+.mhome-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 19px; }
+.mhome-stat {
+  display: flex; flex-direction: column; gap: 6px; padding: 15px 16px; border-radius: 10px;
+  background: rgba(var(--mh-card-rgb), 0.45); border: 1px solid var(--mh-hairline-soft);
+}
+.mhome-stat-n {
+  font-family: var(--font-display), serif; font-weight: 400; font-size: 30px; line-height: 1; color: var(--mh-ink);
+  font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
+}
+.mhome-stat-of { font-family: var(--font-sans), sans-serif; font-size: 16px; color: rgba(var(--mh-ink-rgb), 0.38); letter-spacing: 0; }
+.mhome-stat-ref { font-size: 20px; line-height: 1.15; }
+.mhome-stat-l {
+  font: 600 12px var(--font-sans), sans-serif;
+  color: rgba(var(--mh-ink-rgb), 0.5);
+}
+@media (max-width: 640px) {
+  .mhome-stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+.mhome-where { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 8px; }
+.mhome-where-lab { font: 600 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.5); }
+.mhome-where-of { font: 500 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.4); }
+.mhome-ticks { display: flex; justify-content: space-between; margin-top: 7px; font: 500 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.32); }
+
+/* distribution strip hover tooltip — lives in reserved space above the bars
+   so it never covers the section label or the chart itself */
+.mhome-strip { position: relative; padding-top: 29px; }
+.mhome-strip-tip {
+  position: absolute; top: 0; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; white-space: nowrap; pointer-events: none; z-index: 6;
+  padding: 5px 11px; border-radius: 9px; background: var(--mh-raised); border: 1px solid var(--mh-hairline-strong);
+  box-shadow: 0 8px 24px var(--mh-shadow-strong);
+  animation: mhfade 0.15s ease;
+}
+.mhome-strip-tip-name { font: 500 12px var(--font-sans), sans-serif; color: var(--mh-ink); }
+.mhome-strip-tip-count { font: 600 12px var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; }
+
+.mhome-top { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.mhome-top-chip { display: flex; align-items: center; gap: 10px; padding: 8px 13px; border-radius: 10px; background: var(--mh-raised); border: 1px solid var(--mh-hairline); transition: background 0.2s, border-color 0.2s; }
+.mhome-top-chip.is-active { background: rgba(var(--mh-card-rgb), 0.9); }
+.mhome-top-name { font: 500 14px var(--font-sans), sans-serif; color: var(--mh-ink); white-space: nowrap; }
+.mhome-top-bar { width: 40px; height: 4px; border-radius: 999px; background: var(--mh-hairline); overflow: hidden; display: block; flex: 0 0 auto; }
+.mhome-top-bar span { display: block; height: 100%; border-radius: 999px; }
+.mhome-top-c { font: 600 12px var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; }
+.mhome-top-ref { font: 500 12px var(--font-sans), sans-serif; color: rgba(var(--mh-ink-rgb), 0.5); font-variant-numeric: tabular-nums; }
+
+.mhome-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 22px; }
+.mhome-ctas-sub { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.mhome-cta-p {
+  text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 48px; padding: 0 28px;
+  border: none; border-radius: 10px; background: var(--mh-cta-bg); color: var(--mh-cta-ink); font: 600 14px var(--font-sans), sans-serif;
+  cursor: pointer; transition: filter 0.15s;
+}
+.mhome-cta-p:hover { filter: brightness(1.06); }
+.mhome-cta-p:focus-visible, .mhome-cta-s:focus-visible { outline: 2px solid var(--mh-ink); outline-offset: 2px; }
+.mhome-cta-s {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: none; cursor: pointer;
+  font: 500 14px var(--font-sans), sans-serif; color: var(--mh-ink-72);
+  text-decoration: underline; text-decoration-color: var(--mh-accent-border); text-underline-offset: 5px;
+}
+.mhome-cta-s:hover { color: var(--mh-ink); text-decoration-color: var(--mh-accent); }
+
+/* The verses arrive after the card. Their place is held, so the figures under
+   them do not jump down the page while someone is reading them. */
+.mhome-rv-wait, .mhome-rv-failed {
+  display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 22px;
+  border: 1px solid var(--mh-hairline); border-radius: 16px; font: 400 16px var(--font-sans), sans-serif; color: var(--mh-ink-72);
+}
+.mhome-rv-wait { min-height: 283px; }
+.mhome-rv-failed { padding: 16px 18px; }
+
+/* Curated Arabic glosses (ar locale, lib/data/rootGlossesAr.ts) render in
+   the Arabic type family, same as every other Arabic-script element on
+   this screen — layered after the *-gloss rules above so it wins the
+   font-family tie-break while keeping each site's own size/color/spacing. */
+.mhome-gloss-ar { font-family: 'Amiri', serif; }
+
+/* Set apart from the rules above because the CSS minifier moves the font
+   shorthand to the end of its rule, where it resets the numerals. */
+.mhome-verse-num, .mhome-nav-count, .mhome-pair-span-n, .mhome-chooser-count,
+.mhome-drill-n, .mhome-strip-tip-count, .mhome-top-c, .mhome-top-ref {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes mhfade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 640px) {
+  .mhome-stack { width: calc(100vw - 32px); padding-top: calc(var(--header-h) + 28px); }
+  .mhome-stack.is-active { padding-top: calc(var(--header-h) + 16px); }
+  .mhome-headline { font-size: 26px; }
+  .mhome-purpose { margin: 16px 0 20px; font-size: 17px; }
+  .mhome-search { height: 56px; gap: 8px; padding-inline: 16px 6px; }
+  .mhome-search input { font-size: 17px; }
+  .mhome-search input::placeholder { font-size: 16px; }
+  /* The button says what the box is for, and the card names what matched:
+     both of these only take room from the words being typed. */
+  .mhome-search-icon, .mhome-matched { display: none; }
+  .mhome-submit { height: 44px; min-width: 64px; padding: 0 14px; }
+  .mhome-rv-wait { min-height: 313px; }
+  .mhome-ways { grid-template-columns: 1fr; margin-top: 10px; }
+  .mhome-ways a { min-height: 48px; justify-content: flex-start; }
+  .mhome-ways a + a { border-inline-start: none; border-block-start: 1px solid var(--mh-hairline); }
+  .mhome-result-head { gap: 15px; }
+}
+@media (max-width: 380px) {
+  .mhome-search input::placeholder { font-size: 14px; }
+  .mhome-submit { padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mhome-resting, .mhome-chooser, .mhome-result, .mhome-nomatch, .mhome-verse, .mhome-rv-open, .mhome-strip-tip { animation: none; }
+  .mhome-atmos, .mhome-stack, .mhome-intro, .mhome-search, .mhome-dot::before { transition: none; }
+}

@@ -7,8 +7,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import type { CorpusToken, PartOfSpeech } from "@/lib/schema/types";
 import type { ExperienceLevel } from "@/lib/schema/experience";
 import { resolveVisualizationTheme } from "@/lib/schema/visualizationTypes";
+import type { Collocates } from "@/lib/viz/tableModel";
 import { useTranslations } from "next-intl";
+import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { getAyah } from "@/lib/corpus/corpusLoader";
+import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
 import {
     calculateRootFrequencies,
     getCollocations,
@@ -31,6 +34,8 @@ interface CollocationNetworkGraphProps {
     highlightRoot?: string | null;
     selectedSurahId?: number;
     theme?: "light" | "dark";
+    /** Hands up every collocate, including those beyond the drawn ones, for the table. */
+    onDataReady?: (collocates: Collocates) => void;
 }
 
 interface CollocationNode {
@@ -224,6 +229,7 @@ export default function CollocationNetworkGraph({
     highlightRoot,
     selectedSurahId: _selectedSurahId,
     theme = "dark",
+    onDataReady,
 }: CollocationNetworkGraphProps) {
     const t = useTranslations("Visualizations.CollocationNetwork");
     const ts = useTranslations("Visualizations.Shared");
@@ -239,6 +245,7 @@ export default function CollocationNetworkGraph({
     const [nodes, setNodes] = useState<CollocationNode[]>([]);
     const [links, setLinks] = useState<CollocationLink[]>([]);
     const [isMounted, setIsMounted] = useState(false);
+    const portalTarget = usePortalTarget("viz-sidebar-portal");
     const [isTouchPrimaryInput, setIsTouchPrimaryInput] = useState(false);
     const liveNodesRef = useRef<CollocationNode[]>([]);
 
@@ -441,10 +448,9 @@ export default function CollocationNetworkGraph({
         return getPairCooccurrence(targetTerm, pairTerm, tokens, { windowType, distance });
     }, [targetTerm, pairTerm, tokens, windowType, distance]);
 
-    const { initialNodes, initialLinks, totalCollocateCount } = useMemo(() => {
-        if (!targetTerm) return { initialNodes: [], initialLinks: [], totalCollocateCount: 0 };
-
-        const results = getCollocations(targetTerm, tokens, freqData, {
+    const results = useMemo(() => {
+        if (!targetTerm) return [];
+        return getCollocations(targetTerm, tokens, freqData, {
             windowType,
             distance,
             minFrequency,
@@ -454,6 +460,14 @@ export default function CollocationNetworkGraph({
             },
             pairTerm,
         });
+    }, [targetTerm, tokens, freqData, windowType, distance, minFrequency, groupBy, filterPos, pairTerm]);
+
+    useEffect(() => {
+        onDataReady?.({ groupBy: groupBy === "lemma" ? "lemma" : "root", rows: results });
+    }, [results, groupBy, onDataReady]);
+
+    const { initialNodes, initialLinks, totalCollocateCount } = useMemo(() => {
+        if (!targetTerm) return { initialNodes: [], initialLinks: [], totalCollocateCount: 0 };
         if (results.length === 0) return { initialNodes: [], initialLinks: [], totalCollocateCount: 0 };
 
         const topResults = results.slice(0, COLLOCATE_NODE_CAP);
@@ -564,7 +578,7 @@ export default function CollocationNetworkGraph({
         }
 
         return { initialNodes: nodesResult, initialLinks: linksResult, totalCollocateCount: results.length };
-    }, [targetTerm, tokens, freqData, windowType, distance, minFrequency, themeColors.accent, neonPalette, groupBy, filterPos, pairTerm, targetCount]);
+    }, [targetTerm, results, themeColors.accent, neonPalette, targetCount]);
 
     // Node cap is pre-existing (COLLOCATE_NODE_CAP); this only makes the
     // truncation visible instead of silent when more collocates exist than
@@ -719,17 +733,25 @@ export default function CollocationNetworkGraph({
                     .forceY<CollocationNode>((d) => centerY + Math.sin(d.anchorAngle) * d.anchorDistance)
                     .strength((d) => (d.type === "target" ? 1 : d.type === "collocate" ? 0.06 : 0.01))
             )
-            .alphaDecay(0.028);
+            .alphaDecay(0.028)
+            .stop();
+
+        // Settle before drawing. Each tick re-rendered some 800 elements, so
+        // the graph crawled into place for many seconds and any zoom during
+        // that time competed with it. After this only a drag moves nodes.
+        simulation.tick(Math.ceil(Math.log(simulation.alphaMin()) / Math.log(1 - simulation.alphaDecay())));
+        simulation.alpha(0);
 
         simulationRef.current = simulation;
         liveNodesRef.current = nodesCopy;
 
-        simulation.on("tick", () => {
+        const draw = () => {
             setNodes([...nodesCopy]);
             setLinks([...linksCopy]);
-        });
+        };
+        simulation.on("tick", draw);
+        draw();
 
-        simulation.alpha(1).restart();
         return () => {
             simulation.stop();
         };
@@ -759,10 +781,23 @@ export default function CollocationNetworkGraph({
         return () => { svg.on(".zoom", null); };
     }, [isMounted, dimensions]);
 
-    // Drag behavior
+    // Drag behavior. Keyed on which nodes exist: their positions change on
+    // every step of a drag, and rebinding then would cut the drag short.
+    const draggableIds = useMemo(
+        () => nodes.filter((node) => node.type === "collocate").map((node) => node.id).join("|"),
+        [nodes]
+    );
+    // Frame each new neighbourhood in the canvas the panels leave free.
     useEffect(() => {
-        if (!gRef.current || !simulationRef.current) return;
-        const simulation = simulationRef.current;
+        if (!draggableIds) return;
+        const frame = requestAnimationFrame(() =>
+            fitGraphToView(svgRef.current, gRef.current, zoomBehaviorRef.current, { padding: 0.96, duration: 0 })
+        );
+        return () => cancelAnimationFrame(frame);
+    }, [draggableIds, dimensions, isMounted]);
+
+    useEffect(() => {
+        if (!gRef.current) return;
         const g = d3.select(gRef.current);
 
         const dragBehavior = d3.drag<SVGGElement, unknown, { id?: string }>()
@@ -773,7 +808,7 @@ export default function CollocationNetworkGraph({
             })
             .clickDistance(isTouchPrimaryInput ? 10 : 2)
             .on("start", (event) => {
-                if (!event.active) simulation.alphaTarget(0.35).restart();
+                if (!event.active) simulationRef.current?.alphaTarget(0.35).restart();
                 const nodeId = event.subject?.id;
                 if (!nodeId) return;
                 const node = liveNodesRef.current.find((n) => n.id === nodeId);
@@ -786,7 +821,7 @@ export default function CollocationNetworkGraph({
                 if (node) { node.fx = event.x; node.fy = event.y; }
             })
             .on("end", (event) => {
-                if (!event.active) simulation.alphaTarget(0);
+                if (!event.active) simulationRef.current?.alphaTarget(0);
                 const nodeId = event.subject?.id;
                 if (!nodeId) return;
                 const node = liveNodesRef.current.find((n) => n.id === nodeId);
@@ -799,7 +834,7 @@ export default function CollocationNetworkGraph({
 
         g.selectAll<SVGGElement, unknown>(".cn-draggable").call(dragBehavior);
         return () => { g.selectAll<SVGGElement, unknown>(".cn-draggable").on(".drag", null); };
-    }, [nodes, isTouchPrimaryInput]);
+    }, [draggableIds, isTouchPrimaryInput]);
 
     const handleNodeMouseEnter = useCallback(
         (nodeId: string) => {
@@ -991,7 +1026,14 @@ export default function CollocationNetworkGraph({
                         style={{ width: "100%", height: "100%", cursor: "grab" }}
                     >
                         <defs>
-                            <radialGradient id={`${vizId}-canvasGlow`} cx="52%" cy="44%" r="64%">
+                            <radialGradient
+                                id={`${vizId}-canvasGlow`}
+                                gradientUnits="userSpaceOnUse"
+                                gradientTransform={`scale(${dimensions.width} ${dimensions.height})`}
+                                cx={0.52}
+                                cy={0.44}
+                                r={0.64}
+                            >
                                 <stop offset="0%" stopColor={canvasSurface.inner} stopOpacity="0.96" />
                                 <stop offset="42%" stopColor={canvasSurface.mid} stopOpacity="0.9" />
                                 <stop offset="100%" stopColor={canvasSurface.outer} stopOpacity="1" />
@@ -1003,14 +1045,6 @@ export default function CollocationNetworkGraph({
                                 <stop offset="100%" stopColor="transparent" />
                             </radialGradient>
 
-                            <filter id={`${vizId}-softGlow`} x="-90%" y="-90%" width="280%" height="280%">
-                                <feGaussianBlur stdDeviation="1.4" result="blurred" />
-                                <feMerge>
-                                    <feMergeNode in="blurred" />
-                                    <feMergeNode in="SourceGraphic" />
-                                </feMerge>
-                            </filter>
-
                             <filter id={`${vizId}-nodeGlow`} x="-120%" y="-120%" width="340%" height="340%">
                                 <feGaussianBlur stdDeviation="2" result="blurred" />
                                 <feMerge>
@@ -1020,7 +1054,9 @@ export default function CollocationNetworkGraph({
                             </filter>
                         </defs>
 
-                        <rect x={0} y={0} width={dimensions.width} height={dimensions.height} fill={`url(#${vizId}-canvasGlow)`} />
+                        {/* Far larger than the viewBox: on a phone the canvas is letterboxed,
+                            and a rect of its own size showed as a band across the screen. */}
+                        <rect x={-dimensions.width} y={-dimensions.height} width={3 * dimensions.width} height={3 * dimensions.height} fill={`url(#${vizId}-canvasGlow)`} />
 
                         <g>
                             {stars.map((star, index) => (
@@ -1063,7 +1099,6 @@ export default function CollocationNetworkGraph({
                                                 stroke={withAlpha(link.color, outerOpacity)}
                                                 fill="none"
                                                 strokeWidth={outerWidth}
-                                                filter={`url(#${vizId}-softGlow)`}
                                                 strokeLinecap="round"
                                             />
                                             <path
@@ -1102,7 +1137,6 @@ export default function CollocationNetworkGraph({
                                                 <circle
                                                     r={node.radius}
                                                     fill={withAlpha(node.color, isHighlighted ? 0.85 : 0.62)}
-                                                    filter={`url(#${vizId}-softGlow)`}
                                                 />
                                                 {isHighlighted && node.label && (
                                                     <text
@@ -1339,7 +1373,7 @@ export default function CollocationNetworkGraph({
                 </>
             )}
 
-            {!targetTerm && (
+            {(!targetTerm || (results.length === 0 && tokens.length >= FULL_CORPUS_TOKEN_FLOOR)) && (
                 <div
                     style={{
                         position: "absolute",
@@ -1351,13 +1385,14 @@ export default function CollocationNetworkGraph({
                     }}
                 >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 16 }}>
-                        <div style={{ fontSize: "2.6rem", opacity: 0.2, color: "var(--ink-secondary)" }}>0</div>
-                        <p style={{ color: "var(--ink-muted)", textAlign: "center", maxWidth: 420 }}>{t("noData")}</p>
+                        <p style={{ color: "var(--ink-secondary)", textAlign: "center", maxWidth: 420, paddingInline: 16 }}>
+                            {targetTerm ? t("noneFound", { term: targetTerm.value }) : t("noData")}
+                        </p>
                     </div>
                 </div>
             )}
 
-            {isMounted && typeof document !== 'undefined' && document.getElementById('viz-sidebar-portal') && createPortal(
+            {portalTarget && createPortal(
                 <div className="viz-left-stack">
                     <div className="viz-left-panel viz-zoom-panel">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -1688,7 +1723,7 @@ export default function CollocationNetworkGraph({
                         )}
                     </div>
                 </div>,
-                document.getElementById('viz-sidebar-portal')!
+                portalTarget
             )}
         </section>
     );

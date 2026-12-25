@@ -31,10 +31,7 @@ export function AuthButton() {
 
     if (!user) {
         return (
-            <Link
-                href="/auth/login"
-                style={{ borderRadius: "0.375rem", border: "1px solid var(--line)", padding: "0.375rem 0.75rem", fontSize: "0.875rem", fontWeight: 500, color: "var(--ink)", textDecoration: "none", display: "inline-block" }}
-            >
+            <Link href="/auth/login" className="ui-btn-quiet">
                 {t("signIn")}
             </Link>
         );
@@ -51,45 +48,31 @@ export function AuthButton() {
     ).toUpperCase();
 
     return (
-        <div ref={menuRef} style={{ position: "relative" }}>
+        <div ref={menuRef} className="account">
             <button
                 type="button"
+                className="account-avatar"
                 aria-expanded={open}
                 aria-haspopup="menu"
                 aria-label={displayName ?? user.email ?? undefined}
                 onClick={() => setOpen((v) => !v)}
-                style={{ display: "flex", height: "2rem", width: "2rem", alignItems: "center", justifyContent: "center", borderRadius: "50%", background: "var(--accent)", color: "var(--accent-ink, #fff)", fontSize: "0.75rem", fontWeight: 700, border: "none", cursor: "pointer", overflow: "hidden", padding: 0 }}
             >
                 {avatarUrl ? (
                     /* remote avatar hosts (Google) aren't in next/image's allowlist */
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={avatarUrl} alt="" width={32} height={32} style={{ width: "100%", height: "100%", objectFit: "cover" }} referrerPolicy="no-referrer" />
+                    <img src={avatarUrl} alt="" width={32} height={32} referrerPolicy="no-referrer" />
                 ) : (
                     initials
                 )}
             </button>
 
             {open && (
-                <div
-                    role="menu"
-                    style={{ position: "absolute", insetInlineEnd: 0, top: "2.75rem", zIndex: 50, minWidth: "10rem", borderRadius: "0.75rem", border: "1px solid var(--line)", background: "var(--panel)", boxShadow: "0 4px 24px rgba(0,0,0,0.12)" }}
-                >
-                    <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: "0.5rem 0.75rem", fontSize: "0.75rem", color: "var(--ink-muted)", borderBottom: "1px solid var(--line)", margin: 0 }}>
-                        {user.email}
-                    </p>
-                    <Link
-                        href="/profile"
-                        role="menuitem"
-                        onClick={() => setOpen(false)}
-                        style={{ display: "block", padding: "0.5rem 0.75rem", fontSize: "0.875rem", color: "var(--ink)", textDecoration: "none" }}
-                    >
+                <div role="menu" className="account-menu">
+                    <p>{user.email}</p>
+                    <Link href="/profile" role="menuitem" onClick={() => setOpen(false)}>
                         {t("profile")}
                     </Link>
-                    <button
-                        role="menuitem"
-                        onClick={() => { setOpen(false); signOut(); }}
-                        style={{ display: "block", width: "100%", padding: "0.5rem 0.75rem", textAlign: "start", fontSize: "0.875rem", color: "var(--accent, #dc2626)", background: "none", border: "none", cursor: "pointer" }}
-                    >
+                    <button type="button" role="menuitem" onClick={() => { setOpen(false); signOut(); }}>
                         {t("signOut")}
                     </button>
                 </div>

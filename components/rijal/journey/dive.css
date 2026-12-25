@@ -1,0 +1,170 @@
+/* The rule of years, and the town in a period. Colours and letters come from journey.css. */
+.tl { position: relative; flex: none; display: grid; justify-items: center; padding-block-start: 16px; clip-path: inset(-200px 0 0); user-select: none; -webkit-user-select: none; }
+/* The disc that carries the years: one clean edge against the land. */
+.jr .tl-face { position: absolute; top: 0; left: 50%; translate: -50% 0; aspect-ratio: 1; border-radius: 50%; background: var(--jr-panel); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 1px rgba(115, 89, 42, .55); }
+.tl > :not(.tl-face) { position: relative; }
+.tl-now { display: flex; align-items: baseline; justify-content: center; gap: 12px; min-block-size: 48px; white-space: nowrap; font-family: var(--jr-serif); }
+.jr .tl-now b { font-family: var(--jr-figures); font-size: 2.75rem; line-height: 48px; font-weight: 500; font-variant-numeric: lining-nums; color: var(--jr-gold); }
+.jr .tl-now b.loose { font-size: 1.75rem; }
+.jr .tl-now span { font-size: 1.125rem; }
+.jr .tl-now span.closed { color: var(--jr-soft); font-style: italic; }
+.jr[dir="rtl"] .tl-now span.closed { font-style: normal; }
+
+.tl-strip { position: relative; inline-size: 100%; direction: ltr; cursor: grab; touch-action: pan-y; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.tl-strip:active { cursor: grabbing; }
+.tl[data-busy] .tl-strip { cursor: default; }
+.tl-hold { position: absolute; inset: 0; }
+.jr .tl-hold:focus-visible { outline-offset: -2px; border-radius: 4px; }
+.tl :is(.tl-track, .tl-above) { position: absolute; inset-block: 0; left: 50%; inline-size: 0; }
+.tl-track { pointer-events: none; }
+.tl :is(.tl-track, .tl-above) svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.tl-track path { fill: none; stroke: var(--jr-ink); stroke-width: 1; }
+.tl-track .ones { stroke-opacity: .42; }
+.tl-track .fives { stroke-opacity: .72; }
+.tl-track .faint { stroke-opacity: .16; }
+.jr .tl-track i { position: absolute; left: 0; translate: -50% 0; font: 400 .8125rem/1.2 var(--jr-serif); font-variant-numeric: lining-nums; color: var(--jr-soft); }
+.jr .tl-track i.faint { opacity: .85; }
+.jr .tl-track em { position: absolute; left: 0; translate: -50% 0; white-space: nowrap; font: italic 400 .8125rem/1.4 var(--jr-serif); color: var(--jr-soft); direction: inherit; unicode-bidi: plaintext; }
+.jr[dir="rtl"] .tl-track em { font-style: normal; }
+/* The world above the line: thin stems, small signs, no rust. */
+.tl-above { z-index: 1; }
+.tl-above svg { pointer-events: none; }
+.tl-above path { fill: none; stroke: var(--jr-soft); stroke-width: 1; stroke-opacity: .5; }
+.tl-above .span { stroke-width: 3; stroke-opacity: .28; }
+.tl-above .sign { fill: var(--jr-soft); stroke: none; }
+.tl-above circle { stroke: var(--jr-soft); stroke-width: 1.1; fill: var(--jr-soft); }
+.tl-above .born { fill: var(--jr-panel); }
+.tl-above .met :is(path, circle) { stroke: var(--jr-teal); }
+.tl-above .met .died { fill: var(--jr-teal); }
+.jr .tl-mark { position: absolute; block-size: 20px; padding: 0; overflow: hidden; text-align: start; font: 400 .8125rem/20px var(--jr-serif); color: var(--jr-soft); }
+.jr .tl-mark span { display: block; padding-inline-start: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.jr[dir="rtl"] .tl-mark { direction: rtl; }
+.jr .tl-mark:hover { color: var(--jr-ink); }
+.jr .tl-mark.met { color: var(--jr-teal); }
+.jr .tl-mark:focus-visible { outline-offset: -1px; }
+/* A dated stop hangs straight from its year like a plumb line; an undated one hangs in a slack loop. */
+.tl-track g { transform: rotate(calc(var(--lean, 0deg) * .3)); }
+.tl-track g.undated { transform: rotate(var(--lean, 0deg)); }
+.tl-track g.open path { stroke: var(--jr-rust); }
+.tl-track g.undated path { stroke-opacity: .5; }
+.tl-track g.shut path { stroke-opacity: .32; }
+.tl-track g circle { fill: var(--jr-panel); stroke: var(--jr-rust); stroke-width: 1.2; transition: r .25s; }
+.tl-track g.dated.open circle { fill: var(--jr-rust); }
+.tl-track g.shut circle { stroke: var(--jr-soft); stroke-opacity: .7; }
+.tl-track g.now circle { r: 7px; }
+.tl-track g.now path { stroke-width: 1.6; stroke-opacity: 1; }
+
+.tl-foot { display: flex; align-items: center; justify-content: space-between; inline-size: 100%; max-inline-size: 420px; margin-block-start: -6px; }
+.tl-foot svg { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.jr .tl-scale { display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0; color: var(--jr-soft); }
+.jr .tl-scale:hover { color: var(--jr-ink); }
+.jr .tl-scale:disabled { opacity: .35; }
+.jr .tl-dive { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; padding: 0 14px; font-family: var(--jr-serif); font-size: 1.0625rem; color: var(--jr-rust); transition: opacity .25s; }
+.tl-dive svg { overflow: visible; stroke: none; }
+.tl-dive .light { fill: url(#tl-light); }
+.tl-dive .floor { fill: url(#tl-floor); transition: opacity .4s; }
+.tl-dive .reveal { fill: #8a6a4c; fill-opacity: .55; }
+.tl-dive .edge { fill: none; stroke: #6b4a33; stroke-width: 1; }
+.tl-dive span { border-block-end: 1px solid currentColor; line-height: 1.5; }
+.tl-dive svg { transition: scale .4s; transform-origin: 50% 85%; }
+.tl-dive:hover:not(:disabled) svg { scale: 1.12; }
+.tl-dive:disabled { opacity: 0; }
+
+/* The threshold. */
+.dv-gate { position: fixed; inset: 0; z-index: 3; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; animation: dv-pass 1.05s cubic-bezier(.55, .05, .6, 1) both; }
+.dv-gate .shade { fill: url(#dv-shade); }
+.dv-gate .floor { fill: url(#dv-floor); }
+.dv-gate .reveal { fill: #a5825f; }
+.dv-gate .glow { fill: url(#dv-light); animation: dv-glow 1.05s ease-out both; }
+@keyframes dv-pass { 0% { opacity: 0; } 24% { opacity: .94; scale: 1; } 70% { opacity: .85; } 100% { opacity: 0; scale: 7; visibility: hidden; } }
+@keyframes dv-glow { 0%, 24% { opacity: .7; } 100% { opacity: 0; } }
+
+/* The town in a period. */
+.dv { display: flex; flex-direction: column; min-block-size: 0; block-size: 58dvh; padding: 0 20px; animation: jr-in .6s cubic-bezier(.2, .7, .2, 1); }
+.dv > * { flex: none; }
+.dv header { display: flex; align-items: center; justify-content: space-between; min-block-size: 44px; }
+.jr .dv h1 { font-size: .875rem; font-weight: 400; color: var(--jr-soft); }
+.dv svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.dv-close { display: grid; place-items: center; inline-size: 44px; block-size: 44px; margin-inline-end: -12px; padding: 0; }
+.jr .dv-wait { padding-block: 24px 40px; font-family: var(--jr-serif); font-size: 1.125rem; color: var(--jr-soft); }
+
+.dv-year { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-block-start: -6px; }
+.jr .dv-year p { font-family: var(--jr-figures); font-size: 2.25rem; line-height: 1.2; font-weight: 400; font-variant-numeric: lining-nums tabular-nums; color: var(--jr-gold); }
+.jr .dv-year button { display: inline-flex; align-items: center; gap: 4px; justify-self: end; min-inline-size: 44px; min-block-size: 44px; padding: 0; font-family: var(--jr-serif); font-size: .9375rem; font-variant-numeric: lining-nums; color: var(--jr-soft); }
+.jr .dv-year .back { justify-self: start; }
+.dv-year button:hover:not(:disabled) { color: var(--jr-ink); }
+.dv-year button:disabled { visibility: hidden; }
+.dv-year .back svg, .jr[dir="rtl"] .dv-year svg { transform: scaleX(-1); }
+.jr[dir="rtl"] .dv-year .back svg { transform: none; }
+
+.dv-scrub { position: relative; block-size: 74px; cursor: ew-resize; touch-action: none; }
+.dv-scrub svg { position: absolute; inset: 0 0 auto; inline-size: 100%; block-size: 54px; }
+.jr[dir="rtl"] .dv-scrub svg { transform: scaleX(-1); }
+.dv-scrub path { vector-effect: non-scaling-stroke; stroke-width: 1; }
+.dv-scrub .area { fill: rgba(37, 40, 42, .09); stroke: none; }
+.dv-scrub .line { stroke: rgba(37, 40, 42, .5); }
+.dv-scrub .base { stroke: rgba(37, 40, 42, .6); }
+.dv-scrub .years { stroke: rgba(37, 40, 42, .55); }
+.dv-scrub .own { position: absolute; inset-block-start: 45px; block-size: 3px; background: var(--jr-rust); }
+.dv-scrub .unborn { background: linear-gradient(90deg, transparent, var(--jr-rust) 70%); }
+.jr[dir="rtl"] .dv-scrub .unborn { background: linear-gradient(270deg, transparent, var(--jr-rust) 70%); }
+.dv-scrub .sign { position: absolute; inset-block-start: 1px; inline-size: 5px; block-size: 5px; margin-inline-start: -2.5px; rotate: 45deg; background: var(--jr-soft); }
+.dv-scrub .sign.met { background: var(--jr-teal); }
+.dv-scrub .hand { position: absolute; inset-block-start: 0; block-size: 54px; inline-size: 2px; margin-inline-start: -1px; background: var(--jr-rust); }
+.dv-scrub .hand::before { content: ""; position: absolute; inset-block-end: -5px; left: -4px; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--jr-rust); }
+.jr .dv-scrub i { position: absolute; inset-block-start: 57px; translate: -50% 0; font: 400 .75rem/1.3 var(--jr-serif); font-variant-numeric: lining-nums; color: var(--jr-soft); }
+.jr[dir="rtl"] .dv-scrub i { translate: 50% 0; }
+.jr .dv-unsure { padding-block-end: 8px; font-size: .875rem; color: var(--jr-soft); text-align: center; }
+.jr .dv-key { display: none; align-items: center; gap: 8px; font-size: .75rem; line-height: 1.5; color: var(--jr-soft); }
+.dv-key::before { content: ""; inline-size: 18px; block-size: 3px; background: var(--jr-rust); }
+
+.dv-kinds { display: flex; gap: 18px; margin-inline: -20px !important; padding-inline: 20px !important; overflow-x: auto; scrollbar-width: none; border-block-end: 1px solid var(--jr-line); }
+.jr .dv-kinds button { min-block-size: 44px; min-inline-size: 44px; padding: 0; white-space: nowrap; font-size: .9375rem; color: var(--jr-soft); border-block-end: 2px solid transparent; }
+.jr .dv-kinds button[aria-pressed="true"] { color: var(--jr-ink); border-color: var(--jr-rust); }
+.jr .dv-kinds .none { opacity: .9; }
+.dv-kinds small { font-size: .75rem; font-variant-numeric: lining-nums; }
+
+.dv .dv-list { flex: 1 1 0; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; margin-inline: -20px; padding: 6px 20px calc(20px + env(safe-area-inset-bottom)); scrollbar-width: thin; scrollbar-color: var(--jr-line) transparent; }
+.jr .dv-list .dv-today { padding-block: 8px !important; border: 0; }
+.jr .dv-list .dv-today li { display: flex; align-items: center; gap: 12px; border: 0; font-family: var(--jr-serif); font-size: 1rem; line-height: 1.5; }
+.dv-today li::before { content: ""; flex: none; inline-size: 6px; block-size: 6px; margin-inline-start: 2px; rotate: 45deg; background: var(--jr-soft); }
+.dv-today .met::before { background: var(--jr-teal); }
+.jr .dv-list .dv-today li > button { display: block; inline-size: auto; min-block-size: 44px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.jr .dv h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 12px 6px; font-family: var(--jr-serif); font-size: 1.0625rem; font-weight: 600; line-height: 1.4; }
+.jr .dv h2 small { font-family: inherit; font-size: .875rem; font-weight: 400; color: var(--jr-soft); font-variant-numeric: lining-nums; }
+.jr .dv-none { padding-block: 14px 8px; font-family: var(--jr-serif); font-size: 1.0625rem; color: var(--jr-soft); }
+.dv-list ul { border-block-start: 1px solid var(--jr-line); }
+.dv-list li { border-block-end: 1px solid var(--jr-line); }
+.jr .dv-list li > button { display: grid; grid-template-columns: 40px 1fr; gap: 0 10px; align-items: baseline; inline-size: 100%; min-block-size: 56px; padding: 8px 0; text-align: start; }
+.jr .dv-list i { font: 500 1.0625rem/1.4 var(--jr-serif); font-variant-numeric: lining-nums tabular-nums; color: var(--jr-rust); }
+.jr .dv-list b { font-family: var(--jr-serif); font-size: 1.125rem; font-weight: 500; line-height: 1.4; }
+.dv-list li > button:hover b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.jr .dv-list li small { grid-column: 2; display: flex; gap: 14px; font-size: .8125rem; line-height: 1.5; color: var(--jr-soft); font-variant-numeric: lining-nums; }
+.jr .dv-list li em { margin-inline-start: 10px; font-size: .8125rem; font-style: normal; color: var(--jr-teal); }
+.jr .dv-list li.self em { color: var(--jr-rust); }
+.jr .dv-list :is(.met, .meets) b { color: var(--jr-teal); }
+/* No year here: an open ring in the place of the year, as on the rule. */
+.jr .dv-life i::before { content: ""; display: block; inline-size: 9px; block-size: 9px; margin-inline-start: 12px; border: 1px solid var(--jr-soft); border-radius: 50%; }
+.dv-life .met i::before { border-color: var(--jr-teal); background: var(--jr-teal); }
+.dv-life { margin-block-start: 14px; }
+.jr .dv-life > p { padding-block-end: 10px; font-size: .8125rem; color: var(--jr-soft); }
+.dv-open { padding: 0 0 6px; animation: jr-in .35s ease; }
+.dv-open p { display: flex; gap: 24px; }
+.jr .dv-open :is(a, button) { display: inline-flex; align-items: center; min-block-size: 44px; padding: 0; font-size: .9375rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.jr .dv-open .dv-travel { font-family: var(--jr-serif); font-size: 1.0625rem; color: var(--jr-rust); }
+.jr .dv-more { inline-size: 100%; min-block-size: 52px; font-family: var(--jr-serif); font-size: 1.0625rem; color: var(--jr-rust); }
+.jr .dv-how { padding-block-start: 18px; font-size: .75rem; color: var(--jr-soft); }
+
+@media (min-width: 900px) and (min-height: 521px) {
+  .tl { padding-block-end: 14px; }
+  /* The figures and the next road stand at the two ends of the disc. */
+  .tl-strip { mask-image: linear-gradient(90deg, transparent 20%, #000 30%, #000 70%, transparent 80%); }
+  .dv { flex: 1; block-size: auto; }
+  .jr .dv-key { display: flex; }
+  .dv-kinds { flex-wrap: wrap; gap: 0 16px; overflow: visible; margin-inline: 0 !important; padding: 4px 0 !important; }
+  .dv .dv-list { margin-inline: 0 -14px; padding-inline: 0 14px; }
+  .jr .dv-year p { font-size: 3.25rem; }
+}
+/* A mouse needs less room than a finger. */
+@media (min-width: 900px) and (min-height: 521px) and (pointer: fine) { .jr .dv-kinds button { min-block-size: 32px; font-size: .875rem; } }
+@media (prefers-reduced-motion: reduce) { .dv, .dv-open { animation: none; } .dv-gate { display: none; } .tl-track g circle, .tl-dive svg { transition: none; } }

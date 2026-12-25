@@ -1,3 +1,5 @@
+import { canvasExporter } from "./canvasExport";
+
 export type ExportFormat = "svg" | "png" | "jpeg" | "pdf";
 export type ExportScope = "current-view" | "full-graph";
 
@@ -725,7 +727,29 @@ ${xrefOffset}
   return new Blob([bytes], { type: "application/pdf" });
 }
 
+/** A view drawn on a canvas. Its SVG file carries the picture as an image. */
+async function exportCanvas(render: NonNullable<ReturnType<typeof canvasExporter>>, options: ExportVisualizationOptions): Promise<void> {
+  const baseName = sanitizeFileBaseName(options.fileBaseName);
+  const canvas = render({
+    scope: options.scope ?? "full-graph",
+    scale: options.scale ?? 2,
+    background: resolveExportBackgroundColor(options.container, options.backgroundColor),
+  });
+  const { width, height } = canvas;
+  if (options.format === "png") return triggerDownload(await canvasToBlob(canvas, "image/png"), `${baseName}.png`);
+  if (options.format === "svg") {
+    const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image width="${width}" height="${height}" href="${canvas.toDataURL("image/png")}"/></svg>`;
+    return triggerDownload(new Blob([markup], { type: "image/svg+xml;charset=utf-8" }), `${baseName}.svg`);
+  }
+  const jpeg = await canvasToBlob(canvas, "image/jpeg", options.jpegQuality ?? 0.95);
+  if (options.format === "jpeg") return triggerDownload(jpeg, `${baseName}.jpg`);
+  triggerDownload(generatePdfFromJpeg(new Uint8Array(await jpeg.arrayBuffer()), width, height), `${baseName}.pdf`);
+}
+
 export async function exportVisualization(options: ExportVisualizationOptions): Promise<void> {
+  const render = canvasExporter(options.container);
+  if (render) return exportCanvas(render, options);
+
   const targetSvg = findTargetSvg(options.container);
   if (!targetSvg) {
     throw new Error("No SVG visualization found in export target.");

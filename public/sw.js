@@ -1,11 +1,14 @@
-
 // v3: rebrand — new manifest colors/name + recolored icons (cache-first
 // would otherwise pin the old slate-blue splash on installed PWAs).
-const SW_VERSION = "3";
+// v4: the corpus file is kept, so the observatory opens offline.
+const SW_VERSION = "4";
 const STATIC_CACHE = `qcv-static-${SW_VERSION}`;
 const PAGE_CACHE = `qcv-pages-${SW_VERSION}`;
 
 const STATIC_DESTINATIONS = new Set(["style", "script", "font", "image", "manifest"]);
+
+/** The corpus file, named after a hash of its content (npm run data:corpus). */
+const CORPUS_PATH = /^\/data\/corpus\.[0-9a-f]+\.json$/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -46,6 +49,30 @@ async function cacheFirst(request) {
   return response;
 }
 
+async function corpusFirst(event) {
+  const { request } = event;
+  const cache = await caches.open(STATIC_CACHE);
+  // The page asks for "reload" when the copy it was given turned out damaged.
+  const cached = request.cache === "reload" ? undefined : await cache.match(request);
+  if (cached) return cached;
+
+  const response = await fetch(request);
+  if (response.ok) {
+    const copy = response.clone();
+    event.waitUntil(
+      (async () => {
+        await cache.put(request, copy);
+        // Only now: until the new file is stored, the old one still serves an
+        // offline page from the previous release.
+        for (const key of await cache.keys()) {
+          if (key.url !== request.url && CORPUS_PATH.test(new URL(key.url).pathname)) await cache.delete(key);
+        }
+      })()
+    );
+  }
+  return response;
+}
+
 async function networkFirstPage(request) {
   const cache = await caches.open(PAGE_CACHE);
   try {
@@ -71,6 +98,11 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstPage(request));
+    return;
+  }
+
+  if (CORPUS_PATH.test(url.pathname)) {
+    event.respondWith(corpusFirst(event));
     return;
   }
 

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
-import { Amiri, Fraunces, Space_Grotesk } from "next/font/google";
+import { Amiri, Fraunces, IBM_Plex_Sans_Arabic, Space_Grotesk } from "next/font/google";
 import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/theme/themePreferences";
 import StyledJsxRegistry from "@/lib/StyledJsxRegistry";
 import "./[locale]/globals.css";
+import "@/styles/chrome.css";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -31,6 +32,16 @@ const amiri = Amiri({
   weight: ["400", "700"],
   variable: "--font-arabic",
   display: "swap",
+});
+
+// The interface's Arabic. Space Grotesk has none, so labels fell back to
+// whatever the device had. Amiri stays for the text of the Quran.
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600"],
+  variable: "--font-ui-arabic",
+  display: "swap",
+  preload: false,
 });
 
 export async function generateViewport(): Promise<Viewport> {
@@ -74,7 +85,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   return (
     <html
       lang={lang}
-      className={`${spaceGrotesk.variable} ${fraunces.variable} ${amiri.variable}`}
+      className={`${spaceGrotesk.variable} ${fraunces.variable} ${amiri.variable} ${plexArabic.variable}`}
       data-theme={themeDocumentState.theme}
       data-color-theme={themeDocumentState.colorThemeId}
       style={themeDocumentState.style as CSSProperties}

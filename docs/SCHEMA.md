@@ -37,14 +37,6 @@ The app normalizes external corpus data into internal models before rendering. U
 - `gloss`: string or `null`
 - `stem`: string or `null`
 
-### DependencyEdge
-
-- `id`: string
-- `ayahId`: string
-- `dependentTokenId`: string
-- `headTokenId`: string
-- `relation`: string
-
 ## Derived and Search Models
 
 ### RootIndex
@@ -116,7 +108,6 @@ Client shape used for local quiz progress and Supabase sync.
 
 - `Sura 1..n Ayah`
 - `Ayah 1..n Token`
-- `Ayah 1..n DependencyEdge`
 - `Token 0..1 Root`
 - `Token 0..1 Lemma`
 - `User 1..n TrackedRoot`

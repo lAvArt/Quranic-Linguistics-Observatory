@@ -23,6 +23,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
+import { isQacTag, QAC_TAG_POS } from "../lib/corpus/posLabel";
 
 // ── config ────────────────────────────────────────────────────────────────────
 
@@ -84,13 +85,9 @@ function bwToArabic(input: string): string {
     return out;
 }
 
-function normalizePos(raw: string): string {
-    const p = raw.toUpperCase();
-    if (p.startsWith("V")) return "V";
-    if (p === "ADJ") return "ADJ";
-    if (["PRON", "REL", "DEM"].includes(p)) return "PRON";
-    if (["P", "CONJ", "DET", "REM", "INL", "VOC", "NEG", "INTG", "COND", "SUB", "RSLT", "T"].includes(p)) return "P";
-    return "N";
+function normalizePos(tag: string): string {
+  if (!isQacTag(tag)) throw new Error(`Unknown part-of-speech tag "${tag}"`);
+  return QAC_TAG_POS[tag];
 }
 
 interface MorphEntry {

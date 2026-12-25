@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { MISSIONS, type MissionIntent } from "@/lib/config/missions";
 import LanguageSwitcher from "@/components/ui/LanguageSwitcher";
@@ -28,6 +29,40 @@ export default function FirstRunMission({
   const locale = useLocale();
   const isRtl = locale === "ar";
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const skipRef = useRef(onSkip);
+  useEffect(() => {
+    skipRef.current = onSkip;
+  });
+
+  // It covers the page, so the keyboard belongs in it: focus starts here, Tab
+  // stays here and Escape skips.
+  useEffect(() => {
+    if (!isOpen) return;
+    const panel = panelRef.current;
+    const before = document.activeElement as HTMLElement | null;
+    panel?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        skipRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !panel) return;
+      const stops = Array.from(panel.querySelectorAll<HTMLElement>("button, input, a[href]"));
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      if (event.shiftKey ? at <= 0 : at === stops.length - 1) {
+        event.preventDefault();
+        stops[event.shiftKey ? stops.length - 1 : 0]?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      before?.focus?.();
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -38,7 +73,7 @@ export default function FirstRunMission({
       aria-label={t("title")}
       dir={isRtl ? "rtl" : "ltr"}
     >
-      <div className="first-run-panel">
+      <div className="first-run-panel" ref={panelRef} tabIndex={-1}>
         <div className="first-run-head">
           <div className="first-run-head-row">
             <h2>{t("title")}</h2>
@@ -112,6 +147,7 @@ export default function FirstRunMission({
           position: relative;
           display: grid;
           gap: 18px;
+          outline: none;
         }
 
         .first-run-head-actions {
@@ -230,14 +266,9 @@ export default function FirstRunMission({
 
         .first-run-card p {
           margin: 8px 0 0;
-          font-size: 10px;
-          text-transform: uppercase;
-          letter-spacing: 0.1em;
-          color: var(--ink-muted);
-        }
-
-        .first-run-card p::before {
-          content: "→ ";
+          font-size: 0.82rem;
+          line-height: 1.45;
+          color: var(--ink-secondary);
         }
 
         .first-run-footer {

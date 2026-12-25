@@ -29,6 +29,7 @@ export interface SiteNavLink {
 export const PRIMARY_NAV: readonly SiteNavLink[] = [
     { path: "", labelKey: "home" },
     { path: "/search", labelKey: "search" },
+    { path: "/frequency", labelKey: "frequency" },
     { path: "/study", labelKey: "study" },
     { path: "/quiz", labelKey: "quiz" },
 ] as const;

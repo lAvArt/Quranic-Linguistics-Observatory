@@ -24,6 +24,7 @@ interface VizExplainerDialogProps {
 }
 
 export function VizExplainerDialog({ isOpen, onClose, content, theme = "dark" }: VizExplainerDialogProps) {
+    const t = useTranslations("VizIntroCard");
     const locale = useLocale();
     const isRtl = locale === 'ar';
     const [mounted, setMounted] = useState(false);
@@ -90,7 +91,7 @@ export function VizExplainerDialog({ isOpen, onClose, content, theme = "dark" }:
                     <button
                         onClick={onClose}
                         className="dialog-close-btn dialog-close-btn--round"
-                        aria-label="Close"
+                        aria-label={t("dismissAria")}
                         style={{
                             [isRtl ? 'left' : 'right']: "20px",
                         }}
@@ -201,7 +202,7 @@ export function HelpIcon({ onClick }: { onClick: () => void }) {
                 cursor: "pointer",
                 color: "var(--ink-muted)",
                 transition: "all 0.2s ease",
-                marginLeft: "auto",
+                marginInlineStart: "auto",
             }}
         >
             <svg

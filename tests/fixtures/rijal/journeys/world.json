@@ -1,0 +1,74 @@
+{
+ "places": [
+  {
+   "id": "fx-a",
+   "ar": "مدينة أ",
+   "en": "Town A",
+   "at": [
+    3000,
+    650
+   ],
+   "region": false,
+   "province": "Khurasan",
+   "people": 40
+  },
+  {
+   "id": "fx-b",
+   "ar": "مدينة ب",
+   "en": "Town B",
+   "at": [
+    2700,
+    760
+   ],
+   "region": false,
+   "province": "Jibal",
+   "people": 40
+  },
+  {
+   "id": "fx-c",
+   "ar": "مدينة ج",
+   "en": "Town C",
+   "at": [
+    2380,
+    900
+   ],
+   "region": false,
+   "province": "Iraq",
+   "people": 40
+  }
+ ],
+ "lights": [
+  0,
+  100,
+  160,
+  0,
+  0,
+  170,
+  1,
+  90,
+  150,
+  2,
+  120,
+  190
+ ],
+ "people": [
+  [
+   "fx-1",
+   "فلان الأول",
+   "First Person",
+   0,
+   100,
+   160,
+   8
+  ],
+  [
+   "fx-3",
+   "فلان الثالث",
+   "Third Person",
+   2,
+   120,
+   190,
+   7
+  ]
+ ]
+}

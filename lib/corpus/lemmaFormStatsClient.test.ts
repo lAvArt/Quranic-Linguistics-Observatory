@@ -34,6 +34,19 @@ describe("lemma/form drill-down stats", () => {
     expect(lookupLemma(idx, q)?.r).toBe("قرا");
   });
 
+  it.each([
+    ["كتاب", "كِتَٰب", 260],
+    ["كتب", "كَتَبَ", 49],
+    ["صلاة", "صَلَوٰة", 83],
+    ["الصلاة", "صَلَوٰة", 83],
+    ["رحمن", "رَّحْمَٰن", 57],
+    ["سيئات", "سَيِّئَات", 36],
+  ])("keeps %s apart from words spelled alike without vowels", (query, lemma, count) => {
+    // The source stores shadda before the vowel, the reverse of typed text.
+    expect(lookupLemma(idx, query)?.d.normalize("NFC")).toBe(lemma.normalize("NFC"));
+    expect(lookupLemma(idx, query)?.c).toBe(count);
+  });
+
   it("returns null for a non-word", () => {
     expect(lookupForm(idx, "زقزقةxyz")).toBeNull();
     expect(lookupLemma(idx, "زقزقةxyz")).toBeNull();

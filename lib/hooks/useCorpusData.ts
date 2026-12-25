@@ -8,7 +8,7 @@ import {
   trackCorpusShellReady,
 } from "@/lib/analytics/events";
 import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
-import { loadFullCorpus, loadSurahContext, type LoadingProgress } from "@/lib/corpus/corpusLoader";
+import { loadFullCorpus, type LoadingProgress } from "@/lib/corpus/corpusLoader";
 import { buildCorpusOverviewData } from "@/lib/corpus/overviewData";
 import {
   deriveCorpusReadiness,
@@ -33,26 +33,13 @@ export interface CorpusDataState {
   loadingProgress: LoadingProgress | null;
   isLoadingCorpus: boolean;
   dataStatus: DataReadinessStatus;
-  /** Prioritise loading a specific surah (context-first) ahead of the full corpus. */
-  requestSurahContext: (suraId: number | null | undefined) => void;
+  /** Try loading the corpus again after `dataStatus` became "fallback". */
+  retry: () => void;
 }
 
 export function useCorpusData(initialOverviewData?: CorpusOverviewData): CorpusDataState {
   const [deepTokens, setDeepTokens] = useState<CorpusToken[]>([]);
-  // Context-first: the currently-open surah, built straight from the QAC
-  // morphology file, so it renders fully (POS bars + roots/arcs/circles) without
-  // waiting for the whole corpus to stream in. Superseded once deepTokens lands.
-  const [contextTokens, setContextTokens] = useState<CorpusToken[]>([]);
-  const requestedSurahRef = useRef<number | null>(null);
-
-  const requestSurahContext = useCallback((suraId: number | null | undefined) => {
-    if (!suraId || requestedSurahRef.current === suraId) return;
-    requestedSurahRef.current = suraId;
-    void loadSurahContext(suraId).then((tokens) => {
-      if (tokens.length > 0) setContextTokens(tokens);
-    });
-  }, []);
-  const [loadingProgress, setLoadingProgress] = useState<LoadingProgress | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [isLoadingCorpus, setIsLoadingCorpus] = useState(false);
   const [dataStatus, setDataStatus] = useState<DataReadinessStatus>("sample");
   const loadStartedAtRef = useRef<number | null>(null);
@@ -79,45 +66,15 @@ export function useCorpusData(initialOverviewData?: CorpusOverviewData): CorpusD
       setDataStatus("loading");
 
       try {
-        const corpusTokens = await loadFullCorpus(
-          (progress) => {
-            if (!cancelled) setLoadingProgress(progress);
-          },
-          (tokensSoFar, meta) => {
-            // Intermediate batches only — the final state (dataStatus
-            // "full"/"fallback" + the definitive token array) is still set
-            // exclusively from the resolved promise below, unchanged from
-            // before batching existed. This also sidesteps a subtlety on the
-            // Supabase path: its post-fetch morphology enrichment can return
-            // a new (enriched) array, so the batch tracker's own done:true
-            // array isn't guaranteed byte-identical to the final result.
-            if (cancelled || meta.done) return;
-            // Monotonic guard: if Supabase streams some batches and then
-            // fails mid-load, `_doLoadFullCorpus` falls back to a fresh
-            // sequential Quran.com load starting at surah 1 again — never
-            // let that visible restart look like data disappearing.
-            setDeepTokens((prev) => (tokensSoFar.length >= prev.length ? tokensSoFar : prev));
-            setLoadingProgress((prev) => {
-              if (prev && prev.currentTokens > tokensSoFar.length) return prev; // same guard, for the progress bar
-              return {
-                currentSura: meta.completedSurahs.length,
-                totalSuras: 114,
-                currentTokens: tokensSoFar.length,
-                totalTokens: Math.max(prev?.totalTokens ?? 0, tokensSoFar.length),
-                status: "loading",
-                message: prev?.message ?? "",
-              };
-            });
-          }
-        );
+        const corpusTokens = await loadFullCorpus();
 
         if (!cancelled && corpusTokens.length >= FULL_CORPUS_TOKEN_FLOOR) {
           setDeepTokens(corpusTokens);
           setDataStatus("full");
         } else if (!cancelled && corpusTokens.length > 0) {
-          // Non-empty but below the full-corpus floor (e.g. a partial cache or
-          // truncated load): surface the tokens, but report the degraded
-          // "fallback" status instead of claiming the corpus is complete.
+          // Non-empty but below the full-corpus floor: surface the tokens, but
+          // report the degraded "fallback" status instead of claiming the
+          // corpus is complete.
           setDeepTokens(corpusTokens);
           trackClientError("corpus", "partial_corpus_result", {
             stage: "load_full_corpus",
@@ -147,49 +104,20 @@ export function useCorpusData(initialOverviewData?: CorpusOverviewData): CorpusD
     return () => {
       cancelled = true;
     };
+  }, [attempt]);
+
+  const retry = useCallback(() => {
+    // Each failure is worth its own report.
+    hasTrackedFallbackRef.current = false;
+    setAttempt((n) => n + 1);
   }, []);
 
   const { shellTokens, visualizationTokens: allTokens, overview, overviewSource, visualizationSource } = useMemo(() => {
     if (deepTokens.length > 0) {
-      // While the corpus streams in batches, the surah the user actually
-      // has open may already be fully loaded via loadSurahContext
-      // (contextTokens, real per-surah QAC data) even though ITS OWN batch
-      // hasn't landed in deepTokens yet — without this overlay, a
-      // deep-linked surah would visibly empty out for however many batches
-      // remain until its turn arrives. deepTokens still wins for any token
-      // id both sets share, since it's the higher-fidelity source (real
-      // corpus/API text, not the morphology-file fallback text). Once the
-      // corpus finishes loading, deepTokens already IS the authoritative
-      // full set, so this merge is skipped — same cost/behavior as before
-      // batching existed.
-      if (dataStatus !== "full" && contextTokens.length > 0) {
-        const byId = new Map<string, CorpusToken>();
-        for (const tk of contextTokens) byId.set(tk.id, tk);
-        for (const tk of deepTokens) byId.set(tk.id, tk);
-        return {
-          ...buildCorpusOverviewData(Array.from(byId.values())),
-          overviewSource: "deep-corpus" as const,
-          visualizationSource: "deep-corpus" as const,
-        };
-      }
       return {
         ...buildCorpusOverviewData(deepTokens),
         overviewSource: "deep-corpus" as const,
         visualizationSource: "deep-corpus" as const,
-      };
-    }
-
-    // Context-first overlay: the open surah's QAC tokens over the shell baseline,
-    // so it renders fully before the whole corpus has finished loading.
-    if (contextTokens.length > 0) {
-      const baseTokens = initialOverviewData?.shellTokens ?? [];
-      const byId = new Map<string, CorpusToken>();
-      for (const tk of baseTokens) byId.set(tk.id, tk);
-      for (const tk of contextTokens) byId.set(tk.id, tk);
-      return {
-        ...buildCorpusOverviewData(Array.from(byId.values())),
-        overviewSource: "client-shell" as const,
-        visualizationSource: "client-shell" as const,
       };
     }
 
@@ -206,7 +134,7 @@ export function useCorpusData(initialOverviewData?: CorpusOverviewData): CorpusD
       overviewSource: "client-shell" as const,
       visualizationSource: "client-shell" as const,
     };
-  }, [deepTokens, contextTokens, initialOverviewData, dataStatus]);
+  }, [deepTokens, initialOverviewData]);
   const readiness = useMemo(
     () => deriveCorpusReadiness(dataStatus, isLoadingCorpus),
     [dataStatus, isLoadingCorpus]
@@ -246,9 +174,10 @@ export function useCorpusData(initialOverviewData?: CorpusOverviewData): CorpusD
     overviewSource,
     visualizationSource,
     readiness,
-    loadingProgress,
+    // One download has no steps to count, so there is never a percentage.
+    loadingProgress: null,
     isLoadingCorpus,
     dataStatus,
-    requestSurahContext,
+    retry,
   };
 }

@@ -10,6 +10,7 @@ import {
 import { foldRasmAlef, normalizeArabicForSearch } from "@/lib/search/arabicNormalize";
 import { loadNameStats, type NameStatsIndex } from "@/lib/corpus/nameStatsClient";
 import { loadLemmaFormStats, lookupForm, lookupLemma, type LemmaFormStats } from "@/lib/corpus/lemmaFormStatsClient";
+import { SURAH_NAMES } from "@/lib/data/surahData";
 import type { CorpusToken } from "@/lib/schema/types";
 import { fetchOccurrencesByRefs, type OccurrenceAyah } from "@/lib/corpus/occurrencesClient";
 
@@ -22,19 +23,17 @@ import { fetchOccurrencesByRefs, type OccurrenceAyah } from "@/lib/corpus/occurr
  * actually ask: لِأَبِيهِ occurs 9 times, and "who is speaking" is a property of
  * those 9 tokens — not of the lemma أَب, which covers 117.
  *
- * Live tokens cannot be text-matched for that (token.text is font glyphs), so
- * form anchoring goes through the precomputed form index instead: it knows every
+ * Form anchoring goes through the precomputed form index: it knows every
  * position the form occupies, and the engine accepts those positions directly
  * (anchorRefs). Only forms whose ref list is COMPLETE anchor this way — 91% of
  * forms; the capped high-frequency remainder falls back to lemma anchoring —
  * and a badge says which anchor is in effect rather than letting the two read
  * alike.
  *
- * "Names only" cannot use the part-of-speech tag: normalizePos() folds QAC's PN
- * into plain "N", so a loaded token cannot say whether it is a proper noun. The
- * curated name index can — it marks each entry kind "name" or "word" — and is
- * the better authority anyway, since it is the same list the rest of the search
- * treats as أعلام.
+ * "Names only" does not use the part-of-speech tag (`pos` folds proper nouns
+ * into "N"; only `tag` says PN). The curated name index marks each entry kind
+ * "name" or "word" and is the better authority, since it is the same list the
+ * rest of the search treats as أعلام.
  *
  * Window width is a first-class control, not a hidden default, because it
  * changes the answer: the speaker beside لِأَبِيهِ is named in the same ayah 5
@@ -190,16 +189,18 @@ export default function NearbyPanel({ tokens, term, pairValue = null, isCorpusLo
     // (قَالَ and إِبْرَٰهِيم both sample 6:74), and without it one click opened
     // the same preview under every one of them.
     const [openRef, setOpenRef] = useState<{ sura: number; ayah: number; row: string } | null>(null);
-    const [preview, setPreview] = useState<Record<string, OccurrenceAyah | null>>({});
+    const [preview, setPreview] = useState<Record<string, OccurrenceAyah | "loading" | "failed">>({});
     useEffect(() => setOpenRef(null), [term, pairValue]);
 
     const loadAyah = (sura: number, ayah: number) => {
         const key = `${sura}:${ayah}`;
-        if (preview[key] !== undefined) return;
-        setPreview((m) => ({ ...m, [key]: null }));
+        // A failed ayah may be asked for again; one on its way or here may not.
+        if (preview[key] !== undefined && preview[key] !== "failed") return;
+        setPreview((m) => ({ ...m, [key]: "loading" }));
         fetchOccurrencesByRefs([[sura, ayah, 1, 1]], 1)
-            .then((rows) => setPreview((m) => ({ ...m, [key]: rows[0] ?? null })))
-            .catch(() => setPreview((m) => ({ ...m, [key]: null })));
+            // The list itself is null when the request failed.
+            .then((rows: OccurrenceAyah[] | null) => setPreview((m) => ({ ...m, [key]: rows?.[0] ?? "failed" })))
+            .catch(() => setPreview((m) => ({ ...m, [key]: "failed" })));
     };
     const openAyah = (sura: number, ayah: number, row: string) => {
         setOpenRef({ sura, ayah, row });
@@ -274,12 +275,12 @@ export default function NearbyPanel({ tokens, term, pairValue = null, isCorpusLo
                     </p>
                 </div>
                 <div className="nearby-controls">
-                    <div className="header-button-group" role="group" aria-label={t("windowLabel")}>
+                    <div className="ui-segment" role="group" aria-label={t("windowLabel")}>
                         {WINDOWS.map((w) => (
                             <button
                                 key={String(w)}
                                 type="button"
-                                className={`control-pill-btn ${windowChoice === w ? "active" : ""}`}
+                                aria-pressed={windowChoice === w}
                                 onClick={() => setWindowPref(w)}
                             >
                                 {w === "ayah" ? t("windowAyah") : t("windowTokens", { n: w })}
@@ -310,7 +311,7 @@ export default function NearbyPanel({ tokens, term, pairValue = null, isCorpusLo
                         <li key={row.label} className="nearby-row">
                             <div className="nearby-row-head">
                                 <span className="nearby-label" lang="ar" dir="rtl">{row.label}</span>
-                                <span className="nearby-count">×{row.count.toLocaleString()}</span>
+                                <span className="nearby-count">×{row.count.toLocaleString(locale)}</span>
                                 {/* PMI is kept, quietly: useful for "distinctively
                                     associated", misleading as a primary sort. */}
                                 <span className="nearby-pmi" title={t("pmiHint")}>{row.pmi.toFixed(1)}</span>
@@ -337,7 +338,17 @@ export default function NearbyPanel({ tokens, term, pairValue = null, isCorpusLo
                                     {(() => {
                                         const key = `${openRef.sura}:${openRef.ayah}`;
                                         const ay = preview[key];
-                                        if (!ay) {
+                                        if (ay === "failed") {
+                                            return (
+                                                <p className="nearby-preview-wait" role="status">
+                                                    {t("previewFailed")}{" "}
+                                                    <button type="button" className="nearby-ref" onClick={() => loadAyah(openRef.sura, openRef.ayah)}>
+                                                        {t("previewRetry")}
+                                                    </button>
+                                                </p>
+                                            );
+                                        }
+                                        if (!ay || ay === "loading") {
                                             return <p className="nearby-preview-wait">{t("previewLoading")}</p>;
                                         }
                                         return (
@@ -351,9 +362,11 @@ export default function NearbyPanel({ tokens, term, pairValue = null, isCorpusLo
                                                                 {t("prevAyah")}
                                                             </button>
                                                         )}
-                                                        <button type="button" className="nearby-ref" onClick={() => openAyah(openRef.sura, openRef.ayah + 1, row.label)}>
-                                                            {t("nextAyah")}
-                                                        </button>
+                                                        {openRef.ayah < (SURAH_NAMES[openRef.sura]?.verses ?? 0) && (
+                                                            <button type="button" className="nearby-ref" onClick={() => openAyah(openRef.sura, openRef.ayah + 1, row.label)}>
+                                                                {t("nextAyah")}
+                                                            </button>
+                                                        )}
                                                         <a
                                                             className="nearby-ref nearby-open-graph"
                                                             href={`/${locale}?viz=radial-sura&surah=${openRef.sura}&ayah=${openRef.ayah}`}

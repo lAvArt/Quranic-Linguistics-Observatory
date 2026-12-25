@@ -10,7 +10,7 @@ _Last full audit: 2026-07-18 (branch `feature/viz-declutter`)._
 
 | Surface | URL pattern | Notes |
 | --- | --- | --- |
-| Observatory (full shell) | `/{locale}/?viz={mode}&surah=&ayah=&root=&lemma=&token=` | Home page becomes AppShell when viz/selection params present. Deep-link hydration in `AppShell.tsx` (`useSearchParams` → `handleSearchResultNavigate`). |
+| Observatory (full shell) | `/{locale}/?viz={mode}&surah=&ayah=&root=&lemma=&token=` | Home page becomes AppShell when any of `viz`, `root`, `lemma`, `surah`, `ayah`, `token` or `app` is present; bare `/{locale}` is `MinimalHome`. A link that names a view or a selection never opens the first-run welcome (`useOnboardingState(isMobile, { autoOpen })`). Deep-link hydration in `AppShell.tsx` (`useSearchParams` → `handleSearchResultNavigate`). |
 | Embeds (standalone) | `/embed/{mode}?surah=&root=&theme=` | `app/embed/[vizMode]/page.tsx` → `components/embed/EmbedClient.tsx`. postMessage protocol: `qcv:config`, `qcv:selection`, `qcv:ready`. Modes needing full corpus: `surah-distribution`, `knowledge-graph`. `concordance-rings` and `corpus-architecture` fetch `concordance.json` themselves and skip the token load. |
 
 Example deep links: `/en?viz=radial-sura&surah=2`, `/en?viz=collocation-network&root=علم`
@@ -28,10 +28,10 @@ the sidebar portal (see Shell anatomy).
 
 | Mode id | Component | What it draws |
 | --- | --- | --- |
-| `radial-sura` | `RadialSuraMap.tsx` | Every word of one surah on a ring; per-ayah bars, root-connection curves, center annotation. Has zoom LOD (below); heavy layers memoised in `radialSura/layers.tsx` (below). |
+| `radial-sura` | `RadialSuraMap.tsx` | The words of one surah written around a circle: strokes from afar, readable text up close; arcs join the ayahs that share a root (below). |
 | `root-network` | `RootNetworkGraph.tsx` | Orbital system: root "planets" on canvas-scaled orbits (1 ring ≤24 roots, 2 frequency bands above) with lemma "moons" hugging their root; stellar-core center; sim pre-ticks before paint (no settle tangle); root-limit slider (advanced). |
 | `arc-flow` | `ArcFlowDiagram.tsx` | Grouped arc fan (group by root/POS/ayah) with frequency bars; root-mode arcs = ayah co-occurrence (weight = shared verses, scope-normalized widths, hover tooltip). |
-| `dependency-tree` | `AyahDependencyGraph.tsx` | Per-ayah syntax tree with labeled dependency arcs; surah/ayah stepper controls in sidebar. |
+| `dependency-tree` | `AyahDependencyGraph.tsx` | The words of one ayah with their roots, lemmas and types (word analysis, not grammar: the corpus has no syntax annotation); surah/ayah stepper controls in sidebar. |
 | `sankey-flow` | `RootFlowSankey.tsx` | Root → word-form ribbons for the scoped surah; on-canvas chips carry scope/coverage. |
 | `surah-distribution` | `SurahDistributionGraph.tsx` | All 114 surahs, x = surah index, dot = surah (revelation place color, size = ayahs). |
 | `corpus-architecture` | `CorpusArchitectureMap.tsx` | The Quran structure map: 114 surah arcs (Makki/Madani), each surah's length as an inward bar, its roots outward. Three readings: overview (top five roots per surah), drill (one surah opens into a sector holding all its roots) and occurrences (a selected root's ayahs stacked on every surah that holds it). Rebuilt 2026-09-28; details below. |
@@ -39,8 +39,17 @@ the sidebar portal (see Shell anatomy).
 | `collocation-network` | `CollocationNetworkGraph.tsx` | PMI-weighted collocates orbiting a target root; "Heuristic estimate" badge = derived, not corpus-annotated. Strongest default view of the SVG modes. |
 | `concordance-rings` | `ConcordanceRings.tsx` | 2–3 roots across all 114 surahs: a ring per surah, a tick per ayah, cream where every root meets in one ayah. Canvas + WebGL2, with motion; details below. |
 
-Mode switching: `components/ui/VisualizationSwitcher.tsx` (grouped by intent,
-beginner/advanced toggle) inside `components/shell/GraphToolbar.tsx`.
+**The catalogue.** `lib/config/vizCatalog.ts` is the one list of modes: group (the whole
+Quran / a surah or ayah / a root), what the mode needs, and whether it is listed. The
+switcher, the rail, the phone bar and the breadcrumb all read it; names and questions are
+`VizCatalog.{mode}.name|question` in `messages/*.json`, and `vizCatalog.test.ts` fails
+when a mode lacks either. Eight modes are listed. `arc-flow` and `knowledge-graph` are
+not, but their links open, and the switcher shows one while it is the current view.
+Adding a mode means one entry there and one message block.
+
+`components/ui/VisualizationSwitcher.tsx` ("What do you want to see?") asks by question,
+with the name second. Every listed mode is open to every reader: the experience level
+only gates advanced controls inside a view, never the view.
 
 ### `concordance-rings`
 
@@ -101,41 +110,31 @@ layers, nothing in React state during a gesture.
 | Motion | Drilling animates the ring opening (`interpolateSlots`, 700 ms, the same as the camera's fit); content layers wait for the ring to settle and fade in. Reduced motion: instant. |
 | viewBox | `-w/2 -h/2 w h`, the element's own pixel size, centred on the ring, so `fitBoundsToView` frames with the full width (a square viewBox on a wide screen framed only the middle square). |
 
-Surah adoption: the shell's surah defaults to 1 and the "Entire Quran" breadcrumb
-sets 1, so an adopted 1 means the whole ring, not a drill into Al-Fatihah; the echo
+Surah adoption: the shell's surah defaults to 1 (the "Entire Quran" breadcrumb opens this
+map and leaves the selection alone), so an adopted 1 means the whole ring, not a drill into Al-Fatihah; the echo
 of the map's own surah click is ignored. A root still suspends adoption and a new root
 clears the drill (below). Selected occurrence comes from the shared focused token.
 
 ### `radial-sura` rendering
 
-`components/visualisations/radialSura/layers.tsx` holds the heavy layers
-(`DetailConnections`, `DetailBars`, `OverviewTicks`, `OverviewArcs`), memoised and fed
-only values that change on a deliberate act (surah, pinned root, selected ayah, a
-zoom threshold crossed) plus a stable handler object that forwards to the latest
-handlers. Hover is drawn on top by the component from a handful of elements: the
-hovered ayah's remaining roots and labels, the hovered root's rings, the hovered
-and active arcs. Before this every hover re-rendered the whole SVG (profiled: 11.5 s
-of a 17 s hover sweep; after: 0.4 s).
+The words of the surah written around a circle, drawn on one canvas. Three modules in
+`components/visualisations/radialSura/`, none of which know about React:
 
-- The surah's tokens are filtered from the corpus and keyed on content (count, first
-  and last id, rooted and lemma counts), so a streamed batch for another surah no
-  longer rebuilds this one.
-- Draw-in and fade-in animations run once per element per surah (`useSeen`); the old
-  flag flipped after mount and remounted every connection on the first hover.
-- Long surahs in detail mode draw one arc per ayah pair, commonest roots first,
-  capped at `DETAIL_MESH_ARC_CAP` (1,400), the pinned root's arcs always in; hover and
-  a selected ayah draw from the full set.
-- The centre label keeps its screen size while the ring is fitted out (clamped to
-  the ring's hole).
-- Zooming a long surah was paint-bound, not script-bound (a dev profile of a
-  24-notch wheel burst on Al-Baqarah: 8.3 s of native rendering, next to no JS).
-  Two causes: the invisible hit paths (`.rs-hit`, ~900 in the overview mesh) use
-  `vector-effect: non-scaling-stroke`, so their outlines were rebuilt every frame;
-  they are now `display: none` while a user gesture runs (`.is-moving`, set from
-  `useZoom`'s `onZoom` only when the event has a `sourceEvent`, so a programmatic
-  fit never hides them). And every arc was stroked with an objectBoundingBox SVG
-  gradient, built per path; arcs are now one of the two accents per root
-  (`twoTone`), solid. Together: 8.3 s → 1.5 s for the same burst.
+- `layout.ts` measures every word in ems and wraps each ayah into lines, choosing the
+  line length that makes the smallest circle. Ayahs run anticlockwise from the top, so
+  on the left, where Arabic lines start at the ring, the next ayah is below.
+  `hitRing` turns a pointer position back into an ayah and a word.
+- `camera.ts` holds scale, centre and turn. Zooming in turns the ring until the lines
+  are level and start at the free edge; dragging at reading size turns it like a dial.
+- `draw.ts` draws a word as a stroke below `STROKE_UNTIL` px/em and as text above
+  `TEXT_FROM`. Slices off screen are skipped. While a gesture runs, the whole-surah
+  picture (`FarPicture`) and the lines of text (`LineImages`) are moved as images, then
+  redrawn sharp 90 ms after the hand rests.
+
+Hover and camera never go through React; only a settled hover does, for the card. The
+earlier SVG version mounted about 15,000 nodes when zoomed into Al-Baqarah and panned at
+7 frames a second; this one holds 60 in the same test. Image export goes through
+`lib/export/canvasExport.ts`.
 
 Both maps pass word hovers up through `useRestingHover` (90 ms): the inspector
 re-renders its whole card per hovered word, and a sweep across a ring used to
@@ -145,52 +144,53 @@ re-render it for every ayah passed.
 
 `components/shell/AppShell.tsx` composes, around `components/home/VisualizationViewport.tsx`:
 
-- **TopBar** (`shell/TopBar.tsx`) — brand, CommandBar search, language, auth.
-- **StatusBar** (`shell/StatusBar.tsx`) — corpus load state + breadcrumb pill (top center).
+- **SiteHeader** (`shell/SiteHeader.tsx`) — the one header of every page: brand, an
+  optional centre (the observatory's CommandBar), one language button, account; on phones
+  a menu (`ui/SiteMenu.tsx`). Its geometry must be identical on every page.
+- **Navigation** (`lib/config/siteNav.ts`) — Quran, Search, Explore, Study (and Quiz on
+  desktop). `BottomTabBar` on phones, `JourneyRail` on desktop, both through
+  `SiteNavLinks`. Quran and Explore return to the last place, kept by
+  `lib/hooks/useLastPlaces.ts` in localStorage `quran-corpus-last-places`.
+- **StatusBar** (`shell/StatusBar.tsx`) — the view's title row: view picker, surah, what is
+  selected (`SelectionChip`, each part with its own clear button), and on phones the
+  Details and Controls buttons. When only the sample could be loaded it says so and offers
+  Retry (`useCorpusData().retry`).
 - **Left dock** (desktop ≥981px) — ONE glass container `.viz-dock` fusing two flex
   children: the JourneyRail spine (68px; `inDock` prop strips its standalone chrome)
   and the info column (`.viz-sidebar-stack`, ~256px; keeps that class — `fitToView`
-  and portals depend on it). Spine groups: "Views" (Overview → surah-distribution,
-  Roots → root-network, Surah → radial-sura) and "Pages" (Search/Study/Quiz links),
-  each button with a `title` hint. A chevron at the spine bottom collapses the dock
-  to spine-only; state persists in localStorage `quran-corpus-left-dock`.
+  and portals depend on it). The spine holds the site's destinations.
+  An edge handle collapses the dock to spine-only; state persists in localStorage `quran-corpus-left-dock`.
   `lib/viz/fitToView.ts` measures `.viz-dock` (fallback `.viz-sidebar-stack`) for
-  occlusion. Below 981px the dock is `display: contents`: the rail becomes the
-  horizontal top strip and the panel is reached via MobileBottomBar, as before.
+  occlusion. Below 981px the dock is `display: contents`: the rail
+  is hidden and the panel is a sheet opened from the title row.
   JourneyRail is ALSO used standalone (no dock) by `ui/AppWorkspaceShell.tsx` on
   search/study/quiz pages — dock styling is scoped to `.in-dock`, don't leak it.
 - **Info column content** — per-viz cards via portal target `#viz-sidebar-portal`.
   Each viz renders a `sidebarCards` block into it. Contract after the declutter pass:
   **≤1 functional card (real controls only) + 1 encoding-only legend (≤5 one-line rows)**.
   No interaction instructions, no Zoom % / token-count / scope rows duplicated elsewhere.
-- **Right ContextDrawer** (`shell/ContextDrawer.tsx`) — tabs Explain / Inspect / Search / Index.
+- **Right ContextDrawer** (`shell/ContextDrawer.tsx`) — tabs Inspect (Details) / Explain / Index.
   Explain renders `ui/VizExplainer.tsx` (claim, legend, numbered hints, purpose) —
   the single home of "how to read this view". Inspect hosts
   `inspectors/MorphologyInspector.tsx`. Auto-switches to Inspect on token focus.
-  Starts collapsed until a selection or explicit open (chip / edge handle).
-- **GraphToolbar** (bottom, floating) — LexicalColorSwitch · VisualizationSwitcher ·
-  DisplaySettingsPanel · VizExportMenu.
-- **Intro chip** (`ui/VizIntroCard.tsx`) — small "How to read this view" pill under the
-  breadcrumb; opens drawer → Explain. Per-mode dismissal in localStorage
-  `quran-corpus-viz-intro`. (Was a center-screen overlay card before 2026-07;
-  do not reintroduce overlays over the canvas.)
-- **Mobile** (redesigned 2026-07-24): ONE floating bottom pill `ui/MobileVizBar.tsx`
-  (VisualizationSwitcher + Overview/Roots/Surah quick-views + Legend/Tools toggles;
-  fitToView measures `.mobile-viz-bar` as the bottom occluder). GraphToolbar and the
-  in-dock rail strip are `display: none` ≤980px; `MobileBottomBar` is deleted. Search
-  opens from a centered TopBar icon (`topbar-mobile-search-trigger`); Settings opens
-  from the hamburger (`MobileNavMenu` → `setMobileSettingsOpen`, a controlled
-  `DisplaySettingsPanel` instance in AppShell whose mobile section also hosts
-  LexicalColorSwitch + VizExportMenu). MobileNavMenu also carries Search/Study/Quiz
-  links. Marketing `ui/Footer.tsx` stays hidden on mobile for the observatory view.
-  Since the 2026-09-28 mobile audit (`docs/MOBILE-AUDIT.md`): the two sheet toggles
-  are labelled **Controls** (left panel: legend + controls) and **Details** (the
-  ContextDrawer); the quick views hide below 440px. One breakpoint, 980px, in JS
-  (`VizControlContext` MOBILE_QUERY) and CSS. On a phone: no edge swipes (both
-  panels are bottom sheets, and the screen edge is iOS's back gesture); the dock's
-  collapsed state never applies (hiding the panel closes the sheet); the Details
-  sheet has a grip (tap or pull down) and a close button; the intro chip is hidden
-  below 640px. Hover styles sit behind `@media (hover: hover)`.
+  Starts collapsed until a selection or explicit open (help button / edge handle).
+- **GraphToolbar** (bottom, floating) — LexicalColorSwitch · VizExportMenu ·
+  DisplaySettingsPanel · Table. Laid out between the two panels, not under them:
+  `.immersive-dashboard` carries `data-dock` and `data-drawer` (open/closed), globals.css
+  turns those into `--shell-dock-edge` / `--shell-drawer-edge`, and the bar's own container
+  query compacts it when both are open. Below 1340px with the drawer open, the title row
+  and suggestion centre on that same strip (`--shell-middle`).
+- **Panel surfaces** use `--shell-panel`, an opaque colour per theme. No
+  `backdrop-filter` over the canvas: blurring a graph that repaints on every hover was the
+  largest single cost of hovering one.
+- **Mobile** (≤980px, in JS `VizControlContext` MOBILE_QUERY and CSS): header, title row,
+  view, tab bar. `--bottom-bar-h` holds the tab bar's height for anything that must clear it.
+  Controls (legend, colour, export, table) and Details are bottom sheets; the reader opens
+  its own word sheet, so Details never opens by itself there. No edge swipes: the screen
+  edge is iOS's back gesture. Hover styles sit behind `@media (hover: hover)`.
+- **Styles**: header, bars, sheets and shared controls live in `styles/chrome.css`.
+  Controls are 40px (44px on phones) with a 10px radius, panels 16px; a pill means
+  removable; the accent marks one primary action or the selected datum.
 - **Portals**: resolve `#viz-sidebar-portal` / `#viz-context-portal` with
   `usePortalTarget(id)` (`lib/hooks/usePortalTarget.ts`), not `getElementById` in
   render — on a phone the sidebar slot mounts only while its sheet is open, and a
@@ -204,29 +204,15 @@ onboarding localStorage `quran-corpus-onboarding`.
 
 ## Cross-cutting mechanics
 
-- **Radial LOD** (`RadialSuraMap.tsx` top constants): surahs > `OVERVIEW_WORD_THRESHOLD`
-  (800 words) render hairline per-ayah ticks; zooming past `DETAIL_ZOOM_THRESHOLD` (1.3×)
-  swaps ticks → full word bars in place. Small surahs always render full detail.
-  Initial fit-to-ring runs for **all** surah sizes (small-surah overflow was a bug, fixed).
-  Only the bars/root dots are LOD-gated (2026-09-05): the root-connection mesh draws at
-  EVERY zoom (overview = pair-deduped, dominant-roots-first, capped `OVERVIEW_MESH_ARC_CAP`)
-  and hover/selection emphasis (hovered root, active ayah) is drawn from the full
-  connection set on top, so wires and hover respond identically zoomed out or in.
-  The ayah card (left panel) previews the HOVERED ayah in full — text, roots, matches —
-  and a click pins it; hover text fetch is debounced 90ms.
-- **Corpus data streams in — for real now.** `lib/corpus/sampleCorpus.ts` provides a
-  tiny stub before real data lands, and `loadFullCorpus({ onBatch })` emits ~12 batches
-  of WHOLE surahs (10/batch, ascending; never a partial surah — both Supabase and
-  Quran.com paths; cache hits stay one-shot). `useCorpusData` streams `deepTokens`
-  per batch and drives real loading progress. Consequences: any effect that measures
-  geometry and then locks itself (entry fits, initial focus, one-shot layout) must
-  gate on complete data (`isSurahDataComplete` in `RadialSuraMap.tsx`,
-  `isScopeDataComplete` in `ArcFlowDiagram.tsx`), and components seeing the growing
-  array re-render per batch — keep per-batch work cheap. Corollary: NEVER mutate
-  user-chosen state from data-derived values (root-network's limit clamp ratcheted the
-  slider to 5 because the surah-2 stub has 3 roots — clamp at use time via
-  `Math.min(userValue, derivedMax)` instead). The structure map no longer depends on
-  the stream at all (2026-09-28, static concordance payload).
+- **Radial LOD**: strokes, then text, by pixels per em (`draw.ts`); no element count to manage.
+- **The corpus arrives in one piece.** `lib/corpus/sampleCorpus.ts` provides a tiny stub,
+  then `useCorpusData` replaces it with the whole corpus from one static file
+  (`lib/corpus/corpusStatic.ts`), or reports `fallback` and offers `retry()`. Effects that
+  measure geometry and then lock themselves (entry fits, initial focus) must still wait for
+  complete data (`complete` in `RadialSuraMap.tsx`, `isScopeDataComplete` in
+  `ArcFlowDiagram.tsx`). Corollary: NEVER mutate user-chosen state from data-derived values
+  (root-network's limit clamp ratcheted the slider to 5 because the surah-2 stub has 3
+  roots; clamp at use time via `Math.min(userValue, derivedMax)` instead).
 - **Structure-map occurrence mode** (2026-09-05, carried into the 2026-09-28 rebuild).
   Selecting a root turns the map into "where does this word live across the whole
   Quran". The surah-drill adoption of `selectedSurahId` is SKIPPED while a root is active
@@ -282,14 +268,26 @@ onboarding localStorage `quran-corpus-onboarding`.
   never hover) via `onRootSelect`-style callbacks. Explicit picks re-lock
   `searchLockedRoot` (they are authoritative). **The selected root is pinned**
   (2026-09-05): clicking empty canvas, toggling a wire off, or focusing a token
-  (an ayah-bar click focuses the ayah's first word for the inspector) never
-  clears or swaps it — only another explicit root pick or the breadcrumb does.
+  never clears or swaps it. Only another explicit root pick, its chip, Escape or the
+  surah breadcrumb does.
   `useSelectionState.selectedRootValue` therefore prefers `selectedRoot` over the
-  focused token's root (lemma likewise, only adopted within the pinned root). The URL mirrors
-  `{viz, surah, ayah, root, lemma}` via debounced `window.history.replaceState`
-  (never `token`), gated on deep-link hydration completing; the controller's own URL
-  writes are deduped against Next's `useSearchParams` echo via
-  `lastAppliedParamsRef` — keep that guard when touching either side.
+  focused token's root (lemma likewise, only adopted within the pinned root). A focus id
+  `S:A:0` (`lib/viz/focusId.ts`) is a whole ayah rather than a word; it is written to the
+  URL as `ayah=A`.
+- **Changing the view changes nothing else.** Surah, ayah, root and lemma all carry over;
+  a view that has no use for one leaves it in the chips. There is no "context adjusted"
+  notice and nothing to restore.
+- **The URL and history.** The URL mirrors `{viz, surah, ayah, root, lemma}`. `planUrlSync`
+  (`useHomePageController.ts`, unit-tested) decides how: a changed viz, surah or root adds a
+  history entry, an ayah or lemma edits the current one, hover writes nothing, and the first
+  write after arriving only completes the address. `token` is kept from a link until the
+  reader leaves that word. Next echoes each write back through `useSearchParams`, sometimes late;
+  AppShell ignores the string it wrote last and any string that no longer matches the
+  address bar. What is left is Back, Forward or a link. Those restore the selection but never open a panel.
+- **Escape lets go of one thing per press**: an open popover, the view's own drill-in,
+  the ayah, the root. One `window` listener in AppShell does the last two. A view or popover
+  that uses Escape itself must call `preventDefault()`; the shell also stands back while
+  focus is in a field, or a dialog or menu is open.
 - **Category colors must be theme-stable.** Never bind categorical encodings to
   `--accent`/`--accent-2`: those swap hues between light and dark themes.
   Use dedicated tokens (`--viz-cat-makki`, `--viz-cat-madani` — teal family / amber family
@@ -310,11 +308,10 @@ Search-to-graph escalation is deliberately staged; keep new features on a rung:
 1. **Home root profile** (`MinimalHome` ResultPanel) — count, gloss, 114-bar
    strip, top-5 surahs. Primary CTA "See it in context" → radial-sura scoped
    to the root's top surah; network is the explicit secondary CTA.
-2. **Calm entry** — home root CTAs append `entry=calm`; AppShell's deep-link
-   hydration collapses the left dock to its spine (one-shot, NOT persisted —
-   `skipNextDockPersistRef`) and skips the drawer auto-open
-   (`actionTarget.calmEntry` through `handleSearchResultNavigate`). The flag
-   is consumed on arrival; the controller's URL mirror drops it.
+2. **Calm entry** — home root CTAs append `entry=calm`; on a desktop AppShell opens both
+   panels for that first contact without saving it as the reader's preference
+   (`skipNextDockPersistRef`), on a phone both sheets stay closed. The flag only counts on
+   arrival, not when Back returns to it.
 3. **Focused root-network** — arriving with a `highlightRoot` renders only
    that root + its 8 strongest verse-mates (`isFocusEntry` in
    `RootNetworkGraph`; ayah co-occurrence within scope). Escalation is the
@@ -336,9 +333,6 @@ Related mechanics added the same day:
 - **Streaming honesty**: inspector occurrence card shows a pulsing "still
   counting" cue while `isLoadingCorpus` (prop chain AppShell → ContextDrawer →
   MorphologyInspector); StatusBar shows N/114 · % with a sheen.
-- **TopBar geometry**: banner + centered search slot share one explicit height
-  (58px, pill capped 46px). Never let the two grow independently from content.
-  The centered dock widens to min(680px, 32vw) at ≥1800px viewports.
 
 ## UX-debt ledger
 
@@ -507,7 +501,7 @@ Known, deliberately deferred (next iterations):
   needs panning — full fix is a wrapped/multi-row layout, not a smaller scale (text
   would be illegible). Deep links with `ayah=` intentionally focus the ayah's first
   token (resolveFocusedTokenIdForSelection) so the Inspect drawer has content — that
-  root chip in the breadcrumb is by design, not a stray write-back.
+  root chip beside the breadcrumb is by design, not a stray write-back.
 - Embed knowledge-graph empty-state card uses a light panel on the dark embed theme —
   legible but washed; tokenize if embeds get a theme pass.
 - The learning loop is real (2026-07): inspector "Track this root" is a state-aware
@@ -517,9 +511,7 @@ Known, deliberately deferred (next iterations):
   loops — a hapax root used to hard-freeze the tab) with a Track CTA on completion.
   Knowledge-graph empty state has i18n copy + Browse-roots/Open-Study CTAs (CTAs only
   when onExploreRoots is wired — hidden in embeds), legend suppressed only when
-  !loading && empty. NOTE: knowledge-graph was missing from BEGINNER_PRIMARY_MODES
-  (useVizModeState.ts) — the mode silently snapped back to radial-sura for beginner
-  users; fixed. Quiz Finish buttons are in-flight-guarded (double-fire recorded
+  !loading && empty. Quiz Finish buttons are in-flight-guarded (double-fire recorded
   sessions twice).
 - Dictionary links (Almaany/Doha, restored into the inspector) pass the raw corpus
   root form (plain alif) — both sites land on their search page for non-citation

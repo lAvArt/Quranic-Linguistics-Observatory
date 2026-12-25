@@ -44,10 +44,7 @@ export interface OnboardingState {
   handleOnboardingStartupChange: (value: boolean) => void;
   handleReplayExperience: () => void;
 
-  /**
-   * Call when the mission ends (skip or complete).
-   * The caller must handle resetting vizMode externally.
-   */
+  /** Call when the mission ends (skip or complete). */
   markExperienceCompleted: () => void;
 }
 
@@ -61,13 +58,26 @@ const INITIAL_PROGRESS: MissionProgress = {
   "switch-viz": false,
 };
 
-export function useOnboardingState(_isMobileViewport: boolean): OnboardingState {
+export interface OnboardingOptions {
+  /** False when the page was opened by a link to something specific: the
+   *  reader came for that, so nothing may cover it. Nothing is stored either,
+   *  and the welcome still greets the first visit that asks for no view. */
+  autoOpen?: boolean;
+}
+
+export function useOnboardingState(
+  _isMobileViewport: boolean,
+  { autoOpen = true }: OnboardingOptions = {}
+): OnboardingState {
   const [firstRunState, setFirstRunState] = useState<FirstRunState>("completed");
   const [showOnStartup, setShowOnStartup] = useState(true);
   const [experienceCompleted, setExperienceCompleted] = useState(false);
   const [lastCompletedAt, setLastCompletedAt] = useState<string | undefined>(undefined);
   const [activeMissionIntent, setActiveMissionIntent] = useState<MissionIntent | null>(null);
   const [missionProgress, setMissionProgress] = useState<MissionProgress>(INITIAL_PROGRESS);
+  // How the page was opened, not how it looks now: the address bar gains
+  // ?viz= moments later, which must not close a welcome already on screen.
+  const [startState] = useState<FirstRunState>(autoOpen ? "intent-selection" : "completed");
 
   // ---------------------------------------------------------------------------
   // Persistence
@@ -104,7 +114,7 @@ export function useOnboardingState(_isMobileViewport: boolean): OnboardingState 
     try {
       const stored = localStorage.getItem(EXPERIENCE_STORAGE_KEY);
       if (!stored) {
-        setFirstRunState("intent-selection");
+        setFirstRunState(startState);
         return;
       }
 
@@ -126,7 +136,7 @@ export function useOnboardingState(_isMobileViewport: boolean): OnboardingState 
       if (version !== EXPERIENCE_VERSION) {
         setExperienceCompleted(false);
         setLastCompletedAt(undefined);
-        setFirstRunState(showOnStartupValue ? "intent-selection" : "completed");
+        setFirstRunState(showOnStartupValue ? startState : "completed");
         return;
       }
 
@@ -137,11 +147,11 @@ export function useOnboardingState(_isMobileViewport: boolean): OnboardingState 
         return;
       }
 
-      setFirstRunState(!completed && showOnStartupValue ? "intent-selection" : "completed");
+      setFirstRunState(!completed && showOnStartupValue ? startState : "completed");
     } catch {
-      setFirstRunState("intent-selection");
+      setFirstRunState(startState);
     }
-  }, []);
+  }, [startState]);
 
   // Track onboarding started
   useEffect(() => {

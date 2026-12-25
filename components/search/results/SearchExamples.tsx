@@ -1,0 +1,38 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import type { SearchQuery } from "@/lib/search/engine/types";
+import styles from "@/components/search/search.module.css";
+
+/** One of each kind of search, so the box explains itself by example. */
+const EXAMPLES: { kind: "word" | "root" | "name" | "meaning" | "phrase" | "verse"; query: SearchQuery }[] = [
+  { kind: "word", query: { text: "كتاب" } },
+  { kind: "root", query: { text: "ر ح م" } },
+  { kind: "name", query: { text: "موسى" } },
+  { kind: "meaning", query: { text: "mercy", mode: "meaning" } },
+  { kind: "phrase", query: { text: "الحمد لله رب العالمين" } },
+  { kind: "verse", query: { text: "2:255" } },
+];
+
+export default function SearchExamples({ onGo }: { onGo: (query: SearchQuery) => void }) {
+  const t = useTranslations("SearchPage.examples");
+  return (
+    <section className={styles.start} data-testid="search-examples">
+      <div>
+        <h2 className={styles.lead}>{t("title")}</h2>
+        <p className={styles.note}>{t("hint")}</p>
+      </div>
+      <div className={styles.examples}>
+        {EXAMPLES.map(({ kind, query }) => {
+          const arabic = kind !== "meaning" && kind !== "verse";
+          return (
+            <button key={kind} type="button" className={styles.example} onClick={() => onGo(query)}>
+              <strong><bdi className={arabic ? styles.arabicLabel : undefined} lang={arabic ? "ar" : "en"}>{query.text}</bdi></strong>
+              <span>{t(kind)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

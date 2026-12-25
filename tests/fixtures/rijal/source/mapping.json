@@ -1,0 +1,174 @@
+{
+  "confirmed": true,
+  "dataset": {
+    "id": "demo",
+    "title": "بيانات تجريبية مصطنعة",
+    "version": "1",
+    "synthetic": true
+  },
+  "sources": [
+    {
+      "id": "s1",
+      "title": "مصدر تجريبي ١",
+      "author": "مؤلف تجريبي",
+      "edition": "طبعة تجريبية",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "s2",
+      "title": "مصدر تجريبي ٢",
+      "licence": null
+    }
+  ],
+  "schemes": [
+    {
+      "id": "a",
+      "label": "تقسيم تجريبي أ",
+      "classes": [
+        {
+          "ordinal": 1,
+          "label": "الأولى"
+        },
+        {
+          "ordinal": 2,
+          "label": "الثانية"
+        },
+        {
+          "ordinal": 3,
+          "label": "الثالثة"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "label": "تقسيم تجريبي ب",
+      "classes": [
+        {
+          "ordinal": 1,
+          "label": "المتقدمون"
+        },
+        {
+          "ordinal": 2,
+          "label": "المتأخرون"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "narrators.csv",
+      "entity": "narrator",
+      "id": "id",
+      "defaultSource": "s1",
+      "missing": [
+        "-"
+      ],
+      "listSeparators": [
+        "json"
+      ],
+      "fields": {
+        "name": {
+          "to": "name.full"
+        },
+        "kunya": {
+          "to": "name.kunya"
+        },
+        "variant": {
+          "to": "name.variant"
+        },
+        "birth": {
+          "to": "birth"
+        },
+        "death": {
+          "to": "death"
+        },
+        "class_a": {
+          "to": "tabaqa",
+          "scheme": "a",
+          "values": {
+            "الأولى": 1,
+            "الثانية": 2,
+            "الثالثة": 3
+          }
+        },
+        "class_b": {
+          "to": "tabaqa",
+          "scheme": "b",
+          "source": "s2",
+          "values": {
+            "المتقدمون": 1,
+            "المتأخرون": 2
+          }
+        },
+        "place": {
+          "to": "place"
+        },
+        "teachers": {
+          "to": "teachers"
+        },
+        "students": {
+          "to": "students"
+        }
+      }
+    },
+    {
+      "path": "opinions.csv",
+      "entity": "opinion",
+      "fields": {
+        "narrator": {
+          "to": "narratorId"
+        },
+        "critic": {
+          "to": "critic"
+        },
+        "text": {
+          "to": "text"
+        },
+        "page": {
+          "to": "locator"
+        },
+        "book": {
+          "to": "source"
+        }
+      }
+    },
+    {
+      "path": "links.csv",
+      "entity": "link",
+      "defaultSource": "s2",
+      "fields": {
+        "teacher": {
+          "to": "teacherId"
+        },
+        "student": {
+          "to": "studentId"
+        },
+        "times": {
+          "to": "count"
+        },
+        "page": {
+          "to": "locator"
+        }
+      }
+    },
+    {
+      "path": "chains.json",
+      "entity": "chain",
+      "id": "id",
+      "recordsPath": "chains",
+      "order": "student-first",
+      "defaultSource": "s1",
+      "fields": {
+        "order": {
+          "to": "order"
+        },
+        "gaps": {
+          "to": "gaps"
+        },
+        "page": {
+          "to": "locator"
+        }
+      }
+    }
+  ]
+}

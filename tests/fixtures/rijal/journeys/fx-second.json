@@ -1,0 +1,61 @@
+{
+ "id": "fx-second",
+ "ar": "مسافرة ثانية",
+ "en": "Second Traveller",
+ "born": null,
+ "died": 200,
+ "female": true,
+ "about": {
+  "ar": "شخصية مختلقة.",
+  "en": "An invented person."
+ },
+ "stops": [
+  {
+   "place": "fx-a",
+   "look": "town",
+   "year": null,
+   "kind": "studied",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "سمعت في مدينة أ، نص مختلق",
+     "entry": "fx-v01-11"
+    }
+   ],
+   "people": [],
+   "leg": null
+  },
+  {
+   "place": "fx-b",
+   "look": "town",
+   "year": 190,
+   "kind": "taught",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "خرجت ماشية من مدينة أ إلى مدينة ب، نص مختلق",
+     "entry": "fx-v01-12"
+    }
+   ],
+   "people": [],
+   "leg": {
+    "km": 300,
+    "line": [
+     3000,
+     650,
+     2850,
+     700,
+     2700,
+     760
+    ],
+    "words": {
+     "ar": "خرجت ماشية من مدينة أ إلى مدينة ب، نص مختلق",
+     "entry": "fx-v01-12"
+    },
+    "how": "foot"
+   }
+  }
+ ]
+}

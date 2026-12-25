@@ -48,6 +48,10 @@
     "i18n:check": "node scripts/check-i18n.js",
     "i18n:pseudo": "node scripts/pseudo-localize.js",
     "fetch:morphology": "node scripts/fetch-morphology.js",
+    "data:corpus": "tsx scripts/build-corpus.ts",
+    "data:home": "tsx scripts/build-home-featured.ts",
+    "data:rijal": "tsx scripts/import-rijal.ts",
+    "audit:engine": "tsx scripts/audit-search-engine.ts",
     "data:roots": "tsx scripts/build-root-stats.ts",
     "data:concordance": "tsx scripts/build-concordance.ts",
     "data:root-dist": "tsx scripts/analyze-root-distribution.ts",
@@ -75,7 +79,8 @@
     "next": "^16.5.1",
     "next-intl": "^4.17.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -87,6 +92,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "concurrently": "^10.1.0",
     "dotenv-cli": "^11.1.0",
     "eslint": "10.16.0",

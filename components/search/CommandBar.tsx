@@ -1,11 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
+import SuggestionRow from "@/components/search/SuggestionRow";
 import type { CorpusToken, PartOfSpeech } from "@/lib/schema/types";
 import type { SearchMatchType } from "@/lib/analytics/events";
 import type { SearchResultItem } from "@/lib/search/searchTypes";
+import { useSearchEngine } from "@/lib/hooks/useCorpusSearch";
 import { useSearch, type UseSearchReturn } from "@/lib/hooks/useSearch";
+import { searchHref } from "@/lib/search/engine/url";
+import type { SearchQuery } from "@/lib/search/engine/types";
+import styles from "@/components/search/search.module.css";
 
 // ---------------------------------------------------------------------------
 // Public props
@@ -38,6 +44,8 @@ export interface CommandBarProps {
   onResultNavigate?: (result: SearchResultItem) => void;
   /** Optional — pass an externally-created search controller (for shared state) */
   search?: UseSearchReturn;
+  /** Called when the box sends the reader to the search page */
+  onLeave?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -56,8 +64,11 @@ export default function CommandBar({
   onSearchResultSelected,
   onResultNavigate,
   search: externalSearch,
+  onLeave,
 }: CommandBarProps) {
   const t = useTranslations("GlobalSearch");
+  const locale = useLocale();
+  const router = useRouter();
 
   // Use externally-provided search state, or create our own
   const internalSearch = useSearch({
@@ -93,7 +104,39 @@ export default function CommandBar({
     selectResult,
     handleKeyDown,
     clearAll,
+    warmUp,
   } = search;
+
+  // ---- exact answers, above the ranked results ----
+  // The ranked results below open one place in the graph. These say how often a
+  // word occurs in the whole Quran and lead to the page that lists every one.
+  const { engine, load: loadEngine } = useSearchEngine();
+  const suggestionId = useId();
+  const [suggestionIndex, setSuggestionIndex] = useState(-1);
+  const typed = useDeferredValue(query).trim();
+  const suggestions = useMemo(
+    () => (engine && isOpen && typed.length >= 2 ? engine.suggest(typed, 4) : []),
+    [engine, isOpen, typed],
+  );
+  const total = useMemo(
+    () => (engine && isOpen && typed.length >= 2 ? engine.search({ text: typed }).total : 0),
+    [engine, isOpen, typed],
+  );
+  const hasAnswers = suggestions.length > 0 || total > 0;
+  useEffect(() => setSuggestionIndex(-1), [typed]);
+
+  const prepare = () => {
+    warmUp();
+    loadEngine();
+  };
+  const leave = () => {
+    setIsOpen(false);
+    onLeave?.();
+  };
+  const openSearchPage = (next: SearchQuery) => {
+    leave();
+    router.push(searchHref(next));
+  };
 
   // ---- debounced query submission callback ----
   const lastSubmittedRef = useRef("");
@@ -150,17 +193,36 @@ export default function CommandBar({
   );
 
   // ---- keyboard: delegate nav to hook, intercept Enter ourselves ----
-  const onKeyDown = useCallback(
-    (event: React.KeyboardEvent) => {
-      if (event.key === "Enter" && results[selectedIndex]) {
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    // One list for the arrow keys, though it has two owners: the answers on
+    // top, where -1 means none is chosen, then the hook's results.
+    const inAnswers = suggestionIndex >= 0;
+    if (event.key === "ArrowUp" && suggestions.length && (inAnswers || selectedIndex === 0)) {
+      event.preventDefault();
+      setSuggestionIndex(inAnswers ? Math.max(0, suggestionIndex - 1) : suggestions.length - 1);
+      return;
+    }
+    if (event.key === "ArrowDown" && suggestions.length && (inAnswers || !results.length)) {
+      event.preventDefault();
+      const next = suggestionIndex + 1;
+      setSuggestionIndex(next < suggestions.length ? next : results.length ? -1 : suggestions.length - 1);
+      return;
+    }
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      const chosen = suggestions[suggestionIndex];
+      if (chosen || (!results.length && query.trim())) {
         event.preventDefault();
-        handleSelect(results[selectedIndex]);
+        openSearchPage(chosen?.query ?? { text: query });
         return;
       }
-      handleKeyDown(event);
-    },
-    [handleKeyDown, handleSelect, results, selectedIndex],
-  );
+    }
+    if (event.key === "Enter" && results[selectedIndex]) {
+      event.preventDefault();
+      handleSelect(results[selectedIndex]);
+      return;
+    }
+    handleKeyDown(event);
+  };
 
   // ---- render ----
   return (
@@ -177,15 +239,19 @@ export default function CommandBar({
           className="search-input"
           placeholder={t("placeholder")}
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setIsOpen(true); }}
-          onFocus={() => setIsOpen(true)}
+          onChange={(e) => { prepare(); setQuery(e.target.value); setIsOpen(true); }}
+          onFocus={() => { prepare(); setIsOpen(true); }}
           onFocusCapture={() => onSearchOpened?.()}
           onBlur={() => setTimeout(() => setIsOpen(false), 200)}
           onKeyDown={onKeyDown}
           role="combobox"
-          aria-expanded={isOpen && results.length > 0}
+          aria-expanded={isOpen && (results.length > 0 || hasAnswers)}
           aria-controls="global-search-results"
-          aria-activedescendant={isOpen && results.length > 0 ? `search-result-${selectedIndex}` : undefined}
+          aria-activedescendant={
+            !isOpen ? undefined
+              : suggestionIndex >= 0 ? `${suggestionId}-${suggestionIndex}`
+                : results.length > 0 ? `search-result-${selectedIndex}` : undefined
+          }
           aria-autocomplete="list"
           aria-label={t("ariaLabel")}
         />
@@ -277,8 +343,37 @@ export default function CommandBar({
         )}
 
         {/* Results dropdown */}
-        {isOpen && results.length > 0 ? (
+        {isOpen && (results.length > 0 || hasAnswers) ? (
           <div ref={resultsRef} className="search-results-dropdown" id="global-search-results" role="listbox" aria-label={t("resultsAriaLabel")}>
+            {hasAnswers ? (
+              <div className={styles.engineGroup} role="group" aria-label={t("engineResults")} data-testid="search-exact-answers">
+                <p className={styles.engineHead} aria-hidden>{t("engineResults")}</p>
+                {suggestions.map((item, index) => (
+                  <SuggestionRow
+                    key={`${item.kind}:${item.label}`}
+                    id={`${suggestionId}-${index}`}
+                    suggestion={item}
+                    active={index === suggestionIndex}
+                    onActive={() => setSuggestionIndex(index)}
+                    onPick={() => openSearchPage(item.query)}
+                  />
+                ))}
+                {total > 0 ? (
+                  <Link
+                    href={searchHref({ text: typed })}
+                    className={styles.seeAll}
+                    role="option"
+                    aria-selected={false}
+                    prefetch={false}
+                    data-testid="search-see-all"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={leave}
+                  >
+                    {t("seeAll", { n: new Intl.NumberFormat(locale).format(total) })}
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
             {groupedResults.map((group) => (
               <div key={group.kind} className="result-group">
                 <div className="result-group-label">
@@ -293,8 +388,9 @@ export default function CommandBar({
                       id={`search-result-${resultIndex}`}
                       role="option"
                       aria-selected={resultIndex === selectedIndex}
-                      className={`search-result-item ${resultIndex === selectedIndex ? "selected" : ""}`}
+                      className={`search-result-item ${resultIndex === selectedIndex && suggestionIndex < 0 ? "selected" : ""}`}
                       onMouseEnter={() => {
+                        setSuggestionIndex(-1);
                         setSelectedIndex(resultIndex);
                         onTokenHover(result.location?.tokenId ?? null);
                       }}
@@ -320,7 +416,7 @@ export default function CommandBar({
           </div>
         ) : null}
 
-        {isOpen && (query.length >= 2 || hasActiveFilters) && results.length === 0 ? (
+        {isOpen && (query.length >= 2 || hasActiveFilters) && results.length === 0 && !hasAnswers ? (
           <div className="search-results-dropdown">
             <div className="search-no-results">{t("noResults")}</div>
           </div>

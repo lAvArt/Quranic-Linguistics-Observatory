@@ -15,6 +15,7 @@ import type { ExperienceLevel } from "@/lib/schema/experience";
 import { fitGraphToView } from "@/lib/viz/fitToView";
 import { motionSafeDuration, motionSafeStagger, prefersReducedMotion } from "@/lib/viz/motionPrefs";
 import { SURAH_NAMES } from "@/lib/data/surahData";
+import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
 
 /**
@@ -68,9 +69,7 @@ const POS_LABELS: Record<string, string> = {
   V: "verb",
   ADJ: "adjective",
   PRON: "pronoun",
-  P: "preposition",
-  PART: "particle",
-  CONJ: "conjunction",
+  P: "particle",
 };
 
 function getPosLabel(pos: string, ts: (key: string) => string): string {
@@ -94,6 +93,7 @@ export default function ArcFlowDiagram({
   const t = useTranslations("Visualizations.ArcFlow");
   const ts = useTranslations("Visualizations.Shared");
   const locale = useLocale();
+  const portalTarget = usePortalTarget("viz-sidebar-portal");
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
@@ -194,15 +194,12 @@ export default function ArcFlowDiagram({
   }, []);
 
   useEffect(() => {
-    if (typeof document === "undefined") return;
-    const sidebarPortal = document.getElementById("viz-sidebar-portal");
-    if (!sidebarPortal) return;
-
-    sidebarPortal.classList.add("arcflow-scrollless");
+    if (!portalTarget) return;
+    portalTarget.classList.add("arcflow-scrollless");
     return () => {
-      sidebarPortal.classList.remove("arcflow-scrollless");
+      portalTarget.classList.remove("arcflow-scrollless");
     };
-  }, []);
+  }, [portalTarget]);
 
   useEffect(() => {
     if (!svgRef.current || !gRef.current) return;
@@ -992,9 +989,7 @@ export default function ArcFlowDiagram({
 
   return (
     <section className="immersive-viz" data-theme={theme} style={{ width: "100%", height: "100%", position: "relative" }}>
-      {isMounted && typeof document !== "undefined" && document.getElementById("viz-sidebar-portal")
-        ? createPortal(sidebarCards, document.getElementById("viz-sidebar-portal")!)
-        : null}
+      {portalTarget && createPortal(sidebarCards, portalTarget)}
 
       <VizExplainerDialog
         isOpen={showHelp}

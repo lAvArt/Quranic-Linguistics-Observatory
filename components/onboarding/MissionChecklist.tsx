@@ -92,7 +92,8 @@ export default function MissionChecklist({
       <style jsx>{`
         .mission-checklist {
           position: fixed;
-          bottom: calc(var(--footer-height, 42px) + 24px);
+          /* Clear of the bottom toolbar: one of the steps is to use it. */
+          bottom: calc(var(--footer-height, 42px) + 88px);
           ${isRtl ? "left" : "right"}: 24px;
           z-index: 110;
           width: min(300px, calc(100vw - 48px));
@@ -103,7 +104,18 @@ export default function MissionChecklist({
           padding: 16px 18px;
           display: grid;
           gap: 12px;
-          backdrop-filter: blur(12px);
+        }
+
+        @media (max-width: 980px) {
+          .mission-checklist {
+            bottom: calc(var(--bottom-bar-h) + 12px);
+            padding: 10px 14px;
+            gap: 4px;
+          }
+
+          .mission-checklist-task {
+            padding: 4px 0;
+          }
         }
 
         .mission-checklist-header {
@@ -200,7 +212,7 @@ export default function MissionChecklist({
         .mission-done-btn {
           background: var(--accent);
           border-color: var(--accent);
-          color: #fff;
+          color: var(--accent-ink);
         }
 
         .mission-done-btn:hover,
@@ -210,7 +222,7 @@ export default function MissionChecklist({
         }
 
         :global([data-theme="dark"]) .mission-checklist {
-          background: rgba(12, 14, 22, 0.92);
+          background: rgba(12, 14, 22, 0.96);
           box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
         }
 

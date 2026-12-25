@@ -284,7 +284,7 @@ async function run(): Promise<void> {
     });
     await context.addCookies([
         { name: "quran-corpus-theme", value: encodeURIComponent(JSON.stringify({ theme: "dark", colorThemeId: "teal-amber" })), url: BASE },
-        { name: "NEXT_LOCALE", value: LOCALE, url: BASE },
+        { name: "qo_locale", value: LOCALE, url: BASE },
     ]);
     await context.addInitScript(() => {
         window.localStorage.setItem("quran-corpus-onboarding", JSON.stringify({ version: "2", showOnStartup: false, completed: true }));

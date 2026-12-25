@@ -1,0 +1,2 @@
+Handmade burnished paper of an old manuscript, blank, about 20 centimetres across. Warm ivory, very fine fibres, faint irregular laid lines, slight cloudiness, barely visible flecks. Extremely calm and even, very low contrast.
+Output ONLY the flat material, like a flatbed scan or a calibrated texture photograph taken exactly straight on: perfectly even shadowless light, no highlights, no vignette, no perspective, no objects, no border, no text, no letters. The material fills the whole frame edge to edge, evenly in every part, sharp in every part, with real fine detail.

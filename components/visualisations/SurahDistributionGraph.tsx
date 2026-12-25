@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useMemo, useState, useCallback } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as d3 from "@/lib/viz/d3";
-import { motion, AnimatePresence } from "framer-motion";
 import type { CorpusToken } from "@/lib/schema/types";
-import { resolveVisualizationTheme } from "@/lib/schema/visualizationTypes";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
 import { useZoom } from "@/lib/hooks/useZoom";
-import { motionSafeStagger, prefersReducedMotion } from "@/lib/viz/motionPrefs";
-import { SURAH_NAMES } from "@/lib/data/surahData";
-import { useTranslations } from "next-intl";
+import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
+import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
+import { useLocale, useTranslations } from "next-intl";
 import { useVizControl } from "@/lib/hooks/VizControlContext";
 import { VizExplainerDialog, HelpIcon } from "@/components/ui/VizExplainerDialog";
+import { estimateLabelWidth, fitLabels, spreadDown, type LabelBox } from "@/lib/viz/labelPlacement";
+import { useVisibleArea, type VisibleArea } from "@/lib/viz/useVisibleArea";
 
 interface SurahDistributionGraphProps {
     tokens: CorpusToken[];
@@ -27,19 +27,27 @@ interface SurahDistributionGraphProps {
 interface SurahNode {
     id: number;
     name: string;
-    arabicName: string;
     tokenCount: number;
     ayahCount: number;
     x: number;
     y: number;
     radius: number;
-    tokens: CorpusToken[];
     color: string;
-    revelationPlace: "makkah" | "madinah";
-    containsRoot: boolean;
-    dominantRoot: string | null;
-    dominantRootCount: number;
+    firstTokenId: string;
+    /** Words of the selected root; 0 when none is selected. */
+    rootCount: number;
 }
+
+/** Screen pixels: labels keep this size at every zoom. */
+const LABEL_PX = 13;
+const AXIS_PX = 12;
+/** A dot answers to a pointer this far from its edge or closer. */
+const HIT_SLACK_PX = 12;
+const NAMED_SURAHS = 5;
+/** Height of that row; the hover card must not slide under it. */
+const TOP_ROW_SPACE = 60;
+/** Below this width the chart gives up side space to the dots. */
+const COMPACT_WIDTH = 560;
 
 export default function SurahDistributionGraph({
     tokens,
@@ -52,219 +60,177 @@ export default function SurahDistributionGraph({
 }: SurahDistributionGraphProps) {
     const t = useTranslations("Visualizations.SurahDistribution");
     const ts = useTranslations("Visualizations.Shared");
+    const locale = useLocale();
+    const fmt = useMemo(() => new Intl.NumberFormat(locale).format, [locale]);
     const containerRef = useRef<HTMLDivElement>(null);
-    const [zoomLevel, setZoomLevel] = useState(0.8);
-    const { svgRef, gRef, fitToView } = useZoom<SVGSVGElement>({
-        minScale: 0.1,
-        maxScale: 8,
-        initialScale: 0.8,
-        onZoomEnd: (transform) =>
-            setZoomLevel((prev) => {
-                const next = Math.round(transform.k * 20) / 20;
-                return prev === next ? prev : next;
-            }),
+    const portalTarget = usePortalTarget("viz-sidebar-portal");
+    const area = useVisibleArea(containerRef);
+    const [zoomScale, setZoomScale] = useState(1);
+    const { svgRef, gRef, resetZoom } = useZoom<SVGSVGElement>({
+        minScale: 0.6,
+        maxScale: 12,
+        // Text is sized in this unit, so zooming spreads the dots apart instead
+        // of magnifying their labels.
+        onZoom: (transform) => gRef.current?.style.setProperty("--label-unit", `${1 / transform.k}px`),
+        onZoomEnd: (transform) => setZoomScale(transform.k),
     });
-    const [dimensions, setDimensions] = useState({ width: 1200, height: 800 });
     const [showHelp, setShowHelp] = useState(false);
     const [hoveredSurah, setHoveredSurah] = useState<number | null>(null);
-    const [selectedSurah, setSelectedSurah] = useState<number | null>(null);
-    const [isMounted, setIsMounted] = useState(false);
-    // Tracks whether the first non-empty node set has already been committed.
-    // The staggered pop-in entrance should run once, for that first set — on a
-    // deep-linked entry the corpus streams in AFTER mount, and re-running the
-    // entrance (scale 0 + up-to-1.1s delay + spring) for each late batch leaves
-    // the chart looking empty for seconds even after "Full corpus ready".
-    // Late-arriving nodes mount at their final state instead.
-    const hasCommittedInitialNodesRef = useRef(false);
-
-
     const { isLeftSidebarOpen } = useVizControl();
-    // Framer-motion entrance stagger + hover pulse below are JS-driven and
-    // bypass the global CSS prefers-reduced-motion rule (globals.css) — gate
-    // them manually. Read once per render; matchMedia-backed, SSR-safe.
-    const reduceMotion = prefersReducedMotion();
 
-    useEffect(() => {
-        setIsMounted(true);
-    }, []);
-
-
-
-    const themeColors = resolveVisualizationTheme(theme);
-
-    // Build surah data from tokens
-    const layout = useMemo(() => {
-        const surahMap = new Map<number, { tokens: CorpusToken[]; ayahs: Set<number>; rootCounts: Map<string, number> }>();
-
+    const surahs = useMemo(() => {
+        const bySurah = new Map<number, { words: number; ayahs: Set<number>; firstTokenId: string; firstRootTokenId: string | null; roots: Map<string, number> }>();
         for (const token of tokens) {
-            if (!surahMap.has(token.sura)) {
-                surahMap.set(token.sura, { tokens: [], ayahs: new Set(), rootCounts: new Map() });
+            let data = bySurah.get(token.sura);
+            if (!data) {
+                data = { words: 0, ayahs: new Set(), firstTokenId: token.id, firstRootTokenId: null, roots: new Map() };
+                bySurah.set(token.sura, data);
             }
-            const data = surahMap.get(token.sura)!;
-            data.tokens.push(token);
+            data.words++;
             data.ayahs.add(token.ayah);
-            if (token.root) {
-                data.rootCounts.set(token.root, (data.rootCounts.get(token.root) ?? 0) + 1);
-            }
+            if (token.root) data.roots.set(token.root, (data.roots.get(token.root) ?? 0) + 1);
+            if (highlightRoot && token.root === highlightRoot) data.firstRootTokenId ??= token.id;
         }
+        return [...bySurah.entries()].sort((a, b) => a[0] - b[0]);
+    }, [tokens, highlightRoot]);
 
-        const tokenCounts = [...surahMap.values()].map(d => d.tokens.length);
-        const ayahCounts = [...surahMap.values()].map(d => d.ayahs.size);
-        const minTokens = Math.min(...tokenCounts, 1);
-        const maxTokens = Math.max(...tokenCounts, 1);
-        const minAyahs = Math.min(...ayahCounts, 1);
-        const maxAyahs = Math.max(...ayahCounts, 1);
-        const dominantRootCounts = [...surahMap.values()].map((data) => {
-            let max = 0;
-            data.rootCounts.forEach((count) => {
-                if (count > max) max = count;
+    const layout = useMemo(() => {
+        const compact = area.width < COMPACT_WIDTH;
+        const margin = { top: 84, bottom: 48, left: compact ? 44 : 84, right: compact ? 14 : 28 };
+        const left = area.x + margin.left;
+        const right = area.x + Math.max(area.width - margin.right, margin.left + 1);
+        const top = area.y + margin.top;
+        const bottom = area.y + Math.max(area.height - margin.bottom, margin.top + 1);
+
+        const maxWords = Math.max(1, ...surahs.map(([, d]) => d.words));
+        const maxAyahs = Math.max(1, ...surahs.map(([, d]) => d.ayahs.size));
+        const xScale = d3.scaleLinear().domain([1, 114]).range([left + 8, right]);
+        // Height is the labelled quantity (words). Radius is a second, quieter
+        // one (ayahs), kept in a small range so the two don't compete.
+        const yScale = d3.scaleSqrt().domain([0, maxWords]).nice().range([bottom, top]);
+        const radiusScale = d3.scaleSqrt().domain([1, maxAyahs]).range(compact ? [2.5, 6.5] : [3, 9]);
+
+        const nodes: SurahNode[] = surahs.map(([id, data]) => {
+            let dominantRoot = `surah-${id}`;
+            let dominantCount = 0;
+            data.roots.forEach((count, root) => {
+                if (count > dominantCount) [dominantRoot, dominantCount] = [root, count];
             });
-            return max;
-        });
-        const maxDominantRootCount = Math.max(1, ...dominantRootCounts);
-
-        const padding = 90;
-        const xScale = d3.scaleLinear()
-            .domain([1, 114])
-            .range([padding, dimensions.width - padding]);
-        // Y position is the real, labeled encoding (word count) — see yAxis
-        // translation key. Node radius below is a separate, small-range
-        // encoding (ayah count) so the two never read as the same variable.
-        const yScale = d3.scaleSqrt()
-            .domain([minTokens, maxTokens === minTokens ? minTokens + 1 : maxTokens])
-            .range([dimensions.height - padding, padding]);
-        // Dot size = ayah count, kept in a small 3–9px range so it reads as a
-        // minor accent rather than a second competing "bigger = more" signal.
-        const radiusScale = d3.scaleSqrt()
-            .domain([minAyahs, maxAyahs === minAyahs ? minAyahs + 1 : maxAyahs])
-            .range([3, 9]);
-
-        const nodes: SurahNode[] = [];
-
-        for (const [suraId, data] of [...surahMap.entries()].sort((a, b) => a[0] - b[0])) {
-            const containsRoot = highlightRoot
-                ? data.tokens.some(t => t.root === highlightRoot)
-                : false;
-            let dominantRoot: string | null = null;
-            let dominantRootCount = 0;
-            data.rootCounts.forEach((count, root) => {
-                if (count > dominantRootCount) {
-                    dominantRootCount = count;
-                    dominantRoot = root;
-                }
-            });
-            const radius = radiusScale(data.ayahs.size);
-            const rootRatio = Math.log1p(dominantRootCount) / Math.log1p(maxDominantRootCount);
-            const revelationPlace = SURAH_NAMES[suraId]?.revelationPlace ?? "makkah";
-            const nodeColor =
-                lexicalColorMode === "frequency"
-                    ? getFrequencyColor(rootRatio, theme)
-                    : lexicalColorMode === "identity"
-                        ? getIdentityColor(dominantRoot ?? `surah-${suraId}`, theme)
-                        // Default encoding: revelation place, via dedicated
-                        // theme-stable category tokens — never a red/green
-                        // rainbow, and NOT --accent/--accent-2 (those swap
-                        // hues between light/dark, which would flip which
-                        // color means Makki vs Madani across themes).
-                        : revelationPlace === "madinah" ? "var(--viz-cat-madani)" : "var(--viz-cat-makki)";
-            nodes.push({
-                id: suraId,
-                name: SURAH_NAMES[suraId]?.name || `Surah ${suraId}`,
-                arabicName: SURAH_NAMES[suraId]?.arabic || "",
-                tokenCount: data.tokens.length,
+            return {
+                id,
+                name: surahDisplayName(id, locale),
+                tokenCount: data.words,
                 ayahCount: data.ayahs.size,
-                x: xScale(suraId),
-                y: yScale(data.tokens.length),
-                radius,
-                tokens: data.tokens,
-                color: nodeColor,
-                revelationPlace,
-                containsRoot,
-                dominantRoot,
-                dominantRootCount,
-            });
-        }
-
-        const xTicks = d3.ticks(1, 114, 6).map(v => Math.round(v));
-        const yTicks = yScale.ticks(5);
+                x: xScale(id),
+                y: yScale(data.words),
+                radius: radiusScale(data.ayahs.size),
+                // Revelation place uses the theme-stable --viz-cat-* tokens, not
+                // --accent/--accent-2, which swap hues between light and dark.
+                color:
+                    lexicalColorMode === "frequency"
+                        ? getFrequencyColor(Math.sqrt(dominantCount / Math.max(1, data.words)), theme)
+                        : lexicalColorMode === "identity"
+                            ? getIdentityColor(dominantRoot, theme)
+                            : SURAH_NAMES[id]?.revelationPlace === "madinah" ? "var(--viz-cat-madani)" : "var(--viz-cat-makki)",
+                firstTokenId: data.firstRootTokenId ?? data.firstTokenId,
+                rootCount: highlightRoot ? data.roots.get(highlightRoot) ?? 0 : 0,
+            };
+        });
 
         return {
-            surahNodes: nodes,
-            xScale,
-            yScale,
-            xTicks,
-            yTicks,
-            padding,
-            ayahExtent: [minAyahs, maxAyahs] as [number, number],
-            tokenExtent: [minTokens, maxTokens] as [number, number],
+            nodes, xScale, yScale, left, right, top, bottom, compact,
+            xTicks: compact ? [1, 30, 60, 90, 114] : [1, 20, 40, 60, 80, 100, 114],
+            yTicks: yScale.ticks(5).filter((tick) => tick > 0),
         };
-    }, [tokens, dimensions, highlightRoot, theme, lexicalColorMode]);
+    }, [area, highlightRoot, lexicalColorMode, locale, surahs, theme]);
 
-    const { surahNodes, xScale, yScale, xTicks, yTicks, padding } = layout;
+    const { nodes, xScale, yScale, left, right, top, bottom, xTicks, yTicks } = layout;
+    const rootTotal = nodes.reduce((sum, node) => sum + node.rootCount, 0);
+    const rootSurahs = nodes.filter((node) => node.rootCount > 0).length;
+    // A root that is absent here should not grey the whole chart out.
+    const filtering = rootTotal > 0;
 
-    // Entrance animation applies only to the first committed non-empty set
-    // (organic entry: the full corpus at once — unchanged; deep-linked entry:
-    // the initial partial flush). Anything mounting later is streamed data,
-    // not a fresh view, so it appears immediately.
-    const animateEntrance = !hasCommittedInitialNodesRef.current;
-    useEffect(() => {
-        if (surahNodes.length > 0) {
-            hasCommittedInitialNodesRef.current = true;
-        }
-    }, [surahNodes.length]);
-
-    // Resize observer
-    useEffect(() => {
-        if (!containerRef.current) return;
-
-        const observer = new ResizeObserver((entries) => {
-            for (const entry of entries) {
-                setDimensions({
-                    width: Math.max(entry.contentRect.width, 800),
-                    height: Math.max(entry.contentRect.height, 600),
-                });
-            }
+    // Names of the longest surahs and as many counts as fit, in user units.
+    const labels = useMemo(() => {
+        const unit = 1 / zoomScale;
+        const longest = [...nodes].sort((a, b) => b.tokenCount - a.tokenCount).slice(0, NAMED_SURAHS).sort((a, b) => a.y - b.y);
+        const rows = spreadDown(longest.map((node) => node.y), (LABEL_PX + 4) * unit);
+        // Neighbouring names share one left edge past all their dots: a name
+        // beside its own dot alone would read as belonging to the next one.
+        const starts = longest.map((node) => node.x + node.radius + 26 * unit);
+        let group: number[] = [];
+        rows.forEach((y, i) => {
+            if (i > 0 && y - rows[i - 1] > 2 * LABEL_PX * unit) group = [];
+            group.push(i);
+            const edge = Math.max(...group.map((j) => starts[j]));
+            for (const j of group) starts[j] = edge;
         });
+        const names = longest.map((node, i) => {
+            const text = filtering && node.rootCount ? `${node.name} (${fmt(node.rootCount)})` : node.name;
+            return { node, text, x: starts[i], y: rows[i] };
+        });
+        const nameBoxes: LabelBox[] = names.map(({ node, text, x, y }) => {
+            const width = estimateLabelWidth(text, LABEL_PX) * unit;
+            return { id: `name-${node.id}`, x: x + width / 2, y, width, height: LABEL_PX * unit };
+        });
+        const named = new Set(longest.map((node) => node.id));
+        const counted = nodes.filter((node) => node.rootCount > 0 && !named.has(node.id)).sort((a, b) => b.rootCount - a.rootCount);
+        const countY = (node: SurahNode) => node.y - node.radius - 10 * unit;
+        const fitted = fitLabels([
+            ...nameBoxes,
+            ...counted.map((node) => ({
+                id: String(node.id),
+                x: node.x,
+                y: countY(node),
+                width: estimateLabelWidth(fmt(node.rootCount), LABEL_PX) * unit,
+                height: LABEL_PX * unit,
+            })),
+        ]);
+        return { names, counts: counted.filter((node) => fitted.has(String(node.id))).map((node) => ({ node, y: countY(node) })) };
+    }, [filtering, fmt, nodes, zoomScale]);
 
-        observer.observe(containerRef.current);
-        const rect = containerRef.current.getBoundingClientRect();
-        if (rect.width > 0) {
-            setDimensions({
-                width: Math.max(rect.width, 800),
-                height: Math.max(rect.height, 600),
-            });
+    const hovered = nodes.find((node) => node.id === hoveredSurah) ?? null;
+
+    // Dots are small and crowded, so the nearest one answers rather than the
+    // one exactly under the pointer.
+    const nearest = useCallback(
+        (clientX: number, clientY: number): SurahNode | null => {
+            const matrix = gRef.current?.getScreenCTM();
+            if (!matrix) return null;
+            const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+            let best: SurahNode | null = null;
+            let bestDistance = Infinity;
+            for (const node of nodes) {
+                const distance = (Math.hypot(node.x - point.x, node.y - point.y) - node.radius) * matrix.a;
+                if (distance < bestDistance) [best, bestDistance] = [node, distance];
+            }
+            return bestDistance <= HIT_SLACK_PX ? best : null;
+        },
+        [gRef, nodes]
+    );
+
+    const hover = useCallback(
+        (node: SurahNode | null) => {
+            if ((node?.id ?? null) === hoveredSurah) return;
+            setHoveredSurah(node?.id ?? null);
+            onTokenHover(node?.firstTokenId ?? null);
+        },
+        [hoveredSurah, onTokenHover]
+    );
+
+    const handleClick = (event: React.MouseEvent<SVGSVGElement>) => {
+        const node = nearest(event.clientX, event.clientY);
+        // A finger cannot hover, so its first tap names the surah and its
+        // second opens it.
+        const touch = (event.nativeEvent as PointerEvent).pointerType === "touch";
+        if (!node || (touch && node.id !== hoveredSurah)) {
+            hover(node);
+            return;
         }
+        onSurahSelect?.(node.id);
+    };
 
-        return () => observer.disconnect();
-    }, []);
-
-    // One-shot entry fit so the plot clears the left dock / toolbar chrome
-    // (fitToView is chrome-aware). Grid + axis geometry is static from first
-    // paint (x-domain is always 1-114), so fitting during corpus streaming is
-    // safe — dots landing later appear inside the already-framed plot.
-    const hasEntryFitRef = useRef(false);
-    useEffect(() => {
-        if (hasEntryFitRef.current || !isMounted || surahNodes.length === 0) return;
-        hasEntryFitRef.current = true;
-        const id = requestAnimationFrame(() => fitToView());
-        return () => cancelAnimationFrame(id);
-    }, [isMounted, surahNodes.length, fitToView]);
-
-    const handleSurahHover = useCallback((node: SurahNode | null) => {
-        setHoveredSurah(node?.id ?? null);
-        if (node && node.tokens.length > 0) {
-            onTokenHover(node.tokens[0].id);
-        } else {
-            onTokenHover(null);
-        }
-    }, [onTokenHover]);
-
-    const handleSurahClick = useCallback((node: SurahNode) => {
-        setSelectedSurah(node.id === selectedSurah ? null : node.id);
-        if (onSurahSelect) {
-            onSurahSelect(node.id);
-        }
-    }, [selectedSurah, onSurahSelect]);
+    const labelFont = (px: number) => ({ fontSize: `calc(${px} * var(--label-unit, 1px))` });
 
     return (
         <section className="immersive-viz" data-theme={theme} style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden" }}>
@@ -273,349 +239,147 @@ export default function SurahDistributionGraph({
                 className="viz-container"
                 style={{ width: "100%", height: "100%", position: "absolute", top: 0, left: 0 }}
             >
-                <p className="surah-distribution-caption">{t("caption")}</p>
+                <p className="surah-dist-caption" style={{ top: area.y + (layout.compact ? 12 : 24), left: area.x + 12, width: Math.max(0, area.width - 24), textAlign: "center" }} data-testid="surah-distribution-caption">
+                    {highlightRoot && nodes.length > 0
+                        ? t("rootSummary", { root: `\u2068${highlightRoot}\u2069`, count: rootTotal, surahs: rootSurahs })
+                        : t("caption")}
+                </p>
                 <svg
                     ref={svgRef}
-                    viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
+                    viewBox={`0 0 ${area.boxWidth || 1} ${area.boxHeight || 1}`}
                     className="surah-distribution-graph viz-canvas"
-                    style={{ width: "100%", height: "100%", cursor: "grab" }}
+                    style={{ width: "100%", height: "100%", cursor: hovered ? "pointer" : "grab" }}
+                    onPointerMove={(event) => {
+                        if (event.pointerType !== "touch") hover(nearest(event.clientX, event.clientY));
+                    }}
+                    onPointerLeave={(event) => {
+                        if (event.pointerType !== "touch") hover(null);
+                    }}
+                    onClick={handleClick}
                 >
                     <g ref={gRef}>
-                        <defs>
-                            <radialGradient id="surahBgGlow" cx="50%" cy="50%" r="50%">
-                                <stop offset="0%" stopColor={themeColors.glowColors.primary} stopOpacity="0.12" />
-                                <stop offset="100%" stopColor="transparent" />
-                            </radialGradient>
-
-                            <filter id="surahGlow" x="-100%" y="-100%" width="300%" height="300%">
-                                <feGaussianBlur stdDeviation="4" result="coloredBlur" />
-                                <feMerge>
-                                    <feMergeNode in="coloredBlur" />
-                                    <feMergeNode in="SourceGraphic" />
-                                </feMerge>
-                            </filter>
-                        </defs>
-
-                        {/* Background glow */}
-                        <circle
-                            cx={dimensions.width / 2}
-                            cy={dimensions.height / 2}
-                            r={Math.min(dimensions.width, dimensions.height) * 0.45}
-                            fill="url(#surahBgGlow)"
-                        />
-
-                        {/* Grid lines */}
                         <g className="axis-grid">
                             {yTicks.map((tick) => (
-                                <line
-                                    key={`y-${tick}`}
-                                    x1={padding}
-                                    x2={dimensions.width - padding}
-                                    y1={yScale(tick)}
-                                    y2={yScale(tick)}
-                                    stroke="var(--line)"
-                                />
+                                <line key={tick} x1={left} x2={right} y1={yScale(tick)} y2={yScale(tick)} stroke="var(--line)" vectorEffect="non-scaling-stroke" />
                             ))}
-                            {xTicks.map((tick) => (
-                                <line
-                                    key={`x-${tick}`}
-                                    x1={xScale(tick)}
-                                    x2={xScale(tick)}
-                                    y1={padding}
-                                    y2={dimensions.height - padding}
-                                    stroke="var(--line)"
-                                />
-                            ))}
+                            <line x1={left} x2={right} y1={bottom} y2={bottom} stroke="var(--ink-muted)" vectorEffect="non-scaling-stroke" />
                         </g>
-
-                        {/* Axes */}
-                        <g className="axes">
-                            <line
-                                x1={padding}
-                                x2={dimensions.width - padding}
-                                y1={dimensions.height - padding}
-                                y2={dimensions.height - padding}
-                                stroke={themeColors.edgeColors.default}
-                                opacity={0.35}
-                            />
-                            <line
-                                x1={padding}
-                                x2={padding}
-                                y1={padding}
-                                y2={dimensions.height - padding}
-                                stroke={themeColors.edgeColors.default}
-                                opacity={0.35}
-                            />
+                        <g className="axes" fill="var(--ink-secondary)" style={labelFont(AXIS_PX)}>
                             {xTicks.map((tick) => (
-                                <text
-                                    key={`xt-${tick}`}
-                                    x={xScale(tick)}
-                                    y={dimensions.height - padding + 22}
-                                    textAnchor="middle"
-                                    fontSize="10"
-                                    fill={themeColors.textColors.muted}
-                                >
-                                    {tick}
+                                <text key={tick} x={xScale(tick)} y={bottom + 18} textAnchor="middle">
+                                    {fmt(tick)}
                                 </text>
                             ))}
                             {yTicks.map((tick) => (
-                                <text
-                                    key={`yt-${tick}`}
-                                    x={padding - 10}
-                                    y={yScale(tick) + 4}
-                                    textAnchor="end"
-                                    fontSize="10"
-                                    fill={themeColors.textColors.muted}
-                                >
-                                    {Math.round(tick).toLocaleString()}
+                                <text key={tick} x={left - 6} y={yScale(tick)} dy="0.35em" textAnchor="end" direction="ltr">
+                                    {fmt(tick)}
                                 </text>
                             ))}
-                            <text
-                                x={(dimensions.width) / 2}
-                                y={dimensions.height - padding + 44}
-                                textAnchor="middle"
-                                fontSize="11"
-                                fill={themeColors.textColors.secondary}
-                                letterSpacing="0.12em"
-                            >
+                            <text x={(left + right) / 2} y={bottom + 38} textAnchor="middle">
                                 {t("xAxis")}
                             </text>
-                            <text
-                                x={padding - 52}
-                                y={dimensions.height / 2}
-                                textAnchor="middle"
-                                fontSize="11"
-                                fill={themeColors.textColors.secondary}
-                                letterSpacing="0.12em"
-                                transform={`rotate(-90 ${padding - 52} ${dimensions.height / 2})`}
-                            >
+                            <text x={left} y={top - 12} textAnchor={locale === "ar" ? "end" : "start"}>
                                 {t("yAxis")}
                             </text>
                         </g>
 
-                        {/* Surah nodes */}
                         <g className="surah-nodes">
-                            {surahNodes.map((node) => {
-                                const isHovered = hoveredSurah === node.id;
-                                const isSelected = selectedSurah === node.id;
-                                const hasRoot = highlightRoot && node.containsRoot;
-                                // Highlight if hovered, selected, or contains filtered root
-                                const isHighlighted = isHovered || isSelected || hasRoot;
-                                // Dim if filtering by root and this node doesn't have it
-                                const isDimmed = highlightRoot && !hasRoot;
-                                const showPulse = zoomLevel > 0.75;
-                                // Dots are small (3–9px radius) by design, so the surah
-                                // number baked into each one only renders once zoomed in
-                                // enough to be legible, or for the node under focus —
-                                // otherwise 114 tiny digits would clutter the scatter.
-                                const showNumber = isHighlighted || zoomLevel > 1.2;
-                                const showName = zoomLevel > 0.85 && isHighlighted;
-
-                                return (
-                                    <motion.g
-                                        key={node.id}
-                                        className="surah-node-group"
-                                        initial={animateEntrance && !reduceMotion ? { scale: 0, opacity: 0 } : false}
-                                        animate={{
-                                            scale: 1,
-                                            opacity: isDimmed ? 0.2 : 1
-                                        }}
-                                        transition={{
-                                            type: "spring",
-                                            stiffness: 100,
-                                            damping: 15,
-                                            // Per-surah entrance delay, capped so the wave across all 114
-                                            // surahs never exceeds ~600ms total (was up to ~1.14s
-                                            // uncapped); zeroed outright under reduced motion.
-                                            delay: motionSafeStagger(node.id, 10, 600) / 1000,
-                                            ...(reduceMotion ? { type: "tween", duration: 0, delay: 0 } : {}),
-                                        }}
-                                        style={{ cursor: "pointer" }}
-                                        onMouseEnter={() => handleSurahHover(node)}
-                                        onMouseLeave={() => handleSurahHover(null)}
-                                        onClick={() => handleSurahClick(node)}
-                                    >
-                                        {/* Highlight ring */}
-                                        {isHighlighted && showPulse && (
-                                            <motion.circle
-                                                cx={node.x}
-                                                cy={node.y}
-                                                r={node.radius + 8}
-                                                fill="none"
-                                                stroke={themeColors.accent}
-                                                strokeWidth={hasRoot ? 3 : 2}
-                                                initial={{ scale: 0.8, opacity: 0 }}
-                                                animate={{ scale: 1.1, opacity: 0.7 }}
-                                                transition={
-                                                    reduceMotion
-                                                        ? { duration: 0 }
-                                                        : { repeat: Infinity, repeatType: "reverse", duration: 0.8 }
-                                                }
-                                            />
-                                        )}
-
-                                        {/* Main circle */}
-                                        <circle
-                                            cx={node.x}
-                                            cy={node.y}
-                                            r={node.radius}
-                                            fill={isHighlighted ? themeColors.accent : node.color}
-                                            stroke="var(--line)"
-                                            strokeWidth={isHighlighted ? 2 : 1}
-                                            filter={isHighlighted ? "url(#surahGlow)" : undefined}
-                                        />
-
-                                        {/* Surah number label — only when legible (zoomed in) or focused */}
-                                        {showNumber && (
-                                            <text
-                                                x={node.x}
-                                                y={node.y + 2}
-                                                textAnchor="middle"
-                                                fill={themeColors.foreground}
-                                                fontSize="6px"
-                                                fontWeight="600"
-                                                style={{ pointerEvents: "none" }}
-                                            >
-                                                {node.id}
-                                            </text>
-                                        )}
-
-                                        {/* Surah name (only for larger nodes or when zoomed/hovered) */}
-                                        {showName && (
-                                            <text
-                                                x={node.x}
-                                                y={node.y - node.radius - 8}
-                                                textAnchor="middle"
-                                                fill={themeColors.textColors.primary}
-                                                fontSize="12px"
-                                                fontWeight="500"
-                                                style={{
-                                                    pointerEvents: "none",
-                                                    textShadow: "0 2px 4px var(--bg-0)"
-                                                }}
-                                            >
-                                                {node.name}
-                                            </text>
-                                        )}
-                                    </motion.g>
-                                );
-                            })}
+                            {nodes.map((node) => (
+                                <g
+                                    key={node.id}
+                                    className="surah-node-group"
+                                    data-surah={node.id}
+                                    data-root-count={node.rootCount}
+                                    opacity={filtering && node.rootCount === 0 ? 0.28 : 1}
+                                >
+                                    {node.rootCount > 0 && (
+                                        <circle className="surah-root-ring" cx={node.x} cy={node.y} r={node.radius + 2.5} fill="none" stroke="var(--selection)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                                    )}
+                                    <circle className="surah-dot" cx={node.x} cy={node.y} r={node.radius} fill={node.color} />
+                                </g>
+                            ))}
                         </g>
+
+                        <g className="surah-labels" style={labelFont(LABEL_PX)}>
+                            {labels.names.map(({ node, text, x, y }) => (
+                                <g key={node.id}>
+                                    {/* Outlined, so a line stays visible where it crosses another dot. */}
+                                    {["var(--bg-0)", "var(--ink-secondary)"].map((stroke, i) => (
+                                        <path
+                                            key={stroke}
+                                            d={`M${node.x + node.radius + 3 / zoomScale},${node.y} L${x - 4 / zoomScale},${y}`}
+                                            stroke={stroke}
+                                            strokeWidth={i === 0 ? 4 : 1.5}
+                                            fill="none"
+                                            vectorEffect="non-scaling-stroke"
+                                        />
+                                    ))}
+                                    <text x={x} y={y} dy="0.35em" direction="ltr">
+                                        {text}
+                                    </text>
+                                </g>
+                            ))}
+                            {labels.counts.map(({ node, y }) => (
+                                <text key={node.id} className="surah-count" x={node.x} y={y} dy="0.35em" textAnchor="middle">
+                                    {fmt(node.rootCount)}
+                                </text>
+                            ))}
+                        </g>
+
+                        {hovered && (
+                            <circle cx={hovered.x} cy={hovered.y} r={hovered.radius + 5} fill="none" stroke="var(--ink)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                        )}
                     </g>
                 </svg>
 
+                {hovered && <HoverCard node={hovered} gRef={gRef} area={area} zoomScale={zoomScale}>
+                    <strong>{fmt(hovered.id)}. {hovered.name}</strong>
+                    <span>{t("wordsAndAyahs", { words: hovered.tokenCount, ayahs: hovered.ayahCount })}</span>
+                    {highlightRoot && <span>{t("rootHere", { root: highlightRoot, count: hovered.rootCount })}</span>}
+                </HoverCard>}
             </div>
 
-            {isMounted && document.getElementById('viz-sidebar-portal') && createPortal(
-                <>
-
-
-                    <div className={`viz-left-stack ${!isLeftSidebarOpen ? 'collapsed' : ''}`}>
-                        <div className="viz-left-panel viz-zoom-panel">
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                <span className="eyebrow" style={{ fontSize: "0.7em" }}>{ts("zoom")}</span>
-                            </div>
-                            <div className="viz-zoom-row">
-                                <button type="button" className="viz-zoom-reset-btn" onClick={() => fitToView()}>
-                                    {ts("focus")}
-                                </button>
-                            </div>
-                        </div>
-                        <AnimatePresence>
-                            {(hoveredSurah || selectedSurah) && (
-                                <motion.div
-                                    className="viz-left-panel"
-                                    initial={{ opacity: 0, y: 10 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: 10 }}
-                                    transition={reduceMotion ? { duration: 0 } : undefined}
-                                >
-                                    {(() => {
-                                        const node = surahNodes.find(n => n.id === (hoveredSurah ?? selectedSurah));
-                                        if (!node) return null;
-
-                                        return (
-                                            <>
-                                                <div className="viz-tooltip-title arabic-text">{node.arabicName}</div>
-                                                <div className="viz-tooltip-subtitle">
-                                                    {t("surah")} {node.id} · {node.name}
-                                                </div>
-                                                <div className="viz-tooltip-row">
-                                                    <span className="viz-tooltip-label">{t("words")}</span>
-                                                    <span className="viz-tooltip-value">{node.tokenCount.toLocaleString()}</span>
-                                                </div>
-                                                <div className="viz-tooltip-row">
-                                                    <span className="viz-tooltip-label">{ts("ayah")}</span>
-                                                    <span className="viz-tooltip-value">{node.ayahCount.toLocaleString()}</span>
-                                                </div>
-                                                <div className="viz-tooltip-row">
-                                                    <span className="viz-tooltip-label">{ts("revelationPlace")}</span>
-                                                    <span className="viz-tooltip-value">
-                                                        {node.revelationPlace === "madinah" ? ts("madani") : ts("makki")}
-                                                    </span>
-                                                </div>
-                                            </>
-                                        );
-                                    })()}
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-
-                        <div className="viz-legend" style={{ marginTop: 'auto' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', justifyContent: 'space-between', width: '100%' }}>
-                                <span className="eyebrow" style={{ fontSize: '0.7em' }}>{ts("legend")}</span>
-                                <HelpIcon onClick={() => setShowHelp(true)} />
-                            </div>
-                            {lexicalColorMode === "theme" ? (
-                                <>
-                                    <div className="viz-legend-item">
-                                        <div
-                                            className="viz-legend-dot"
-                                            style={{ background: "var(--viz-cat-makki)", width: 12, height: 12 }}
-                                        />
-                                        <span>{ts("makki")}</span>
-                                    </div>
-                                    <div className="viz-legend-item">
-                                        <div
-                                            className="viz-legend-dot"
-                                            style={{ background: "var(--viz-cat-madani)", width: 12, height: 12 }}
-                                        />
-                                        <span>{ts("madani")}</span>
-                                    </div>
-                                </>
-                            ) : lexicalColorMode === "frequency" ? (
-                                <>
-                                    <div className="viz-legend-item">
-                                        <div className="viz-legend-dot" style={{ background: getFrequencyColor(0.2, theme), width: 12, height: 12 }} />
-                                        <span>{ts("lowerRootFrequency")}</span>
-                                    </div>
-                                    <div className="viz-legend-item">
-                                        <div className="viz-legend-dot" style={{ background: getFrequencyColor(0.9, theme), width: 12, height: 12 }} />
-                                        <span>{ts("higherRootFrequency")}</span>
-                                    </div>
-                                </>
-                            ) : (
-                                <div className="viz-legend-item">
-                                    <div className="viz-legend-dot" style={{ background: getIdentityColor("surah-identity", theme), width: 12, height: 12 }} />
-                                    <span>{ts("dominantRootIdentity")}</span>
-                                </div>
-                            )}
-                            <div className="viz-legend-item">
-                                <div
-                                    className="viz-legend-dot"
-                                    style={{ background: themeColors.accent, width: 14, height: 14 }}
-                                />
-                                <span>{t("selectedRoot")}</span>
-                            </div>
-                            {/* Encoding notes, not categories — no swatch dot
-                                (a grey "disabled-looking" dot here would read
-                                as a color-coded category it isn't). */}
-                            <p className="viz-legend-note">{t("sizeAyahs")}</p>
-                            <p className="viz-legend-note">{t("heightWords")}</p>
+            {portalTarget && createPortal(
+                <div className={`viz-left-stack ${!isLeftSidebarOpen ? 'collapsed' : ''}`}>
+                    <div className="viz-left-panel viz-zoom-panel">
+                        <span className="eyebrow" style={{ fontSize: "0.7em" }}>{ts("zoom")}</span>
+                        <div className="viz-zoom-row">
+                            <button type="button" className="viz-zoom-reset-btn" onClick={resetZoom}>
+                                {ts("focus")}
+                            </button>
                         </div>
                     </div>
-                </>,
-                document.getElementById('viz-sidebar-portal')!
+
+                    <div className="viz-legend" style={{ marginTop: 'auto' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', justifyContent: 'space-between', width: '100%' }}>
+                            <span className="eyebrow" style={{ fontSize: '0.7em' }}>{ts("legend")}</span>
+                            <HelpIcon onClick={() => setShowHelp(true)} />
+                        </div>
+                        {lexicalColorMode === "theme" ? (
+                            <>
+                                <LegendDot color="var(--viz-cat-makki)" label={ts("makki")} />
+                                <LegendDot color="var(--viz-cat-madani)" label={ts("madani")} />
+                            </>
+                        ) : lexicalColorMode === "frequency" ? (
+                            <>
+                                <LegendDot color={getFrequencyColor(0.2, theme)} label={ts("lowerRootFrequency")} />
+                                <LegendDot color={getFrequencyColor(0.9, theme)} label={ts("higherRootFrequency")} />
+                            </>
+                        ) : (
+                            <LegendDot color={getIdentityColor("surah-identity", theme)} label={ts("dominantRootIdentity")} />
+                        )}
+                        {highlightRoot && (
+                            <div className="viz-legend-item">
+                                <div className="viz-legend-dot" style={{ width: 12, height: 12, border: "2px solid var(--selection)" }} />
+                                <span>{t("selectedRoot", { root: highlightRoot })}</span>
+                            </div>
+                        )}
+                        {/* Encoding notes, not categories, so no swatch dot. */}
+                        <p className="viz-legend-note">{t("sizeAyahs")}</p>
+                        <p className="viz-legend-note">{t("heightWords")}</p>
+                    </div>
+                </div>,
+                portalTarget
             )}
 
             <VizExplainerDialog
@@ -632,6 +396,86 @@ export default function SurahDistributionGraph({
                 }}
                 theme={theme}
             />
-        </section >
+
+            <style jsx global>{`
+                .surah-dist-caption {
+                    position: absolute;
+                    z-index: 2;
+                    margin: 0;
+                    font-size: 0.82rem;
+                    line-height: 1.5;
+                    color: var(--ink-secondary);
+                    pointer-events: none;
+                }
+                .surah-labels text {
+                    fill: var(--ink);
+                    font-weight: 600;
+                    paint-order: stroke;
+                    stroke: var(--bg-0);
+                    stroke-width: 3px;
+                    stroke-linejoin: round;
+                    vector-effect: non-scaling-stroke;
+                    pointer-events: none;
+                }
+                .surah-hover-card {
+                    position: absolute;
+                    z-index: 3;
+                    display: grid;
+                    gap: 2px;
+                    padding: 8px 12px;
+                    border: 1px solid var(--line);
+                    border-radius: 10px;
+                    background: var(--bg-1);
+                    color: var(--ink);
+                    font-size: 0.8rem;
+                    white-space: nowrap;
+                    pointer-events: none;
+                }
+                .surah-hover-card span {
+                    color: var(--ink-secondary);
+                }
+            `}</style>
+        </section>
+    );
+}
+
+function LegendDot({ color, label }: { color: string; label: string }) {
+    return (
+        <div className="viz-legend-item">
+            <div className="viz-legend-dot" style={{ background: color, width: 12, height: 12 }} />
+            <span>{label}</span>
+        </div>
+    );
+}
+
+interface HoverCardProps {
+    node: SurahNode;
+    gRef: React.RefObject<SVGGElement | null>;
+    area: VisibleArea;
+    /** Re-places the card when a zoom ends under a resting pointer. */
+    zoomScale: number;
+    children: React.ReactNode;
+}
+
+/** Details of the hovered surah, kept beside its dot and inside the free canvas. */
+function HoverCard({ node, gRef, area, children }: HoverCardProps) {
+    const [size, setSize] = useState({ width: 0, height: 0 });
+    const measure = useCallback((el: HTMLDivElement | null) => {
+        if (el) setSize({ width: el.offsetWidth, height: el.offsetHeight });
+    }, []);
+    const matrix = gRef.current?.getCTM();
+    const point = new DOMPoint(node.x, node.y).matrixTransform(matrix ?? undefined);
+    const x = Math.min(Math.max(point.x - size.width / 2, area.x + 4), area.x + area.width - size.width - 4);
+    const above = point.y - size.height - node.radius * (matrix?.a ?? 1) - 12;
+    return (
+        <div
+            ref={measure}
+            key={node.id}
+            className="surah-hover-card"
+            role="status"
+            style={{ left: x, top: above > area.y + TOP_ROW_SPACE ? above : point.y + node.radius * (matrix?.a ?? 1) + 12, visibility: size.width ? "visible" : "hidden" }}
+        >
+            {children}
+        </div>
     );
 }

@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { routing } from '../../i18n/routing';
+import BottomTabBar from "@/components/shell/BottomTabBar";
 import { Footer } from "@/components/ui/Footer";
 import { SiteNavMap } from "@/components/seo/SiteNavMap";
 import { SITE_URL, SITE_NAME, languageAlternates } from "@/lib/seo/site";
@@ -126,11 +127,12 @@ export default async function RootLayout({
               Server-rendered internal links, outside <Footer /> on purpose.
               The footer is a client component whose anchors are all external,
               so the HTML a crawler receives carried no in-site links at all —
-              and `.mhome-active .site-footer { display: none }` hides the
+              and `.locale-shell:has(.mhome) .site-footer { display: none }` hides the
               footer on the immersive home, the page whose links matter most.
             */}
             <SiteNavMap locale={locale} />
             <Footer />
+            <BottomTabBar />
           </div>
         </Providers>
       </NextIntlClientProvider>

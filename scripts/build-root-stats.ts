@@ -14,6 +14,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ROOT_GLOSSES } from "../lib/data/rootGlosses";
+import { isQacTag, QAC_TAG_POS } from "../lib/corpus/posLabel";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -116,13 +117,9 @@ for (const [k, v] of EXTRA_GLOSSES) {
 const glossFor = (bare: string): string | null =>
   ROOT_GLOSSES.get(bare) ?? GLOSS_BY_NORM.get(normRoot(bare)) ?? null;
 
-function normalizePos(raw: string): string {
-  const p = raw.toUpperCase();
-  if (p.startsWith("V")) return "V";
-  if (p === "ADJ") return "ADJ";
-  if (p === "PRON" || p === "REL" || p === "DEM") return "PRON";
-  if (["P", "CONJ", "DET", "REM", "INL", "VOC", "NEG", "INTG", "COND", "SUB", "RSLT", "T"].includes(p)) return "P";
-  return "N";
+function normalizePos(tag: string): string {
+  if (!isQacTag(tag)) throw new Error(`Unknown part-of-speech tag "${tag}"`);
+  return QAC_TAG_POS[tag];
 }
 function feat(tokens: string[], key: string): string | null {
   const t = tokens.find((x) => x.startsWith(`${key}:`));

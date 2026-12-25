@@ -6,7 +6,6 @@ import {
   buildVisualizationCorpusTokens,
   mergeCorpusTokens,
 } from "@/lib/corpus/overviewData";
-import { sampleAyahDependency } from "@/lib/corpus/sampleAyahDependency";
 import type { CorpusToken } from "@/lib/schema/types";
 
 const unsortedTokens: CorpusToken[] = [
@@ -61,14 +60,11 @@ describe("buildShellCorpusTokens", () => {
 });
 
 describe("buildVisualizationCorpusTokens", () => {
-  it("does not merge the ayah-dependency demo fixture into the corpus-wide pool", () => {
+  it("keeps the four words of ayah 1:5", () => {
     const shellTokens = buildShellCorpusTokens();
     const visualizationTokens = buildVisualizationCorpusTokens(shellTokens, []);
 
-    // The fixture hand-splits ayah 1:5 into five word positions, but the real
-    // corpus has four (1:5:3 is the fused "وَإِيَّاكَ"). Its phantom id 1:5:5 must
-    // never leak into corpus-wide token counts.
-    expect(sampleAyahDependency.tokens.some((token) => token.id === "1:5:5")).toBe(true);
+    // 1:5:3 is the fused "وَإِيَّاكَ". A fifth word would inflate every count.
     expect(visualizationTokens.some((token) => token.id === "1:5:5")).toBe(false);
   });
 

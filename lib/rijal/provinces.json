@@ -1,0 +1,117 @@
+{
+    "Transoxiana": {
+        "color": "#2f7f86",
+        "ar": "ما وراء النهر",
+        "en": "Transoxiana"
+    },
+    "Khurasan": {
+        "color": "#c8553d",
+        "ar": "خراسان",
+        "en": "Khurasan"
+    },
+    "Jibal": {
+        "color": "#d9983a",
+        "ar": "الجبال",
+        "en": "al-Jibal"
+    },
+    "Faris": {
+        "color": "#c7b23f",
+        "ar": "فارس",
+        "en": "Fars"
+    },
+    "Iraq": {
+        "color": "#5f9160",
+        "ar": "العراق",
+        "en": "Iraq"
+    },
+    "Aqur": {
+        "color": "#4f87a8",
+        "ar": "أقور (الجزيرة)",
+        "en": "al-Jazira"
+    },
+    "Sham": {
+        "color": "#3c6591",
+        "ar": "الشام",
+        "en": "al-Sham"
+    },
+    "Egypt": {
+        "color": "#97a23a",
+        "ar": "مصر",
+        "en": "Egypt"
+    },
+    "Jazirat al-Arab": {
+        "color": "#b5485a",
+        "ar": "جزيرة العرب",
+        "en": "Arabia"
+    },
+    "Badiyat al-Arab": {
+        "color": "#8fa5a0",
+        "ar": "بادية العرب",
+        "en": "The Arab steppe"
+    },
+    "Yemen": {
+        "color": "#3f8a74",
+        "ar": "اليمن",
+        "en": "Yemen"
+    },
+    "Andalus": {
+        "color": "#cf7044",
+        "ar": "الأندلس",
+        "en": "al-Andalus"
+    },
+    "Maghrib": {
+        "color": "#6d9a5c",
+        "ar": "المغرب",
+        "en": "The Maghrib"
+    },
+    "Rihab": {
+        "color": "#c98a83",
+        "ar": "الرحاب",
+        "en": "al-Rihab"
+    },
+    "Sind": {
+        "color": "#9c4a3c",
+        "ar": "السند",
+        "en": "Sind"
+    },
+    "Daylam": {
+        "color": "#47785a",
+        "ar": "الديلم",
+        "en": "Daylam"
+    },
+    "Kirman": {
+        "color": "#d08160",
+        "ar": "كرمان",
+        "en": "Kirman"
+    },
+    "Khuzistan": {
+        "color": "#58a29c",
+        "ar": "خوزستان",
+        "en": "Khuzistan"
+    },
+    "Mafaza": {
+        "color": "#b3ac8e",
+        "ar": "المفازة",
+        "en": "The Great Desert"
+    },
+    "Sijistan": {
+        "color": "#5a82b5",
+        "ar": "سجستان",
+        "en": "Sijistan"
+    },
+    "Barqa": {
+        "color": "#b0a548",
+        "ar": "برقة",
+        "en": "Barqa"
+    },
+    "Sicile": {
+        "color": "#d8a08c",
+        "ar": "صقلية",
+        "en": "Sicily"
+    },
+    "Khazar": {
+        "color": "#7f9cab",
+        "ar": "الخزر",
+        "en": "The Khazars"
+    }
+}

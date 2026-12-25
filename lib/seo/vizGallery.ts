@@ -22,10 +22,10 @@
  * blank, because the count is its decorative starfield, not one node of the
  * graph. Do not re-admit a mode on a mark count alone.
  *
- *   radial-sura, sankey-flow, arc-flow, dependency-tree,
- *   concordance-rings                                    -> in
- *   collocation-network   blank starfield; the PMI fetch returns nothing
- *                         inside an embed, exactly as before
+ *   radial-sura, sankey-flow, arc-flow, concordance-rings -> in
+ *   dependency-tree       a list of words, not a picture: nothing to index
+ *   collocation-network   was a blank starfield; it draws now that its embed
+ *                         loads the whole corpus, but has no capture yet
  *   root-network          paints 4 of 18 nodes and bakes in the
  *                         "show full network" control — the force layout is
  *                         still paginating when the shutter falls. Worth
@@ -67,8 +67,9 @@ export const VIZ_GALLERY: readonly VizGalleryEntry[] = [
     {
         mode: "sankey-flow",
         titleKey: "RootFlow",
-        embedQuery: "surah=2",
-        liveQuery: "viz=sankey-flow&surah=2",
+        // The view draws one root; without one it lists roots to choose from.
+        embedQuery: `root=${encodeURIComponent("علم")}`,
+        liveQuery: `viz=sankey-flow&root=${encodeURIComponent("علم")}`,
     },
     {
         mode: "arc-flow",
@@ -84,13 +85,6 @@ export const VIZ_GALLERY: readonly VizGalleryEntry[] = [
         titleKey: "ConcordanceRings",
         embedQuery: `roots=${encodeURIComponent("خلق,سمو,ارض")}&view=stacked`,
         liveQuery: `viz=concordance-rings&roots=${encodeURIComponent("خلق,سمو,ارض")}&view=stacked`,
-    },
-    {
-        // One ayah's parse; Al-Fatihah 1:1 is short enough to read at 1200px.
-        mode: "dependency-tree",
-        titleKey: "AyahDependency",
-        embedQuery: "surah=1&ayah=1",
-        liveQuery: "viz=dependency-tree&surah=1&ayah=1",
     },
 ] as const;
 

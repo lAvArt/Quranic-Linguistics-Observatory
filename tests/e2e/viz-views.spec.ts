@@ -1,0 +1,263 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const ROOT = encodeURIComponent("علم");
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1440, height: 900 };
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "quran-corpus-onboarding",
+      JSON.stringify({ version: "3", showOnStartup: false, completed: true })
+    );
+  });
+});
+
+const total = (page: Page, selector: string, attribute: string) =>
+  page
+    .locator(selector)
+    .evaluateAll((els, name) => els.reduce((sum, el) => sum + Number(el.getAttribute(name)), 0), attribute);
+
+/** Rendered height of one line of text, whatever the zoom does to it. */
+const smallestText = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((els) =>
+    Math.min(
+      ...els
+        .filter((el) => el.textContent?.trim() && getComputedStyle(el).visibility !== "hidden")
+        .map((el) => {
+          const matrix = (el as SVGGraphicsElement).getScreenCTM();
+          return parseFloat(getComputedStyle(el).fontSize) * (matrix ? Math.hypot(matrix.a, matrix.b) : 1);
+        })
+    )
+  );
+
+test.describe("words of an ayah", () => {
+  test("shows the seven words of 2:2 with their own particle names", async ({ page }) => {
+    await page.goto("/ar?viz=dependency-tree&surah=2&ayah=2");
+    const words = page.getByTestId("ayah-words").locator(".ayah-word");
+    await expect(words).toHaveCount(7);
+    await expect(words.nth(2)).toContainText("حرف نفي");
+    await expect(words.nth(2)).not.toContainText("حرف جر");
+  });
+
+  test("names the opening letters of 2:1", async ({ page }) => {
+    await page.goto("/ar?viz=dependency-tree&surah=2&ayah=1");
+    await expect(page.getByTestId("ayah-words")).toContainText("حروف مقطعة");
+    await page.goto("/en?viz=dependency-tree&surah=2&ayah=1");
+    await expect(page.getByTestId("ayah-words")).toContainText("Quranic initials");
+  });
+
+  test("steps to the next ayah", async ({ page }) => {
+    await page.goto("/en?viz=dependency-tree&surah=2&ayah=2");
+    await expect(page.getByTestId("ayah-words").locator(".ayah-word")).toHaveCount(7);
+    await page.getByRole("button", { name: "Next ayah" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: /ayah 3/ })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+});
+
+test.describe("phone controls", () => {
+  test.use({ viewport: PHONE });
+  for (const mode of [
+    "corpus-architecture", "surah-distribution", "radial-sura", "root-network",
+    "sankey-flow", "collocation-network", "concordance-rings", "knowledge-graph", "arc-flow",
+  ]) {
+    test(`${mode} fills the controls sheet`, async ({ page }) => {
+      await page.goto(`/en?viz=${mode}&surah=2`);
+      await page.getByTestId("mobile-viz-bar-legend").click();
+      await expect(page.locator("#viz-sidebar-portal")).toContainText(/\w{3}/);
+    });
+  }
+
+  test("the reader has everything between the header and the tab bar to itself", async ({ page }) => {
+    await page.goto("/ar?viz=dependency-tree&surah=2&ayah=255");
+    await expect(page.getByTestId("surah-scroll")).toBeVisible();
+    await expect(page.locator(".status-bar-row")).toBeHidden();
+    await expect(page.locator(".context-drawer")).not.toBeInViewport();
+    const [header, view, tabs] = await Promise.all(
+      [".site-header", ".immersive-viewport", ".bottom-tab-bar"].map((s) => page.locator(s).boundingBox()));
+    expect(view!.width).toBe(PHONE.width);
+    expect(view!.y).toBeLessThanOrEqual(header!.y + header!.height);
+    expect(view!.y + view!.height).toBeGreaterThanOrEqual(tabs!.y);
+  });
+
+  test("the tabs go back to the last ayah read and the last chart", async ({ page }) => {
+    await page.goto("/en?viz=dependency-tree&surah=2&ayah=255");
+    await expect(page.getByTestId("surah-scroll")).toBeVisible();
+    await expect(page.getByTestId("tab-quran")).toHaveAttribute("aria-current", "page");
+    await page.getByTestId("surah-scroll").hover();
+    await page.mouse.wheel(0, 1500);
+    const lastRead = () => page.evaluate(() => localStorage.getItem("quran-corpus-last-read"));
+    await expect.poll(lastRead).not.toBeNull();
+    const { surah, ayah } = JSON.parse((await lastRead())!);
+    expect(ayah).toBeGreaterThan(255);
+    await page.goto("/en?viz=root-network&surah=2");
+    await expect(page.getByTestId("tab-explore")).toHaveAttribute("aria-current", "page");
+    await page.getByTestId("tab-study").click();
+    await expect(page).toHaveURL(/\/en\/study$/);
+    await page.getByTestId("tab-quran").click();
+    await expect(page).toHaveURL(new RegExp(`viz=dependency-tree&surah=${surah}&ayah=${ayah}`));
+    await expect(page.getByTestId("surah-scroll")).toBeVisible();
+    await page.getByTestId("tab-explore").click();
+    await expect(page).toHaveURL(/viz=root-network/);
+  });
+});
+
+test.describe("charts", () => {
+  test("surah distribution counts a root across all surahs", async ({ page }) => {
+    await page.goto(`/en?viz=surah-distribution&root=${ROOT}`);
+    await expect(page.getByTestId("surah-distribution-caption")).toContainText("854 words in 85 surahs");
+    await expect(page.locator(".surah-dot")).toHaveCount(114);
+    expect(await total(page, "[data-root-count]", "data-root-count")).toBe(854);
+    await expect(page.locator('[data-root-count]:not([data-root-count="0"])')).toHaveCount(85);
+  });
+
+  test("forms of a root add up over the whole Quran", async ({ page }) => {
+    await page.goto(`/en?viz=sankey-flow&root=${ROOT}`);
+    await expect(page.getByTestId("root-forms-total")).toHaveText("854 words");
+    expect(await total(page, ".root-forms-row", "data-count")).toBe(854);
+  });
+
+  for (const delay of [0, 400, 900, 1700]) {
+    // The panels slide in while the text loads, so the order they finish in
+    // varies from one load to the next. The picture must not depend on it.
+    test(`forms of a root fill the free canvas whatever loads last (${delay} ms)`, async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await page.route(/\/data\/corpus\./, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        await route.continue();
+      });
+      for (let load = 0; load < 3; load++) {
+        await page.goto(`/ar?viz=sankey-flow&surah=2&root=${ROOT}`);
+        await expect(page.locator(".root-forms-row")).toHaveCount(14);
+        // Drawn to size, so it never needs a zoom, not even on the way.
+        const scales: number[] = [];
+        for (let look = 0; look < 12; look++) {
+          scales.push(await page.getByTestId("root-forms").locator("g").first().evaluate((g) => (g as SVGGElement).getCTM()!.a));
+          await page.waitForTimeout(150);
+        }
+        for (const scale of scales) expect(scale).toBeCloseTo(1, 3);
+        const rows = await page.locator(".root-forms-row > text:last-child").evaluateAll((els) =>
+          els.map((el) => {
+            const { top, height } = el.getBoundingClientRect();
+            return top + height / 2;
+          })
+        );
+        for (let i = 1; i < rows.length; i++) expect(rows[i] - rows[i - 1]).toBeGreaterThanOrEqual(20);
+        const toolbar = (await page.locator(".graph-toolbar-inner").boundingBox())!;
+        expect(rows.at(-1)!).toBeLessThan(toolbar.y);
+      }
+    });
+  }
+
+  test("without a root, the surah's commonest ones are offered instead of ribbons", async ({ page }) => {
+    await page.goto("/en?viz=sankey-flow&surah=2");
+    const starters = page.getByTestId("sankey-starter-roots").getByRole("button");
+    await expect(starters).toHaveCount(12);
+    await expect(page.locator(".root-forms-ribbon")).toHaveCount(0);
+    await starters.first().click();
+    await expect(page.locator(".root-forms-ribbon").first()).toBeAttached();
+  });
+
+  for (const viewport of [DESKTOP, PHONE]) {
+    test(`text is readable at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      for (const [mode, selector] of [
+        ["sankey-flow", ".root-forms-svg text"],
+        ["surah-distribution", ".surah-distribution-graph text"],
+        ["root-network", ".immersive-viewport svg.viz-canvas text"],
+      ]) {
+        await page.goto(`/en?viz=${mode}&surah=2&root=${ROOT}`);
+        await expect(page.locator(selector).nth(4)).toBeAttached();
+        await expect.poll(() => smallestText(page, selector), { message: mode }).toBeGreaterThanOrEqual(11);
+      }
+    });
+  }
+});
+
+test.describe("roots with nothing to draw", () => {
+  test("says when the surah lacks the selected root", async ({ page }) => {
+    await page.goto(`/en?viz=root-network&surah=112&root=${ROOT}`);
+    await expect(page.getByText("The root علم does not occur in Al-Ikhlas.")).toBeVisible();
+    await expect(page.getByTestId("root-network-focus-expand-pill")).toHaveCount(0);
+  });
+
+  test("says when a root is too rare for a collocation network", async ({ page }) => {
+    await page.goto(`/en?viz=collocation-network&root=${encodeURIComponent("قسور")}`);
+    await expect(page.getByText(/قسور does not occur with any other word often enough/)).toBeVisible();
+  });
+});
+
+test.describe("table view", () => {
+  test("a keyboard reader can sort the surahs and open one", async ({ page }) => {
+    await page.goto("/en?viz=surah-distribution");
+    await expect(page.locator(".surah-dot")).toHaveCount(114);
+    // The shell drops a selection made in the moment before it has written its
+    // own state to the address (any chart click does the same).
+    await expect(page).toHaveURL(/surah=1\b/);
+    const toggle = page.getByRole("button", { name: "Table", exact: true });
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    const rows = page.locator(".viz-table tbody tr");
+    await expect(rows).toHaveCount(50);
+
+    const words = page.getByRole("columnheader", { name: "Words" });
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+    await expect(words.getByRole("button")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(words).toHaveAttribute("aria-sort", "descending");
+    await expect(rows.first()).toContainText("Al-Baqarah");
+
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(rows.nth(1).getByRole("button")).toBeFocused();
+    await page.keyboard.press("Enter");
+    // The second longest surah by words is An-Nisa, not Aal-E-Imran.
+    await expect(page).toHaveURL(/surah=4\b/);
+  });
+
+  test("more rows arrive in pages and keep the reader's place", async ({ page }) => {
+    await page.goto("/en?viz=surah-distribution");
+    await expect(page.locator(".surah-dot")).toHaveCount(114);
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    const rows = page.locator(".viz-table tbody tr");
+    await page.getByRole("button", { name: "Show 50 more" }).click();
+    await expect(rows.nth(50).getByRole("button")).toBeFocused();
+    await page.getByRole("button", { name: "Show 14 more" }).click();
+    await expect(rows).toHaveCount(114);
+  });
+
+  test("choosing a surah keeps the reader's place in the list", async ({ page }) => {
+    await page.goto("/en?viz=corpus-architecture");
+    await expect(page).toHaveURL(/surah=1\b/);
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.getByRole("columnheader", { name: "Words" }).getByRole("button").click();
+    const row = page.locator(".viz-table tbody tr").nth(40).getByRole("button");
+    await row.click();
+    await expect(row).toHaveAttribute("aria-current", "true");
+    await expect(row).toBeFocused();
+    await expect(page.locator('th[aria-sort="descending"]')).toHaveCount(1);
+  });
+
+  test("choosing a root moves focus to the table of its forms", async ({ page }) => {
+    await page.goto("/en?viz=sankey-flow&surah=2");
+    await expect(page.getByTestId("sankey-starter-roots").getByRole("button")).toHaveCount(12);
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.locator(".viz-table tbody tr").nth(3).getByRole("button").press("Enter");
+    await expect(page.locator(".viz-table caption")).toContainText("Forms of the root");
+    await expect(page.locator(".viz-table caption")).toBeFocused();
+  });
+
+  test("the viewport is a named region with one heading", async ({ page }) => {
+    await page.goto("/en?viz=dependency-tree&surah=2&ayah=2");
+    await expect(page.getByTestId("ayah-words")).toBeVisible();
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator("main [role=img]:has(button), main > [role=img]")).toHaveCount(0);
+    // The table is the way in without a pointer, so it comes before the view.
+    const table = page.getByRole("button", { name: "Table", exact: true });
+    expect(await table.evaluate((el) =>
+      !!(el.compareDocumentPosition(document.querySelector("main")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    await table.click();
+    await expect(page.locator(".viz-table tbody tr")).toHaveCount(7);
+  });
+});

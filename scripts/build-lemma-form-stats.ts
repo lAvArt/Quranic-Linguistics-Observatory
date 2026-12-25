@@ -20,31 +20,14 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { lemmaKeyOf } from "../lib/corpus/lemmaFormStatsClient";
+import { parseMorphologyText } from "../lib/corpus/morphologyLoader";
 import { normalizeArabicForSearch, foldHamza } from "../lib/search/arabicNormalize";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
 const SRC = path.join(ROOT_DIR, "public", "data", "quranic-corpus-morphology-0.4.txt");
 const OUT = path.join(ROOT_DIR, "public", "data", "lemma-form-stats.json");
-
-const BW2AR: Record<string, string> = {
-  "'": "ء", "|": "آ", ">": "أ", "<": "إ", "&": "ؤ", "}": "ئ", A: "ا", b: "ب",
-  p: "ة", t: "ت", v: "ث", j: "ج", H: "ح", x: "خ", d: "د", "*": "ذ", r: "ر",
-  z: "ز", s: "س", $: "ش", S: "ص", D: "ض", T: "ط", Z: "ظ", E: "ع", g: "غ",
-  f: "ف", q: "ق", k: "ك", l: "ل", m: "م", n: "ن", h: "ه", w: "و", Y: "ى",
-  y: "ي", F: "ً", N: "ٌ", K: "ٍ", a: "َ", u: "ُ", i: "ِ", "~": "ّ", o: "ْ",
-  "`": "ٰ", "{": "ٱ",
-};
-const STRIP = new Set(["^", "@", "_", ".", ",", "2", "[", "]", "#"]);
-function bw2ar(input: string): string {
-  let out = "";
-  for (const ch of input) { if (!STRIP.has(ch)) out += BW2AR[ch] ?? ch; }
-  return out;
-}
-function feat(tokens: string[], key: string): string | null {
-  const t = tokens.find((x) => x.startsWith(`${key}:`));
-  return t ? t.slice(key.length + 1) : null;
-}
 
 const REF_CAP = 10; // distinct ayahs kept per entry (carousel shows ≤10)
 
@@ -77,59 +60,52 @@ function serialize(e: Entry) {
 
 async function main() {
   const text = await fs.readFile(SRC, "utf8");
-  const lines = text.split(/\r?\n/);
-
-  // Reconstruct whole words from their segments: concatenated surface, plus the
-  // word's content root/lemma (first ROOT/LEM-bearing segment wins, mirroring
-  // the app's content-lemma rule).
-  const words = new Map<
-    string,
-    { sura: number; ayah: number; word: number; surf: string; root: string | null; lemma: string | null }
-  >();
-  for (const line of lines) {
-    if (!line || line.startsWith("#")) continue;
-    const parts = line.split("\t");
-    if (parts.length < 4) continue;
-    const m = parts[0].match(/\((\d+):(\d+):(\d+):(\d+)\)/);
-    if (!m) continue;
-    const key = `${m[1]}:${m[2]}:${m[3]}`;
-    const feats = (parts[3] ?? "").split("|").filter(Boolean);
-    const root = feat(feats, "ROOT");
-    const lemma = feat(feats, "LEM");
-    let w = words.get(key);
-    if (!w) {
-      w = { sura: Number(m[1]), ayah: Number(m[2]), word: Number(m[3]), surf: "", root: null, lemma: null };
-      words.set(key, w);
-    }
-    w.surf += parts[1] ?? "";
-    if (root && !w.root) w.root = bw2ar(root);
-    if (lemma && !w.lemma) w.lemma = bw2ar(lemma);
-  }
+  const words = parseMorphologyText(text, { strict: true });
 
   const forms = new Map<string, Entry>();
   const lemmas = new Map<string, Entry>();
-  for (const w of words.values()) {
-    const surfDisplay = bw2ar(w.surf);
-    const formKey = normalizeArabicForSearch(surfDisplay);
-    const lemDisplay = w.lemma ?? "";
-    const lemKey = lemDisplay ? normalizeArabicForSearch(lemDisplay) : "";
+  // A spelling can belong to several lemmas (كتب: كَتَبَ, كِتَٰب, كُتُب). It links to
+  // the commonest, not to whichever the mushaf happens to use first.
+  const lemmasOfForm = new Map<string, Map<string, number>>();
+  // The same for a lemma typed without its small alef (رحمن for رَحْمَٰن).
+  const rasmKeys = new Map<string, Set<string>>();
+
+  for (const [id, w] of words) {
+    const [sura, ayah, word] = id.split(":").map(Number);
+    const formKey = normalizeArabicForSearch(w.text);
+    const lemKey = w.hasLemma ? lemmaKeyOf(w.lemma) : "";
 
     if (formKey.length >= 2) {
       let fe = forms.get(formKey);
-      if (!fe) { fe = makeEntry(surfDisplay, w.root, lemKey || null); forms.set(formKey, fe); }
-      record(fe, w.sura, w.ayah, w.word);
+      if (!fe) { fe = makeEntry(w.text, w.root || null); forms.set(formKey, fe); }
+      record(fe, sura, ayah, word);
+      if (lemKey) {
+        const counts = lemmasOfForm.get(formKey) ?? new Map<string, number>();
+        counts.set(lemKey, (counts.get(lemKey) ?? 0) + 1);
+        lemmasOfForm.set(formKey, counts);
+      }
     }
     if (lemKey.length >= 2) {
       let le = lemmas.get(lemKey);
-      if (!le) { le = makeEntry(lemDisplay, w.root); lemmas.set(lemKey, le); }
-      record(le, w.sura, w.ayah, w.word);
+      if (!le) { le = makeEntry(w.lemma, w.root || null); lemmas.set(lemKey, le); }
+      record(le, sura, ayah, word);
+      const rasm = normalizeArabicForSearch(w.lemma);
+      if (rasm !== lemKey) rasmKeys.set(rasm, (rasmKeys.get(rasm) ?? new Set()).add(lemKey));
     }
+  }
+  for (const [key, counts] of lemmasOfForm) {
+    forms.get(key)!.l = [...counts].sort((a, b) => b[1] - a[1])[0][0];
   }
 
   const formsOut: Record<string, unknown> = {};
   for (const [k, e] of forms) formsOut[k] = serialize(e);
   const lemmasOut: Record<string, unknown> = {};
   for (const [k, e] of lemmas) lemmasOut[k] = serialize(e);
+  for (const [rasm, keys] of rasmKeys) {
+    if (rasm.length < 2 || rasm in lemmasOut) continue;
+    const commonest = [...keys].sort((a, b) => lemmas.get(b)!.c - lemmas.get(a)!.c)[0];
+    lemmasOut[rasm] = lemmasOut[commonest];
+  }
 
   // Hamza-dropped aliases (قُرْءَان → قران) so a hamza-less query reaches the
   // entry. Additive: only fill a folded key that has no direct entry, so a word

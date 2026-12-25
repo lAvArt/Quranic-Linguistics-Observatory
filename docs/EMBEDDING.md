@@ -28,7 +28,7 @@ https://quranobservatory.org/embed/{vizMode}?surah={number}&theme={light|dark}&r
 | `radial-sura` | Radial Surah Map |
 | `root-network` | Root Network Graph |
 | `arc-flow` | Arc Flow |
-| `dependency-tree` | Ayah Dependency Tree |
+| `dependency-tree` | Words of an ayah |
 | `sankey-flow` | Root Flow Sankey |
 | `surah-distribution` | Surah Distribution |
 | `corpus-architecture` | Corpus Architecture |

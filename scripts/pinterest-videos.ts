@@ -236,8 +236,12 @@ const SCENES: Scene[] = [
   {
     slug: "radial-ar-rahman",
     url: `?viz=radial-sura&surah=55&root=${encodeURIComponent("كذب")}`,
-    // The connections draw in only when a surah first appears.
-    start: { entrance: ".radial-sura-map .connections path" },
+    start: {
+      ready: async (page) => {
+        await page.waitForSelector("canvas.radial-sura-map:not([data-ayahs='0'])", { timeout: 90_000 });
+        await page.waitForTimeout(1500);
+      },
+    },
     clip: visibleSquare,
     card: {
       eyebrow: "Radial surah map",
@@ -250,13 +254,13 @@ const SCENES: Scene[] = [
       title: "The refrain of Surah Ar-Rahman, drawn as one thread",
       description:
         "“So which of the favours of your Lord would you deny?” returns 31 times in Surah Ar-Rahman. Here its 78 ayahs sit around a circle, and the 32 that hold the root كذب (to deny) are joined in order — the refrain's rhythm made visible. Explore any surah free at quranobservatory.org.",
-      alt: "The 78 ayahs of Surah Ar-Rahman arranged in a circle, with orange arcs joining the 32 ayahs that contain the root meaning to deny, drawing themselves in around the ring.",
+      alt: "The 78 ayahs of Surah Ar-Rahman arranged in a circle, with orange arcs joining the 32 ayahs that contain the root meaning to deny.",
       link: `${SITE}/en?viz=radial-sura&surah=55&root=${encodeURIComponent("كذب")}`,
     },
     perform: async (page, shoot) => {
-      await shoot(3.2); // the arcs draw themselves in
-      // Then a slow push in, about the ring's centre, until it fills the frame.
-      const g = await page.locator("svg.radial-sura-map > g").first().boundingBox();
+      await shoot(3.2); // the whole surah and the root's arcs
+      // Then a slow push in, until the words can be read.
+      const g = await page.locator("canvas.radial-sura-map").first().boundingBox();
       await page.mouse.move(g!.x + g!.width / 2, g!.y + g!.height / 2);
       await glide(page, shoot, 4.2, -1.5);
       await shoot(1.4);
@@ -309,7 +313,7 @@ async function newPage(browser: Browser, viewport = { width: 1600, height: 1150 
   const context = await browser.newContext({ viewport, deviceScaleFactor: DPR });
   await context.addCookies([
     { name: "quran-corpus-theme", value: encodeURIComponent(JSON.stringify({ theme: "dark", colorThemeId: "teal-amber" })), url: BASE },
-    { name: "NEXT_LOCALE", value: "en", url: BASE },
+    { name: "qo_locale", value: "en", url: BASE },
   ]);
   await context.addInitScript((version) => {
     try {

@@ -1,31 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import TopBar from "@/components/shell/TopBar";
+import { useLocale, useTranslations } from "next-intl";
+import SiteHeader from "@/components/shell/SiteHeader";
 import StatusBar from "@/components/shell/StatusBar";
 import JourneyRail from "@/components/shell/JourneyRail";
 import ContextDrawer from "@/components/shell/ContextDrawer";
-import GraphToolbar from "@/components/shell/GraphToolbar";
+import GraphToolbar, { SheetVizControls, type VizControlsProps } from "@/components/shell/GraphToolbar";
 import VisualizationViewport from "@/components/home/VisualizationViewport";
-import MobileVizBar from "@/components/ui/MobileVizBar";
 import DisplaySettingsPanel from "@/components/ui/DisplaySettingsPanel";
-import LexicalColorSwitch from "@/components/shell/LexicalColorSwitch";
-import VizExportMenu from "@/components/ui/VizExportMenu";
+import CommandBar from "@/components/search/CommandBar";
+import SheetHead from "@/components/ui/SheetHead";
 import MobileSearchOverlay from "@/components/ui/MobileSearchOverlay";
-import VizIntroCard from "@/components/ui/VizIntroCard";
 import FirstRunMission from "@/components/onboarding/FirstRunMission";
 import MissionChecklist from "@/components/onboarding/MissionChecklist";
 import { deriveCorpusStatusPresentation } from "@/lib/corpus/statusPresentation";
-import { SURAH_NAMES } from "@/lib/data/surahData";
-import { useHomePageController, VizControlProvider } from "@/lib/hooks/useHomePageController";
+import { surahDisplayName } from "@/lib/data/surahData";
+import {
+  focusIdAyah,
+  useHomePageController,
+  validSurahId,
+  VizControlProvider,
+} from "@/lib/hooks/useHomePageController";
+import { READER_MODE, SITE_NAV_EVENT, chartPlace, readingPlace, type SiteNavId } from "@/lib/config/siteNav";
+import { readLastPlaces, rememberChart } from "@/lib/hooks/useLastPlaces";
 import { useVizControl } from "@/lib/hooks/VizControlContext";
-import { ALL_VIZ_MODES } from "@/lib/hooks/useVizModeState";
+import { isRenderableVizMode } from "@/lib/hooks/useVizModeState";
 import { useEdgeSwipe } from "@/lib/hooks/useEdgeSwipe";
 import type { CorpusOverviewData } from "@/lib/corpus/overviewData";
 import type { ThemePreferenceState } from "@/lib/theme/themePreferences";
-import type { VisualizationMode } from "@/lib/schema/visualizationTypes";
 
 interface AppShellProps {
   initialCorpusData: CorpusOverviewData;
@@ -37,9 +41,16 @@ interface AppShellProps {
  *  it's dock chrome, not a viz preference. */
 const LEFT_DOCK_STORAGE_KEY = "quran-corpus-left-dock";
 
+/** A URL carrying any of these asks for something specific. */
+const DEEP_LINK_PARAMS = ["viz", "surah", "ayah", "root", "lemma", "token"] as const;
+
+/** Popovers that Escape closes. Some of them close on `document`, before the
+ *  shell's own handler gets to look, hence the early look in its effect. */
+const OPEN_POPOVER_SELECTOR = '[role="dialog"], [role="menu"]';
+
 function AppShellContent({ initialCorpusData, initialThemePreference }: AppShellProps) {
   const t = useTranslations("Index");
-  const tViz = useTranslations("VisualizationSwitcher.modes");
+  const locale = useLocale();
   // Flips true once the deep-link stage/apply chain below (searchParams ->
   // pendingDeepLink -> navigateToResult) has settled — either there was
   // nothing to hydrate, or the hydration it staged has been applied. Passed
@@ -58,14 +69,23 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
   // `markUrlSynced` records the string *as it writes it*, so the echo is
   // recognized as already-applied via the apply effect's own dedupe check
   // instead of being reprocessed.
+  //
+  // Next publishes params in transitions, so on a heavy view an older string can
+  // arrive after a newer write. The address bar is always current: params that
+  // no longer match it are stale and are dropped.
   const lastAppliedParamsRef = useRef<string | null>(null);
   const markUrlSynced = useCallback((search: string) => {
     lastAppliedParamsRef.current = search;
   }, []);
-  const c = useHomePageController(initialCorpusData, initialThemePreference, isDeepLinkHydrated, markUrlSynced);
-  // Mobile-only controlled settings surface — its trigger lives outside this
-  // component (owned elsewhere); read directly from the same context
-  // MobileVizBar itself pulls its legend/tools toggles from.
+  const searchParams = useSearchParams();
+  const [openedByDeepLink] = useState(() => DEEP_LINK_PARAMS.some((key) => searchParams.get(key)));
+  const c = useHomePageController(
+    initialCorpusData,
+    initialThemePreference,
+    isDeepLinkHydrated,
+    markUrlSynced,
+    !openedByDeepLink
+  );
   const vizControl = useVizControl();
   // Expanded by default so the zoom controls + legend are always visible in a
   // fixed, predictable dock (top-anchored, grows downward). Collapsible on demand.
@@ -115,11 +135,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
   const handleOpenRight = useCallback(() => c.setIsSidebarOpen(true), [c.setIsSidebarOpen]);
   const handleCloseRight = useCallback(() => c.setIsSidebarOpen(false), [c.setIsSidebarOpen]);
 
-  // Intro chip → drawer wiring: clicking the chip's label must open the
-  // drawer AND land on its Explain tab. ContextDrawer's active tab is its
-  // own internal state (it already reacts to a prop changing this way — see
-  // its token-focus-triggers-Inspect effect), so a bump counter is enough to
-  // ask it to switch without lifting the whole tab state up here.
+  // Asks the drawer for its Explain tab; the tab itself is its own state.
   const [explainRequestId, setExplainRequestId] = useState(0);
   const handleOpenExplain = useCallback(() => {
     c.setIsSidebarOpen(true);
@@ -142,7 +158,6 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
   // run before the browser URL is updated, which used to strand the selection
   // until a hard refresh. useSearchParams is reactive to soft navigations, so
   // changed params re-apply; the ref keeps identical params from re-applying.
-  const searchParams = useSearchParams();
   const navigateToResult = c.handleSearchResultNavigate;
 
   // Stage → apply as a two-commit chain: the controller's own localStorage
@@ -153,14 +168,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
   // link always wins, in dev (StrictMode double-invoke) and prod alike.
   const [pendingDeepLink, setPendingDeepLink] = useState<string | null>(null);
   useEffect(() => {
-    const hasRelevantParam =
-      searchParams.get("root") ||
-      searchParams.get("lemma") ||
-      searchParams.get("surah") ||
-      searchParams.get("ayah") ||
-      searchParams.get("token") ||
-      searchParams.get("viz");
-    if (!hasRelevantParam) {
+    if (!DEEP_LINK_PARAMS.some((key) => searchParams.get(key))) {
       // Nothing to hydrate — the URL-sync effect is safe to start immediately.
       setIsDeepLinkHydrated(true);
       return;
@@ -169,22 +177,38 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     setPendingDeepLink(searchParams.toString());
   }, [searchParams]);
 
+  // Back and Forward read the address bar themselves. Next publishes params in
+  // transitions, so going Back before the last write was published leaves
+  // `searchParams` where it was, and the view would not follow the address.
   useEffect(() => {
-    if (!pendingDeepLink || lastAppliedParamsRef.current === pendingDeepLink) return;
-    lastAppliedParamsRef.current = pendingDeepLink;
-    const sp = new URLSearchParams(pendingDeepLink);
+    const { pathname } = window.location;
+    const onPopState = () => {
+      if (window.location.pathname !== pathname) return;
+      const sp = new URLSearchParams(window.location.search);
+      if (DEEP_LINK_PARAMS.some((key) => sp.get(key))) applyParamsRef.current(sp.toString());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const applyParams = (search: string) => {
+    // Opening panels is for arriving. Back and Forward come through here too,
+    // and the reader asked them for the earlier view, not for a panel.
+    const isArrival = lastAppliedParamsRef.current === null;
+    if (lastAppliedParamsRef.current === search) return;
+    if (new URLSearchParams(window.location.search).toString() !== search) return;
+    lastAppliedParamsRef.current = search;
+    const sp = new URLSearchParams(search);
     const root = sp.get("root");
     const lemma = sp.get("lemma");
     const surah = sp.get("surah");
     const ayah = sp.get("ayah");
     const token = sp.get("token");
     const vizParam = sp.get("viz");
-    const calmEntry = sp.get("entry") === "calm";
+    const calmEntry = isArrival && sp.get("entry") === "calm";
     // Only honour ?viz= when it names a real, renderable mode — an unknown
-    // value must not steer navigation (or unlock the advanced mode set).
-    const viz = ALL_VIZ_MODES.includes(vizParam as VisualizationMode)
-      ? (vizParam as VisualizationMode)
-      : null;
+    // value must not steer navigation.
+    const viz = isRenderableVizMode(vizParam) ? vizParam : null;
     navigateToResult({
       id: "deeplink",
       kind: "ayah",
@@ -193,118 +217,195 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         routeMode: "explore",
         visualizationMode: viz ?? undefined,
         selection: {
-          surahId: surah ? Number(surah) : undefined,
-          ayah: ayah ? Number(ayah) : undefined,
+          surahId: validSurahId(surah),
+          ayah: ayah && /^[1-9]\d*$/.test(ayah) ? Number(ayah) : undefined,
           root: root || undefined,
           lemma: lemma || undefined,
-          tokenId: token || undefined,
+          tokenId: validSurahId(focusIdAyah(token)?.sura) ? token! : undefined,
         },
         calmEntry,
       },
-    });
+    }, { keepPanels: !isArrival });
     if (calmEntry && c.isMobileViewport) {
       // Mobile: chrome-light first contact — both sheets stay closed until
-      // the MobileVizBar opens them. The DOCK's collapsed state is a desktop
-      // notion and is left alone: collapsing it here used to make the legend
-      // sheet open invisible (slid off-screen) from the first visit on.
+      // the reader opens one. The dock's collapsed state is a desktop notion.
     } else if (calmEntry) {
-      // Desktop: land with BOTH side menus open so the full breakdown (left
-      // legend/controls + right inspector) is visible immediately.
+      // Desktop: the view's own controls are there; the details open only
+      // when the link names something to give the details of.
       skipNextDockPersistRef.current = true;
       setIsLeftPanelCollapsed(false);
-      c.setIsSidebarOpen(true);
+      if (root || lemma || token || ayah) c.setIsSidebarOpen(true);
     }
     setIsDeepLinkHydrated(true);
-  }, [pendingDeepLink, navigateToResult]);
+  };
+  const applyParamsRef = useRef(applyParams);
+  useEffect(() => {
+    applyParamsRef.current = applyParams;
+  });
+
+  useEffect(() => {
+    if (pendingDeepLink) applyParamsRef.current(pendingDeepLink);
+  }, [pendingDeepLink]);
 
   // Picking an occurrence from the inspector's list scopes to its surah and
   // focuses the word, and deliberately touches NOTHING else: not the root
   // (it stays pinned — the occurrence belongs to it) and not the viz mode.
   const handleSelectAyah = useCallback((surahId: number, tokenId: string) => {
-    c.setSelectedSurahId(surahId);
+    c.selectSurah(surahId);
     c.setFocusedTokenId(tokenId);
-  }, [c.setSelectedSurahId, c.setFocusedTokenId]);
+  }, [c.selectSurah, c.setFocusedTokenId]);
 
+  const { clearAyahFocus, clearRoot, focusedAyah } = c;
   const clearFocus = useCallback(() => {
-    c.setFocusedTokenId(null);
-    c.setSelectedRoot(null);
-    c.setSelectedLemma(null);
-    c.setSearchLockedRoot(null);
-  }, [c.setFocusedTokenId, c.setSelectedRoot, c.setSelectedLemma, c.setSearchLockedRoot]);
+    clearAyahFocus();
+    clearRoot();
+  }, [clearAyahFocus, clearRoot]);
+
+  // Escape steps out one level per press: an open popover, then the view's own
+  // drill (both mark the key as handled), then the ayah, then the root.
+  const hasAyah = focusedAyah !== null;
+  const hasRoot = Boolean(c.selectedRoot || c.selectedLemma);
+  useEffect(() => {
+    let popoverWasOpen = false;
+    const look = (event: KeyboardEvent) => {
+      if (event.key === "Escape") popoverWasOpen = document.querySelector(OPEN_POPOVER_SELECTOR) !== null;
+    };
+    const stepOut = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || popoverWasOpen) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.('input, select, textarea, [contenteditable="true"]')) return;
+      if (hasAyah) clearAyahFocus();
+      else if (hasRoot) clearRoot();
+    };
+    window.addEventListener("keydown", look, true);
+    window.addEventListener("keydown", stepOut);
+    return () => {
+      window.removeEventListener("keydown", look, true);
+      window.removeEventListener("keydown", stepOut);
+    };
+  }, [hasAyah, hasRoot, clearAyahFocus, clearRoot]);
+
+  // Where the Explore tab leads back to; the reader records its own place.
+  useEffect(() => {
+    if (isDeepLinkHydrated && c.vizMode !== READER_MODE) rememberChart(c.vizMode);
+  }, [isDeepLinkHydrated, c.vizMode]);
+
+  /** Quran, Explore and the phone's Search, without leaving the page. */
+  const goTo = (id: SiteNavId): boolean => {
+    if (id === "search") {
+      vizControl.toggleMobileSearch();
+      return true;
+    }
+    if (id !== "quran" && id !== "explore") return false;
+    vizControl.closeMobileSurface();
+    const isReading = c.vizMode === READER_MODE;
+    if (id === "explore") {
+      if (isReading) c.handleVizModeChange(chartPlace(readLastPlaces()));
+    } else if (!isReading) {
+      // An ayah chosen in a chart is what the reader wants to read; failing
+      // that, they go back to where they stopped. The root comes along.
+      if (!focusedAyah) {
+        const { surah, ayah } = readingPlace(readLastPlaces());
+        c.selectSurah(surah);
+        c.setFocusedTokenId(ayah ? `${surah}:${ayah}:0` : null);
+      }
+      c.handleVizModeChange(READER_MODE);
+    }
+    return true;
+  };
+  const goToRef = useRef(goTo);
+  useEffect(() => {
+    goToRef.current = goTo;
+  });
+  useEffect(() => {
+    const onNavigate = (event: Event) => {
+      if (goToRef.current((event as CustomEvent<SiteNavId>).detail)) event.preventDefault();
+    };
+    window.addEventListener(SITE_NAV_EVENT, onNavigate);
+    return () => window.removeEventListener(SITE_NAV_EVENT, onNavigate);
+  }, []);
+
+  const [wantsTable, setWantsTable] = useState(false);
+  const controlsSheetRef = useRef<HTMLElement>(null);
+  const vizControls: VizControlsProps = {
+    lexicalColorMode: c.lexicalColorMode,
+    setLexicalColorMode: c.setLexicalColorMode,
+    mainVizRef: c.mainVizRef,
+    vizMode: c.vizMode,
+    selectedSurahId: c.selectedSurahId,
+    showTable: wantsTable,
+    onToggleTable: () => setWantsTable((wants) => !wants),
+  };
+  const settings: ComponentProps<typeof DisplaySettingsPanel> = {
+    theme: c.theme,
+    onThemeChange: c.setTheme,
+    colorTheme: c.colorThemeId,
+    onColorThemeChange: c.setColorThemeId,
+    customColorTheme: c.customColorTheme,
+    onCustomColorThemeChange: c.handleCustomColorThemeChange,
+    onResetCustomColorTheme: c.handleResetCustomColorTheme,
+    experienceLevel: c.experienceLevel,
+    onExperienceLevelChange: c.handleExperienceLevelChange,
+    onReplayExperience: c.handleReplayExperience,
+  };
 
   const statusPresentation = deriveCorpusStatusPresentation(c.readiness, c.dataStatus, c.isLoadingCorpus);
-  const surahName = SURAH_NAMES[c.selectedSurahId]?.name ?? `${c.selectedSurahId}`;
 
   return (
-    <div className="immersive-dashboard" data-theme={c.theme}>
+    <div
+      className="immersive-dashboard"
+      data-theme={c.theme}
+      data-view={c.vizMode}
+      data-dock={dockCollapsed ? "collapsed" : "open"}
+      data-drawer={c.isSidebarOpen ? "open" : "closed"}
+    >
       <div className="neural-bg" aria-hidden />
 
-      {/* ── Top bar ── */}
-      <TopBar
-        allTokens={c.allTokens}
-        theme={c.theme}
-        setTheme={c.setTheme}
-        onTokenSelect={c.handleTokenSelect}
-        onTokenHover={c.setHoverTokenId}
-        onRootSelect={c.handleRootSelect}
-        onSearchOpened={() => c.handleSearchOpened("header")}
-        onSearchQuerySubmitted={(q) => c.handleSearchQuerySubmitted(q, "header")}
-        onSearchResultSelected={(m) => c.handleSearchResultSelected(m, "header")}
-        onResultNavigate={c.handleSearchResultNavigate}
-      />
+      <SiteHeader
+        onOpenSettings={() => vizControl.setMobileSettingsOpen(true)}
+        onMenuOpen={vizControl.closeMobileSurface}
+      >
+        <div className="shell-topbar-search desktop-only" data-tour-id="global-search">
+          <CommandBar
+            tokens={c.allTokens}
+            variant="bar"
+            analyticsSurface="header"
+            onTokenSelect={c.handleTokenSelect}
+            onTokenHover={c.setHoverTokenId}
+            onRootSelect={c.handleRootSelect}
+            onSearchOpened={() => c.handleSearchOpened("header")}
+            onSearchQuerySubmitted={(q) => c.handleSearchQuerySubmitted(q, "header")}
+            onSearchResultSelected={(m) => c.handleSearchResultSelected(m, "header")}
+            onResultNavigate={c.handleSearchResultNavigate}
+          />
+        </div>
+      </SiteHeader>
 
-      {/* ── Left dock: journey rail (spine) + viz info panel (body), fused
-          into one glass container — mirrors the right side's single
-          .context-drawer object (see `.viz-dock` in globals.css). Below
-          980px the fusion is a no-op (`.viz-dock` is `display: contents`)
-          AND the spine itself hides (`.journey-rail.in-dock`, see
-          JourneyRail) — its views/legend/tools are consolidated into the
-          floating MobileVizBar pill instead. Collapsing the dock (the
-          spine's own bottom toggle, desktop only) shrinks the info column to
-          zero width, leaving only the spine. */}
+      {/* ── Left dock: the rail and the view's own panel in one box. On a phone
+          the box dissolves (`display: contents`), the rail gives way to the tab
+          bar, and the panel is a sheet the title row opens. ── */}
       <div className="viz-dock">
-        <JourneyRail
-          vizMode={c.vizMode}
-          onVizModeChange={c.handleVizModeChange}
-          isPanelCollapsed={isLeftPanelCollapsed}
-          onTogglePanelCollapse={() => setIsLeftPanelCollapsed((collapsed) => !collapsed)}
-          inDock
-        />
-        {/* Full-height info panel. Layout: legend pinned top, transient
-            selection cards in the middle, zoom controls + collapse at the
-            bottom. The portal renders legend/selection/zoom; CSS orders them.
-            Conditionally mounted on mobile (only while opened from
-            MobileVizBar's legend toggle); always mounted on desktop, where
-            collapsing it just shrinks its width to 0 inside the dock. */}
+        <JourneyRail inDock />
         {(!c.isMobileViewport || c.isLeftSidebarOpen) && (
           <aside
+            ref={controlsSheetRef}
             className={`viz-sidebar-stack ${dockCollapsed ? "collapsed" : ""}`}
             aria-hidden={dockCollapsed || undefined}
           >
+            <SheetHead
+              sheetRef={controlsSheetRef}
+              onClose={() => vizControl.setLeftSidebarOpen(false)}
+              closeLabel={t("overlay.collapsePanel")}
+            />
+            <SheetVizControls {...vizControls} />
             <div id="viz-sidebar-portal" className="viz-sidebar-content" />
-            <button
-              type="button"
-              className="viz-left-collapse"
-              // On a phone this panel is a sheet the MobileVizBar opens, so
-              // hiding it closes the sheet — collapsing the (desktop) dock
-              // instead left the sheet mounted but slid away, and the bar's
-              // button then reopened nothing.
-              onClick={() => (c.isMobileViewport ? vizControl.setLeftSidebarOpen(false) : setIsLeftPanelCollapsed(true))}
-              aria-label={t("overlay.collapsePanel")}
-              title={t("overlay.collapsePanel")}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-              <span>{t("overlay.collapsePanel")}</span>
-            </button>
           </aside>
         )}
       </div>
 
       {/* Left dock edge handle — a vertically-centered pull-tab on the dock's
           INNER (canvas-facing) edge, mirroring the right inspector drawer's
-          .drawer-edge-handle. Desktop only (mobile uses the floating pill). */}
+          .drawer-edge-handle. Desktop only (a phone has sheets). */}
       {!c.isMobileViewport && (
         <button
           type="button"
@@ -319,6 +420,8 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
           </svg>
         </button>
       )}
+
+      <GraphToolbar {...vizControls} settings={settings} />
 
       {/* ── Main visualization area ── */}
       <main ref={c.mainVizRef} className="immersive-viewport viz-fullwidth" data-tour-id="main-viewport">
@@ -337,36 +440,15 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
           theme={c.theme}
           lexicalColorMode={c.lexicalColorMode}
           setHoverTokenId={c.setHoverTokenId}
-          setFocusedTokenId={c.setFocusedTokenId}
+          setFocusedTokenId={c.handleGraphFocus}
           focusedToken={c.focusedToken}
-          setSelectedSurahId={c.setSelectedSurahId}
+          setSelectedSurahId={c.selectSurah}
           handleRootSelect={c.handleRootSelect}
           handleSurahSelect={c.handleSurahSelect}
           onExploreRoots={() => c.handleVizModeChange("root-network")}
+          wantsTable={wantsTable && !(c.isMobileViewport && c.vizMode === READER_MODE)}
         />
       </main>
-
-      {/* ── Bottom graph toolbar ── */}
-      <GraphToolbar
-        theme={c.theme}
-        setTheme={c.setTheme}
-        colorThemeId={c.colorThemeId}
-        setColorThemeId={c.setColorThemeId}
-        lexicalColorMode={c.lexicalColorMode}
-        setLexicalColorMode={c.setLexicalColorMode}
-        customColorTheme={c.customColorTheme}
-        handleCustomColorThemeChange={c.handleCustomColorThemeChange}
-        handleResetCustomColorTheme={c.handleResetCustomColorTheme}
-        experienceLevel={c.experienceLevel}
-        handleExperienceLevelChange={c.handleExperienceLevelChange}
-        handleReplayExperience={c.handleReplayExperience}
-        mainVizRef={c.mainVizRef}
-        vizMode={c.vizMode}
-        selectedSurahId={c.selectedSurahId}
-        showAdvancedModes={c.showAdvancedModes}
-        setShowAdvancedModes={c.setShowAdvancedModes}
-        handleVizModeChange={c.handleVizModeChange}
-      />
 
       {/* ── Right context drawer ── */}
       <ContextDrawer
@@ -379,51 +461,40 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         selectedSurahId={c.selectedSurahId}
         explainRequestId={explainRequestId}
         clearFocus={clearFocus}
-        onTokenHover={c.setHoverTokenId}
-        onTokenSelect={c.handleTokenSelect}
         onRootSelect={c.handleRootSelect}
         onSelectSurah={c.handleSurahSelect}
         onSelectAyah={handleSelectAyah}
         onLemmaSelect={c.handleLemmaSelect}
-        onSearchOpened={() => c.handleSearchOpened("sidebar")}
-        onSearchQuerySubmitted={(q) => c.handleSearchQuerySubmitted(q, "sidebar")}
-        onSearchResultSelected={(m) => c.handleSearchResultSelected(m, "sidebar")}
-        onResultNavigate={c.handleSearchResultNavigate}
         isCorpusLoading={c.isLoadingCorpus}
       />
 
-      {/* ── Consolidated status / notification bar ── */}
+      {/* ── Title row ── */}
       <StatusBar
         isLoading={c.isLoadingCorpus}
         loadingProgress={c.loadingProgress}
         dataStatus={c.dataStatus}
         statusPresentation={statusPresentation}
         searchStatus={c.searchStatus}
-        overviewSurahCount={c.overview.surahCount}
-        overviewRootCount={c.overview.rootCount}
-        contextTransformNotice={c.contextTransformNotice}
-        onRestoreFocusedContext={c.handleRestoreFocusedContext}
-        onDismissContextTransformNotice={c.handleDismissContextTransformNotice}
-        isHierarchicalMode={c.isHierarchicalMode}
-        vizModeLabel={tViz(`${c.vizMode}.label`)}
-        selectedSurahId={c.selectedSurahId}
-        surahName={surahName}
-        selectedAyah={c.selectedAyahInSurah}
-        selectedRoot={c.selectedRootValue}
-        onBreadcrumbNavigate={c.handleBreadcrumbNavigate}
-      />
-
-      {/* Intro chip — a small non-blocking "How to read this view" pill under
-          the breadcrumb, introducing the active viz once per mode (persisted
-          in localStorage). Keyed by mode so switching modes mounts a fresh
-          instance (fresh dismiss check + auto-fade timer). Hidden only while
-          the first-run overlay is up — being non-blocking, it no longer needs
-          special-casing for deep links that arrive mid-task. */}
-      <VizIntroCard
-        key={c.vizMode}
+        onRetryCorpus={c.retryCorpus}
         vizMode={c.vizMode}
-        suppressed={c.firstRunState === "intent-selection"}
+        onVizModeChange={c.handleVizModeChange}
         onOpenExplain={handleOpenExplain}
+        selectedSurahId={c.selectedSurahId}
+        onSurahChange={c.selectSurah}
+        selectedRoot={c.selectedRoot}
+        selectedLemma={c.selectedLemma}
+        selectedAyah={focusedAyah?.ayah ?? null}
+        selectedAyahSurahName={
+          focusedAyah && focusedAyah.sura !== c.selectedSurahId ? surahDisplayName(focusedAyah.sura, locale) : null
+        }
+        onClearRoot={clearRoot}
+        onClearAyah={clearAyahFocus}
+        showTable={wantsTable}
+        onToggleTable={vizControls.onToggleTable}
+        isDetailsOpen={c.isSidebarOpen}
+        onToggleDetails={() => c.setIsSidebarOpen(!c.isSidebarOpen)}
+        isControlsOpen={c.isLeftSidebarOpen}
+        onToggleControls={vizControl.toggleLeftSidebar}
       />
 
       {/* First-task feedback prompt */}
@@ -451,50 +522,14 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         </div>
       )}
 
-      {/* Mobile overlays */}
-      <MobileVizBar
-        vizMode={c.vizMode}
-        onVizModeChange={c.handleVizModeChange}
-        experienceLevel={c.experienceLevel}
-        showAdvancedModes={c.showAdvancedModes}
-        onToggleAdvancedModes={c.setShowAdvancedModes}
-        theme={c.theme}
-        onThemeChange={c.setTheme}
-      />
-      {/* One controlled display-settings sheet for mobile — GraphToolbar
-          (which owns the desktop instance, gear trigger included) is hidden
-          entirely below 980px, so this instance has no trigger of its own
-          (`hideTrigger`) and is opened by a button elsewhere (owned by
-          another component); it only needs to exist and answer to
-          `isMobileSettingsOpen`. `mobileExtras` adds the toolbar controls
-          that would otherwise be stranded with GraphToolbar — colour
-          encoding switch and export menu, same props GraphToolbar gives
-          them. */}
+      {/* Phones: the settings sheet the site menu opens. */}
       {c.isMobileViewport && (
         <DisplaySettingsPanel
-          theme={c.theme}
-          onThemeChange={c.setTheme}
-          colorTheme={c.colorThemeId}
-          onColorThemeChange={c.setColorThemeId}
-          lexicalColorMode={c.lexicalColorMode}
-          onLexicalColorModeChange={c.setLexicalColorMode}
-          customColorTheme={c.customColorTheme}
-          onCustomColorThemeChange={c.handleCustomColorThemeChange}
-          onResetCustomColorTheme={c.handleResetCustomColorTheme}
-          experienceLevel={c.experienceLevel}
-          onExperienceLevelChange={c.handleExperienceLevelChange}
-          onReplayExperience={c.handleReplayExperience}
-          exportTargetRef={c.mainVizRef}
-          vizMode={c.vizMode}
-          selectedSurahId={c.selectedSurahId}
+          {...settings}
           isOpen={vizControl.isMobileSettingsOpen}
           onOpenChange={vizControl.setMobileSettingsOpen}
           hideTrigger
-          mobileExtras
-        >
-          <LexicalColorSwitch mode={c.lexicalColorMode} onChange={c.setLexicalColorMode} />
-          <VizExportMenu targetRef={c.mainVizRef} vizMode={c.vizMode} selectedSurahId={c.selectedSurahId} />
-        </DisplaySettingsPanel>
+        />
       )}
       <MobileSearchOverlay
         tokens={c.allTokens}
