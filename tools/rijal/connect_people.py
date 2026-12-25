@@ -115,6 +115,45 @@ def shown_name(p: dict, own: dict[str, str]) -> str:
     return max(short, key=len) if short else min(got, key=len, default="")
 
 
+def right_century(rel: dict, at: dict[str, dict]) -> tuple[set[str], set[str]]:
+    """A book that writes "سنة أربع عشرة" for 114 puts a man a hundred years too early, and
+    another, filled up wrongly, a hundred too late. If he could have met hardly any of his
+    teachers and students, the century in which he could is his; if none fits, he has no year."""
+    near = defaultdict(list)
+    for (t, s), e in rel.items():
+        near[t].append((s, True))
+        near[s].append((t, False))
+
+    def count(p: str, died: list[int]) -> Counter:
+        return Counter(could_meet(died, at[o]["died"]) if teaches else could_meet(at[o]["died"], died) for o, teaches in near[p])
+    odd = []
+    for p in near:
+        if at[p]["died"]:
+            c = count(p, at[p]["died"])
+            if c[False] >= max(2, c[True]) or c[False] and not c[True] and at[p]["died"][1] < 100:
+                odd.append((c[False], p))
+    moved, dropped = set(), set()
+    for _, p in sorted(odd, reverse=True):
+        d = at[p]["died"]
+        if d[1] < 60 and len({e[0].split("-")[0] for e in at[p]["entries"]} & {"isaba", "usd", "istiab", "abunuaym_sahaba"}) > 1:
+            continue  # a Companion who died early: men born later quote him all the same
+        c = count(p, d)  # again: a neighbour may have been put right
+        if not c[False] or c[False] < c[True]:
+            continue
+        tries = [[y + k for y in d] for k in (100, -100) if d[0] + k > 0]
+        fits = [(n[True] - n[False], x) for x in tries if (n := count(p, x))[True] >= max(1, 4 * n[False])]
+        if fits:
+            at[p]["died"] = max(fits)[1]
+            moved.add(p)
+        elif c[False] >= 2:
+            at[p]["died"] = None
+            dropped.add(p)
+    for (t, s), e in rel.items():
+        if {t, s} & (moved | dropped):
+            e["dates"] = could_meet(at[t]["died"], at[s]["died"])
+    return moved, dropped
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     t0 = time.time()
@@ -180,6 +219,8 @@ def main() -> None:
     for k in turned:
         del rel[k]
     print(f"  dropped: the opposite of a well-known relation, on one name in one book {len(turned):,}")
+    century, no_year = right_century(rel, at)
+    print(f"  death years moved by a century, as his teachers and students show: {len(century):,}; left out, since no century fits them: {len(no_year):,}")
     both = sum((s, t) in rel for t, s in rel) // 2
     for (t, s), e in rel.items():
         e["mutual"] = (s, t) in rel
@@ -243,7 +284,9 @@ def main() -> None:
         if not born and (b := births.pick(born_in.get(p["id"], []), p["died"])):
             born, why["born_from"] = b.pop("year"), {k: v for k, v in b.items() if v}
         died = p["died"]
-        if not died and (k := battle_deaths.pick(killed.get(p["id"], []))):
+        if p["id"] in century:
+            why["died_from"] = {"century": True}
+        if not died and p["id"] not in no_year and (k := battle_deaths.pick(killed.get(p["id"], []))):
             # one book alone may mean his father; who narrated to others was not killed at Uhud
             if k["books"] > 1 or k["event"] not in ("بدر", "فتح مكة") and not (k["years"][1] < 13 and down[p["id"]] > 1):
                 died, why["died_from"] = k.pop("years"), k
