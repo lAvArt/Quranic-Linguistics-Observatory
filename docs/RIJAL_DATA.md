@@ -21,7 +21,7 @@ produced, how much it can be trusted, and how public corrections will work.
 Left out on purpose: modern works still in copyright (al-Zirikli, Kahhala,
 al-Khuʾi) and texts OpenITI marks as uncorrected OCR. The Shiʿi rijal works
 (al-Najashi, al-Tusi, al-Kashshi, al-ʿAllama al-Hilli, Ibn Dawud) are in OpenITI
-but not downloaded: whether to include them is an open question for the project.
+but left out of this project (decided 2026-12-25).
 
 Not used: the Shamela desktop installer ISO (`shamela-win-1448.11.iso`). It
 holds the application and catalog, its data archive is encrypted, and the book
@@ -177,7 +177,7 @@ that belong to others); 26 of 26 read by eye were right. Links: 13,417 `dated`,
 4,869 `name`, 14,549 `order`, 23,527 `weak` (review only). 10,368 of the backbone's
 people are found with a usable grade. Books on the 8th century AH onward (Durar,
 Dawʾ, al-Badr al-Taliʿ) hardly touch the backbone, which ends with al-Dhahabi:
-their people are new, and still need joining to each other.
+their people are new; `join_people.py` joins them to each other (below).
 
 ### Names → people: who heard from whom, beyond Tahdhib al-Kamal
 
@@ -221,8 +221,44 @@ the words are the critic's; show the words. 36,001 rest on a usable link, for
 It does not read verdicts in free prose, and a book quoting an earlier one is
 not a second witness: count critics, not quotations.
 
+### One person, many books
+
+`join_people.py` (about 2 min) joins the entries of all 68 split works to each
+other, also where nobody in the backbone stands behind them. It starts from the
+usable links and the Companion links, then weighs pairs: how many namesakes to
+expect, rare words both texts share, death years, nisbas, kunyas, titles such as
+شهاب الدين. A pair stays open if somebody else fits almost as well.
+
+322,917 entries become 192,910 people (`persons.jsonl`): 12,939 of the backbone,
+31,996 new people in two or more books, 147,975 in one book only. 174,758 entries
+now stand with another, and 51,207 people have a death year. Every entry says
+how it got there (`backbone`, `companions`, `joined`, `alone`). All joins are tier B.
+
+| Test | Result |
+| --- | --- |
+| every known link hidden, then compared | 116,373 joined pairs, 99.5 % right; 83 % of the 139,598 true pairs found |
+| unlinked people, death years held back | within 2 years: 89.5 % at score 5–6, 91.6 % at 6–8, 93.9 % at 8+ |
+| the same, died after 700 AH | 94.7 % |
+| the same, one book listing a man twice | 136 of 136 |
+| 40 random joined people read by eye | none wrong seen |
+
+In the pairs read, most years that differ were books disagreeing about one man, so the second
+test understates the joins. What is weak:
+
+- **Too many people, not too few.** A sixth of the true pairs are missed, so
+  192,910 is not a count of people. If a book lists a man twice, its two entries
+  can block everyone else: أصرم بن حوشب is still in 8 pieces. Letting such pairs
+  stop blocking was tried and dropped: it did not help him, and 2 of 22 new
+  joins read were wrong.
+- **Some mixed people** come in with the `order` links. 457 of those links
+  contradict the nisba or fathers of another entry of the same person. Of 24
+  read, 20 were one man described differently and 4 mixed two men.
+- `persons-open.tsv` holds what was left open: 4,029 pairs with a rival and
+  23,835 likely ones. It is material for the public correction tool.
+
 Run order: `resolve_tahdhib_links` → `link_works` → (`link_by_company`,
-`link_companions`, `link_shelf`) → (`resolve_names`, `extract_verdicts`).
+`link_companions`, `link_shelf`) → (`resolve_names`, `extract_verdicts`,
+`join_people`).
 
 ### The three Companion dictionaries → each other
 
@@ -380,12 +416,12 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 
 - Concordance: take headword vowels from the corpus, and settle the 59 verses
   marked both ك and م.
-- One person, many books, no backbone entry: join the people who are only in
-  the weak-narrator books (Mizan, Lisan, Ibn ʿAdi …), the city histories and the
-  later centuries (Durar, Dawʾ, Shadharat, Wafi) to each other.
+- Point `relations.jsonl` and the verdicts at the ids of `persons.jsonl`: they
+  still use the backbone's, so people outside it have neither.
+- Joining people: the pairs in `persons-open.tsv`, men listed twice in one book,
+  and the `order` links that contradict a name.
 - The 23 books without a mark per person (Ibn Maʿin's Tarikh, Ahmad's ʿIlal, the
   Suʾalat, Khalifa's Tarikh, al-Fasawi, Ibn Makula, al-Ansab …).
-- Whether to include the Shiʿi rijal works (§1).
 - A backbone for the later scholars of Tarikh al-Islam who are in neither
   Tahdhib al-Kamal nor Siyar. The Companions now have theirs (`companions.jsonl`);
   the third of ب entries still unlinked needs spelling variants.
