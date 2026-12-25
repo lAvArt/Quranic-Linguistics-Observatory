@@ -181,7 +181,7 @@ def plain_fathers(t: str, both: bool = False) -> str:
 # words after which the next name is somebody else's
 OTHERS = set("بن ابن بنت ابنه وابنه مولي مولاه اخو اخي اخت اخوات والد والده والدت ابيه صاحب عن حدث حدثنا حدثني نا انا انبا قال روي يروي سمع رجل ولد عم عمه عمته جد جده "
              "خال خاله زوج زوجه امراه ام قتل قتله جار بني اصحاب تلميذ مع له كان ذكره ذكر يقال اسمه واسمه اختلف غلام كاتب مملوك مملوكه عتيق عتيقه مستولده جاريه حاضنه ال ابنا ولي انه ان "
-             "بعد اعلي سال سئل مات الي علي قلت هو قبل وزن وهم وهو اما سبط حفيد متابعه مقرونا قرنه لقب مثله فتي صاحبه اخرج وعظ حجم معتق".split())
+             "بعد اعلي سال سئل مات الي علي قلت هو قبل وزن وهم وهو اما سبط حفيد متابعه مقرونا قرنه لقب مثله فتي صاحبه اخرج وعظ حجم معتق اخبرنا انبانا حديثه حديث ظئر غاير تلا استاذ ابي جليس كني لا وله روايه".split())
 
 
 def after_praise(t: str) -> str:
@@ -189,6 +189,10 @@ def after_praise(t: str) -> str:
     "واخوه عبيد بن ابي الجعد": an opening that is no name goes, up to the first "name بن",
     unless a word on the way says that the name is a relative's."""
     w = t.split()
+    if len(w) > 5 and w[0] == "ابو":  # "ابو حنيفه الامام الاعظم فقيه العراق النعمان بن ثابت"
+        n = 3 if w[1] in ("عبد", "عبيد") else 2
+        rest = " ".join(w[n:])
+        return " ".join(w[:n]) + " " + after_praise(rest) if w[n] not in ("بن", "ابن") else t
     if len(w) < 4 or w[1] in ("بن", "ابن", "بنت", "ابنه") or w[0] in isms() or w[0] in OTHERS or w[0] in ("ابو", "ابي", "ابا", "عبد", "عبيد"):
         return t
     for i in range(1, min(len(w) - 2, 18)):
