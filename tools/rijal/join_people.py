@@ -178,8 +178,33 @@ def plain_fathers(t: str, both: bool = False) -> str:
     return " ".join(w)
 
 
+# words after which the next name is somebody else's
+OTHERS = set("بن ابن بنت ابنه وابنه مولي مولاه اخو اخي اخت اخوات والد والده والدت ابيه صاحب عن حدث حدثنا حدثني نا انا انبا قال روي يروي سمع رجل ولد عم عمه عمته جد جده "
+             "خال خاله زوج زوجه امراه ام قتل قتله جار بني اصحاب تلميذ مع له كان ذكره ذكر يقال اسمه واسمه اختلف غلام كاتب مملوك مملوكه عتيق عتيقه مستولده جاريه حاضنه ال ابنا ولي انه ان "
+             "بعد اعلي سال سئل مات الي علي قلت هو قبل وزن وهم وهو اما سبط حفيد متابعه مقرونا قرنه لقب مثله فتي صاحبه اخرج وعظ حجم معتق".split())
+
+
+def after_praise(t: str) -> str:
+    """"شيخ الاسلام علم الاعلام ... شهاب الدين ابو الفضل احمد بن علي", "والاربعه محمد بن ادريس",
+    "واخوه عبيد بن ابي الجعد": an opening that is no name goes, up to the first "name بن",
+    unless a word on the way says that the name is a relative's."""
+    w = t.split()
+    if len(w) < 4 or w[1] in ("بن", "ابن", "بنت", "ابنه") or w[0] in isms() or w[0] in OTHERS or w[0] in ("ابو", "ابي", "ابا", "عبد", "عبيد"):
+        return t
+    for i in range(1, min(len(w) - 2, 18)):
+        of_god = w[i] in ("عبد", "عبيد") and i + 3 < len(w) and w[i + 1].startswith("ال") and w[i + 2] in ("بن", "ابن")
+        if of_god or w[i] in isms() and w[i + 1] in ("بن", "ابن"):
+            if w[i - 1] in ("ابو", "ابي", "ابا", "ام"):
+                return t
+            k = next((i - a for a in (2, 3) if i - a >= 0 and w[i - a] == "ابو"), i)
+            return " ".join(w[k:])
+        if w[i] in OTHERS:
+            return t
+    return t
+
+
 def line(name: str, both: bool = False) -> dict:
-    p = person(plain_fathers(bare(OF_GOD.sub(r"\1الله", GLUED.sub(r"\1 \2", fold(name)))), both))
+    p = person(plain_fathers(after_praise(bare(OF_GOD.sub(r"\1الله", GLUED.sub(r"\1 \2", fold(name))))), both))
     p["chain"] = [SAME.get(x, x) for x in p["chain"]]
     return p
 
@@ -639,7 +664,7 @@ def entries() -> tuple[list[tuple], dict]:
     """All entries, ready to compare. Kept on disk until a book or the code that
     reads it changes."""
     works = [D / f"works/{b}.jsonl" for b in ALL]
-    code = "".join(inspect.getsource(f) for f in (prepare, names_of, line, plain_fathers, bare, years_of, weights, person)) + repr((SAME, SPAN, TITLES, sorted(RANKS), SHORT_TITLE, EMPTY, STOP.pattern, OF_GOD.pattern, GLUED.pattern))
+    code = "".join(inspect.getsource(f) for f in (prepare, names_of, line, after_praise, plain_fathers, bare, years_of, weights, person)) + repr((sorted(OTHERS), SAME, SPAN, sorted(TITLES), sorted(RANKS), SHORT_TITLE, EMPTY, STOP.pattern, OF_GOD.pattern, GLUED.pattern))
     mark = hashlib.sha1((code + repr([(p.stat().st_size, p.stat().st_mtime_ns) for p in works])).encode()).hexdigest()
     kept = D / "cache-join-people.pickle"
     if kept.exists():
@@ -716,7 +741,7 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
             i = root[i]
         return i
     against: dict[int, set[int]] = defaultdict(set)
-    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely") or r["v"] == "different")]
+    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely", "dates", "died", "line") or r["v"] == "different")]
     n = Counter()
     for v, a, b in asked:
         if v == "different":
@@ -750,6 +775,51 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
         n["same"] += 1
     print("the reading model's answers:", ", ".join(f"{k} {v:,}" for k, v in n.most_common()))
     return [x for i, x in enumerate(people) if root[i] == i]
+
+
+def by_line(people: list[Item], how: dict[str, str]) -> list[Item]:
+    """The score counts a long line of fathers for less than it is worth, and one odd spelling
+    or rival can keep a famous man in two. Two people of different books are one if the
+    shorter line, of five names or more, is the beginning of the longer, if no year speaks
+    against it, if they share a kunya or a nisba (both, for four names), and if nobody else
+    fits either. The reader had judged 59 such pairs: 54 the same, 2 different, 3 unsure."""
+    f = D / "pairs" / "answers.jsonl"
+    denied = {frozenset((r["a"], r["b"])) for r in load("pairs/answers.jsonl") if r["v"] != "same"} if f.exists() else set()
+    first: dict[tuple, list[int]] = defaultdict(list)
+    for n, x in enumerate(people):
+        if len(x.chain) >= 4:
+            first[x.chain[:4]].append(n)
+    fits: dict[int, set[int]] = defaultdict(set)
+    for g in first.values():
+        for p, i in enumerate(g):
+            for j in g[p + 1:]:
+                a, b = people[i], people[j]
+                k = min(len(a.chain), len(b.chain))
+                shared = bool(a.kun & b.kun) + bool(a.nis & b.nis)
+                d = gap(a, b)
+                if (a.chain[:k] != b.chain[:k] or a.female != b.female or a.person and b.person or shared < (2 if k == 4 else 1)
+                        or a.books & b.books or a.kun and b.kun and not a.kun & b.kun or d is not None and d > 1
+                        or max(a.span[0], b.span[0]) > min(a.span[1], b.span[1]) + 5
+                        or any(x.years and not y.years and not any(y.span[0] - 5 <= z <= y.span[1] + 5 for z in x.years) for x, y in ((a, b), (b, a)))
+                        or any(frozenset((x, y)) in denied for x in {*a.ids, *a.also} for y in {*b.ids, *b.also})):
+                    continue
+                fits[i].add(j)
+                fits[j].add(i)
+    gone = set()
+    for i, others in sorted(fits.items()):
+        if len(others) != 1 or i in gone:
+            continue
+        j = next(iter(others))
+        if len(fits[j]) != 1 or j in gone:
+            continue
+        x, y = people[i], people[j]
+        for e in y.ids if len(y.ids) <= len(x.ids) else x.ids:
+            if how.get(e) == "joined":
+                how[e] = "line"
+        x.take(y, min(x.low, y.low))
+        gone.add(j)
+    print(f"joined by a long line of fathers: {len(gone):,}")
+    return [x for n, x in enumerate(people) if n not in gone]
 
 
 # Books that mention narrators in passing, by a name that everybody knew
@@ -918,7 +988,7 @@ def main() -> None:
             start[p["person"]] = x
     before = len(start)
     people, open_, likely = run(list(start.values()), w)
-    people = by_name(by_reading(people, how), how)
+    people = by_name(by_line(by_reading(people, how), how), how)
     kept = [x for x in people if x.person or not all("#" in b for b in x.books) or books(x) > 1]
     print(f"left out: {len(people) - len(kept):,} mentions that nobody else explains ({sum(len(x.ids) for x in people) - sum(len(x.ids) for x in kept):,} records)")
     with (D / "mentions-open.tsv").open("w", encoding="utf-8", newline="\n") as fh:
@@ -933,7 +1003,7 @@ def main() -> None:
             fh.write(json.dumps({
                 "id": x.person or min(x.ids, key=lambda i: (i.split("-")[0] in EXTRA, i)), "person": x.person, "also": sorted(x.also - {x.person}), "chain": list(x.chain), "kunyas": sorted(x.kun), "nisbas": sorted(x.nis), "titles": sorted(x.laq),
                 "female": x.female, "died": died(x.years), "years": sorted(set(x.years)), "books": books(x),
-                "entries": [[i, "alone" if alone and how[i] in ("joined", "read", "name") else how[i]] for i in x.ids],
+                "entries": [[i, "alone" if alone and how[i] in ("joined", "read", "line", "name") else how[i]] for i in x.ids],
                 "score": None if x.low > 90 else x.low}, ensure_ascii=False) + "\n")
         for p in nameless:  # "أبو أحمد, عن …": nothing to join him by
             _, kun, nis, laq = names_of(p["name"], p["header"])

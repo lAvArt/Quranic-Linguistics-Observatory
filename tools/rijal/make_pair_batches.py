@@ -16,7 +16,8 @@ as many pairs that are known to be one person.
 `--round q` makes a further round after a new joining (q0001 …, key-q.jsonl) from the
 pairs that nobody has judged yet, and from people born in one year whose names or
 death years make them look like one man (`dates`; join_people.py does not see births), or
-who died in one year and whose fathers fit (`died`).
+who died in one year and whose fathers fit (`died`), or whose lines share the first four
+names and little speaks against (`line`).
 
 Output: .rijal-sources/derived/pairs/batches/p0001.jsonl …  {k, a, b}
 
@@ -92,6 +93,27 @@ def same_death(people: dict) -> list[tuple[str, str]]:
                 k = [set(people[x][w]) & set(people[y][w]) for w in ("kunyas", "nisbas")]
                 if a[:2] == b[:2] and (any(k) or len(a) >= 4) and all(t in it for t in a):
                     out.add((x, y))
+    return sorted(out)
+
+
+def same_line(people: dict) -> list[tuple[str, str]]:
+    """Two people whose first four names are the same and who share a kunya or nisba, or who
+    share five names, unless both years are known and lie more than twelve apart. A year
+    ten or a hundred off is most often a slip of one book, so those are asked too."""
+    by = defaultdict(list)
+    for p in load("persons.jsonl"):
+        if len(p["chain"]) >= 4 and p["id"] in people:
+            by[tuple(p["chain"][:4]), p["female"]].append(p)
+    out = set()
+    for g in by.values():
+        for n, a in enumerate(g):
+            for b in g[n + 1:]:
+                x, y = people[a["id"]]["died"], people[b["id"]]["died"]
+                d = max(0, x[0] - y[1], y[0] - x[1]) if x and y else 0
+                alike = bool(set(a["kunyas"]) & set(b["kunyas"])) + bool(set(a["nisbas"]) & set(b["nisbas"]))
+                same_book = {e.split("-")[0] for e, _ in a["entries"]} & {e.split("-")[0] for e, _ in b["entries"]}
+                if (d <= 12 or d in (20, 100)) and (alike and not same_book or alike == 2 or a["chain"][:5] == b["chain"][:5] and len(a["chain"]) > 4 and not same_book):
+                    out.add((min(a["id"], b["id"]), max(a["id"], b["id"])))
     return sorted(out)
 
 
@@ -181,7 +203,7 @@ def main() -> None:
             seen.add((min(a, b), max(a, b)))
             rows.append({"kind": c[0], "score": float(c[1]), "a": a, "b": b})
     if letter != "p":
-        for kind, pairs in (("dates", same_birth(people)), ("died", same_death(people))):
+        for kind, pairs in (("dates", same_birth(people)), ("died", same_death(people)), ("line", same_line(people))):
             for a, b in pairs:
                 if (a, b) not in seen:
                     seen.add((a, b))
