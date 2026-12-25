@@ -17,7 +17,8 @@ as many pairs that are known to be one person.
 pairs that nobody has judged yet, and from people born in one year whose names or
 death years make them look like one man (`dates`; join_people.py does not see births), or
 who died in one year and whose fathers fit (`died`), or whose lines share the first four
-names and little speaks against (`line`).
+names and little speaks against (`line`), or who share name, father, kunya, nisba and the
+year of death while a further ancestor is spelt differently (`spelt`).
 
 Output: .rijal-sources/derived/pairs/batches/p0001.jsonl …  {k, a, b}
 
@@ -117,6 +118,22 @@ def same_line(people: dict) -> list[tuple[str, str]]:
     return sorted(out)
 
 
+def spelt(people: dict) -> list[tuple[str, str]]:
+    """"مصعب بن سعد بن أبي قاوص" beside "بن أبي وقاص": one man, if all the rest agrees."""
+    by = defaultdict(list)
+    for p in load("persons.jsonl"):
+        if len(p["chain"]) >= 2 and p["died"] and p["id"] in people:
+            by[tuple(p["chain"][:2]), p["female"]].append(p)
+    out = set()
+    for g in by.values():
+        for n, a in enumerate(g):
+            for b in g[n + 1:]:
+                if (max(a["died"][0] - b["died"][1], b["died"][0] - a["died"][1]) <= 2 and set(a["kunyas"]) & set(b["kunyas"])
+                        and set(a["nisbas"]) & set(b["nisbas"])):
+                    out.add((min(a["id"], b["id"]), max(a["id"], b["id"])))
+    return sorted(out)
+
+
 def hard(people: dict, entry: dict, show, rng: random.Random) -> None:
     chain = {p["id"]: p["chain"] for p in load("persons.jsonl")}
     alike = defaultdict(list)
@@ -203,7 +220,7 @@ def main() -> None:
             seen.add((min(a, b), max(a, b)))
             rows.append({"kind": c[0], "score": float(c[1]), "a": a, "b": b})
     if letter != "p":
-        for kind, pairs in (("dates", same_birth(people)), ("died", same_death(people)), ("line", same_line(people))):
+        for kind, pairs in (("dates", same_birth(people)), ("died", same_death(people)), ("line", same_line(people)), ("spelt", spelt(people))):
             for a, b in pairs:
                 if (a, b) not in seen:
                     seen.add((a, b))
