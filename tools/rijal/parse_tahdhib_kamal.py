@@ -84,7 +84,7 @@ def fold(s: str) -> str:
 
 
 def clean(s: str) -> str:
-    s = NOISE_RE.sub(" ", s)
+    s = NOISE_RE.sub(" ", s.replace("<span>", " ").replace("</span>", " "))
     s = re.sub(r"\s+", " ", s)
     return re.sub(r"\s+([،.:؛])", r"\1", s).strip()
 
@@ -225,6 +225,11 @@ def parse(path: Path, first: set[str] | None = None) -> tuple[list[dict], Counte
         elif cur is not None and (u := UNTAGGED_RE.match(line)) and int(u.group(1)) == cur["num"] + 1:
             cur = {"marks": "$", "num": int(u.group(1)), "head": u.group(2), "lines": [], "page": page}
             entries.append(cur)
+        elif cur is not None and line.startswith("### $$$") and re.fullmatch(rf"(?:{SIG}|تمييز|[\W\d_])*", cur["head"]):
+            # the number stands alone, his name in a heading of its own
+            cur["head"] += (" - " if "تمييز" in cur["head"] else " : ") + re.sub(r"^[\W\d_]+", "", line[7:])
+            cur["head"] = re.sub(r"[.:]\s*(?=[-:])", "", cur["head"])
+            cur["lines"] = []
         elif line.startswith("### "):
             cur = None  # section headings and $$$ cross-references close an entry
         elif cur is not None and line.strip():
@@ -245,9 +250,9 @@ def parse(path: Path, first: set[str] | None = None) -> tuple[list[dict], Counte
                 and not TEACH_RE.match(clean(paras[0])) and not STUD_RE.match(clean(paras[0])) \
                 and not STOP_RE.match(clean(paras[0])):
             head += " " + paras.pop(0)
-        head = clean(head)
+        head = clean(head).lstrip("،, ")
         tamyiz = "تمييز" in head[:14]
-        head = re.sub(r"^\W*(?:تمييز|ومن الأوهام)\s*[-:]?\s*", "", head)
+        head = re.sub(r"^\W*(?:تمييز\)?|ومن الأوهام)\s*[-:]?\s*", "", head)
         lead = head.split(":")[0]
         if len(lead) < 30 and re.fullmatch(rf"(?:{SIG}|عن|ز|[\s،,()\-])*", lead):
             head = re.sub(r"[()\-]|^\s*(?:عن|ز)\b", " ", lead).strip() + ":" + head[len(lead) + 1:]

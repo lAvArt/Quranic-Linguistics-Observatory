@@ -28,13 +28,16 @@ A year that lost its century ("47" beside 347) counts as agreeing. Books do
 differ about a death by decades, so years more than 5 apart forbid a join only
 if the wording has nothing special in common.
 
-Never joined: two people of the backbone, men and women, contradicting lines of
-fathers. Two entries of one book are nearly always two people, but not always
+Never joined: two people of the backbone (unless one comes from Tahdhib al-Kamal
+and one from Siyar, with the same year and a high score), men and women, contradicting lines of
+fathers (unless three names or more and the death year agree: books misspell
+ancestors, or skip them). Two entries of one book are nearly always two people, but not always
 (Tarikh al-Islam and Ibn Hibban's Thiqat list some men under two layers), so
 that takes much stronger evidence.
 
 Output, .rijal-sources/derived/:
-  persons.jsonl       {id, person, chain, kunyas, nisbas, titles, female, died, years,
+  persons.jsonl       {id (the backbone's, or else his first entry's: a new run may
+                       move him, but the old id still leads to him through `entries` and `also`), person, chain, kunyas, nisbas, titles, female, died, years,
                        books, entries: [[entry id, how]], score}
                       how: backbone, companions, joined, alone; score = the weakest
                       join; died = what most books say, years = all they say
@@ -75,8 +78,11 @@ PEOPLE = 150_000  # rough number of different people in all the books
 THRESHOLD = 5.0  # below it a join is only proposed
 PROPOSE = 3.0
 TWICE = 8.0  # the price of saying that one book lists a person twice
+SURE = 8.0  # what it takes to join two people of the backbone
+STRAY = 2.0  # the price of fathers that differ further back
 MARGIN = 2.0
 ROUNDS = 4
+BACKBONE = {"backbone tk", "backbone siyar"}
 PAIR = 1 << 40  # marks the number of a pair of neighbouring words
 
 SPAN = {**PERIOD, "isaba": (0, 120), "istiab": (0, 120), "usd": (0, 120), "baghawi": (0, 120), "ibnmanda": (0, 120),
@@ -90,7 +96,7 @@ SPAN = {**PERIOD, "isaba": (0, 120), "istiab": (0, 120), "usd": (0, 120), "bagha
 SAME = {"اسمعيل": "اسماعيل", "ابرهيم": "ابراهيم", "اسحق": "اسحاق", "قسم": "قاسم", "حرث": "حارث", "سليمن": "سليمان",
         "سفين": "سفيان", "معويه": "معاويه", "عثمن": "عثمان", "هرون": "هارون", "خلد": "خالد", "داوود": "داود",
         "مروة": "مروه", "لقمن": "لقمان", "رحمان": "رحمن", "عبد الرحمان": "عبد الرحمن", "ياسين": "يس", "هاني": "هانئ"}
-GLUED = re.compile(r"\b(عبد|عبيد)(ال[ء-ي]{3,})")
+GLUED = re.compile(r"\b(عبد|عبيد)(ال[ء-ي]{2,})")
 OF_GOD = re.compile(r"\b(?!عبد |عبيد )([ء-ي]{3,}) الله\b")  # "هبة الله" is one name
 STOP = re.compile(r"\s(?:رو[يى]|يرو[يى]|يروون|سمع|سمعت|حدث|عن|وعنه|وعن|سكن|قال|وقال|مات|توفي|ولد|كان|وكان|له|لها|في|ذكره|شيخ|ثقة|صدوق|"
                   r"ضعيف|مجهول|متروك|وثقه|ضعفه|قدم|ولي|صاحب|قاضي|أحد|من|ومن|ممن|أخو|والد|عم|جد|ابن أخي|ابن عم|مولى|حكى|كتب|هو|وهو|شهد|أسلم|"
@@ -189,12 +195,13 @@ def prepare(work: str) -> list[tuple]:
 
 class Item:
     """An entry, or several already joined."""
-    __slots__ = ("ids", "books", "female", "chain", "chains", "kun", "nis", "years", "words", "span", "person", "low", "fresh", "laq")
+    __slots__ = ("ids", "books", "female", "chain", "chains", "kun", "nis", "years", "words", "span", "person", "low", "fresh", "laq", "also")
 
     def __init__(self, ids, books, female, chain, kun, nis, years, words, span, person=None, laq=frozenset()):
         self.ids, self.books, self.female, self.chain = ids, books, female, chain
         self.chains, self.kun, self.nis, self.years = {chain}, kun, nis, years
         self.words, self.span, self.person, self.low, self.fresh, self.laq = words, span, person, 99.0, True, laq
+        self.also = frozenset([person]) if person else frozenset()  # all the backbone's ids for him
 
     def take(self, o: "Item", score: float) -> None:
         self.ids = self.ids + o.ids
@@ -206,7 +213,8 @@ class Item:
         self.words = self.words | o.words
         self.laq = self.laq | o.laq
         self.span = (max(self.span[0], o.span[0]), min(self.span[1], o.span[1]))
-        self.person = self.person or o.person
+        self.also = self.also | o.also
+        self.person = max(self.also, key=lambda p: (p.startswith("tk-"), p), default=None)
         self.low = min(self.low, o.low, score)
         self.fresh = True
 
@@ -217,6 +225,19 @@ def lines_agree(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
         return True
     s, l = (a, b) if len(a) <= len(b) else (b, a)
     return len(s) >= 3 and s[:2] == l[:2] and is_subsequence(list(s), list(l))
+
+
+def nearly_agree(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
+    """Same ism and father, three names or more in the same order, and then a
+    difference: al-Bukhari's ancestor is بذدزبه in one book, بردزبه in the next."""
+    if a[:2] != b[:2]:
+        return False
+    row = [0] * (len(b) + 1)
+    for x in a:
+        last = 0
+        for n, y in enumerate(b, 1):
+            last, row[n] = row[n], last + 1 if x == y else max(row[n], row[n - 1])
+    return row[-1] >= 3
 
 
 def apart(x: int, y: int) -> int:
@@ -243,9 +264,19 @@ def died(years: tuple[int, ...]) -> list[int] | None:
     return [min(near), max(near)]
 
 
+def listed_in_both(a: Item, b: Item) -> bool:
+    """The backbone itself has some men twice, once from Tahdhib al-Kamal and
+    once from Siyar; nothing is joined there without the year and a high score, or
+    against a different kunya."""
+    if a.books & b.books & BACKBONE or a.kun and b.kun and not a.kun & b.kun:
+        return False
+    g = gap(a, b)
+    return g is not None and g <= 1 and weigh(a, b) >= SURE
+
+
 def possible(a: Item, b: Item, years: bool = True) -> bool:
     """Could they be one person at all?"""
-    if a.female != b.female or a.person and b.person and a.person != b.person:
+    if a.female != b.female or a.person and b.person and a.person != b.person and not listed_in_both(a, b):
         return False
     if years:
         g = gap(a, b)
@@ -257,7 +288,10 @@ def possible(a: Item, b: Item, years: bool = True) -> bool:
         if max(a.span[0], b.span[0]) > min(a.span[1], b.span[1]) + 5:
             return False
     if not all(lines_agree(x, y) for x in a.chains for y in b.chains):
-        return False
+        g = gap(a, b) if years else None
+        if (g is None or g > 1 or not all(lines_agree(x, y) or x[:2] == y[:2] for x in a.chains for y in b.chains)
+                or not any(nearly_agree(x, y) for x in a.chains for y in b.chains)):
+            return False
     if not a.books & b.books:
         return True
     # al-Khatib has two brothers whose names agree for seven generations
@@ -314,6 +348,8 @@ def weigh(a: Item, b: Item, years: bool = True) -> float:
         s += 2.0 if a.laq & b.laq else -3.0
     if a.books & b.books:
         s -= TWICE
+    if not lines_agree(ca, cb):
+        s -= STRAY
     s += W["text"].get(text_bin(*shared_text(a, b)), 0.0)
     if years:
         g = gap(a, b)
@@ -529,7 +565,7 @@ def entries() -> tuple[list[tuple], dict]:
     """All entries, ready to compare. Kept on disk until a book or the code that
     reads it changes."""
     works = [D / f"works/{b}.jsonl" for b in WORKS]
-    code = "".join(inspect.getsource(f) for f in (prepare, names_of, line, bare, years_of, weights, person)) + repr((SAME, SPAN, TITLES, SHORT_TITLE, EMPTY, STOP.pattern, OF_GOD.pattern))
+    code = "".join(inspect.getsource(f) for f in (prepare, names_of, line, bare, years_of, weights, person)) + repr((SAME, SPAN, TITLES, SHORT_TITLE, EMPTY, STOP.pattern, OF_GOD.pattern, GLUED.pattern))
     mark = hashlib.sha1((code + repr([(p.stat().st_size, p.stat().st_mtime_ns) for p in works])).encode()).hexdigest()
     kept = D / "cache-join-people.pickle"
     if kept.exists():
@@ -552,12 +588,26 @@ def single(row: tuple, person_: str | None = None) -> Item:
     return Item((i,), frozenset([book]), fem, c, k, ns, ys, words, span, person_, laq)
 
 
-def truth_links() -> dict[str, str]:
-    got = {}
+def truth_links(rows: list[tuple]) -> dict[str, str]:
+    """The links to start from. A link that rests on the order of a book alone, or
+    that his kunya, nisba or fathers speak against, is left to the evidence here."""
+    base = {p["person"]: names_of(p["name"], p["header"]) for p in load("backbone.jsonl")}
+    row = {r[0]: r for r in rows}
+
+    def doubtful(l: dict) -> bool:
+        r, (c, kun, nis, _) = row.get(l["id"]), base.get(l["person"], ((), (), (), ()))
+        return l["grade"] == "order" and r is not None and bool(
+            l["score"] <= 0 or kun and r[4] and not kun & r[4] or nis and r[5] and not nis & r[5] or c and not lines_agree(c, r[3]))
+
+    got, left = {}, 0
     for f in ("links-shelf.jsonl", "links-works.jsonl", "links-company.jsonl"):
         for l in load(f):
             if l["grade"] != "weak" and l.get("person"):
-                got[l["id"]] = l["person"]
+                if doubtful(l):
+                    left += 1
+                else:
+                    got[l["id"]] = l["person"]
+    print(f"links by order alone or against the name, not taken as known: {left:,}")
     return got
 
 
@@ -627,7 +677,7 @@ def main() -> None:
     args = ap.parse_args()
     t0 = time.time()
     rows, w = entries()
-    truth = truth_links()
+    truth = truth_links(rows)
     print(f"{len(rows):,} entries with a name, {sum(r[0] in truth for r in rows):,} already linked [{time.time() - t0:.0f}s]", flush=True)
     w["text"] = learn_text([single(r) for r in rows if r[0] in truth], truth, w)
     if args.test:
@@ -639,6 +689,7 @@ def main() -> None:
     start: dict[str, Item] = {}
     how: dict[str, str] = {}
     comp = {}
+    nameless = []
     for n, c in enumerate(load("companions.jsonl")):
         ids = [c[b] for b in ("isaba", "usd", "istiab") if c.get(b)]
         if len(ids) > 1 and not c["only"]:
@@ -658,9 +709,11 @@ def main() -> None:
     for p in load("backbone.jsonl"):  # its own record: the fullest name, the year
         c, kun, nis, laq = names_of(p["name"], p["header"])
         if not c:
+            if p["person"] not in start:
+                nameless.append(p)
             continue
         y = tuple(sorted(set(p["years"]))) if p["years"] and max(p["years"]) - min(p["years"]) <= 5 else ()
-        x = Item((), frozenset(["backbone"]), p["female"], c, kun, nis, y, frozenset(), (0, 330) if p["tk"] else (0, 750), p["person"], laq)
+        x = Item((), frozenset(f"backbone {k}" for k in ("tk", "siyar") if p[k]), p["female"], c, kun, nis, y, frozenset(), (0, 330) if p["tk"] else (0, 750), p["person"], laq)
         if p["person"] in start:
             start[p["person"]].take(x, 99.0)
         else:
@@ -669,16 +722,22 @@ def main() -> None:
             start[p["person"]] = x
     before = len(start)
     people, open_, likely = run(list(start.values()), w)
-    people.sort(key=lambda x: (-len(x.books), x.ids[0]))
+    people.sort(key=lambda x: (-len(x.books - BACKBONE), x.ids[0]))
     name = {r[0]: r for r in rows}
     with (D / "persons.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
-        for n, x in enumerate(people):
+        for x in people:
             alone = len(x.ids) == 1
             fh.write(json.dumps({
-                "id": f"p-{n + 1}", "person": x.person, "chain": list(x.chain), "kunyas": sorted(x.kun), "nisbas": sorted(x.nis), "titles": sorted(x.laq),
-                "female": x.female, "died": died(x.years), "years": sorted(set(x.years)), "books": len(x.books - {"backbone"}),
+                "id": x.person or min(x.ids), "person": x.person, "also": sorted(x.also - {x.person}), "chain": list(x.chain), "kunyas": sorted(x.kun), "nisbas": sorted(x.nis), "titles": sorted(x.laq),
+                "female": x.female, "died": died(x.years), "years": sorted(set(x.years)), "books": len(x.books - BACKBONE),
                 "entries": [[i, "alone" if alone and how[i] == "joined" else how[i]] for i in x.ids],
                 "score": None if x.low > 90 else x.low}, ensure_ascii=False) + "\n")
+        for p in nameless:  # "أبو أحمد, عن …": nothing to join him by
+            _, kun, nis, laq = names_of(p["name"], p["header"])
+            fh.write(json.dumps({
+                "id": p["person"], "person": p["person"], "also": [], "chain": [], "kunyas": sorted(kun), "nisbas": sorted(nis), "titles": sorted(laq),
+                "female": p["female"], "died": died(tuple(p["years"])), "years": sorted(set(p["years"])), "books": 0, "entries": [], "score": None},
+                ensure_ascii=False) + "\n")
     of = {i: n for n, x in enumerate(people) for i in x.ids}
     show = lambda z: " ".join(name[z][3]) if z in name else ""  # noqa: E731
     with (D / "persons-open.tsv").open("w", encoding="utf-8", newline="\n") as fh:
@@ -686,7 +745,7 @@ def main() -> None:
             for s, i, j, *k in group:
                 if of[i] != of[j]:
                     fh.write("\t".join([kind, f"{s:.1f}", i, j, show(i), show(j), *k]) + "\n")
-    c = Counter(min(len(x.books - {"backbone"}), 6) for x in people)
+    c = Counter(min(len(x.books - BACKBONE), 6) for x in people)
     print(f"{before:,} starting people -> {len(people):,}; {sum(bool(x.person) for x in people):,} with a backbone person, "
           f"{sum(not x.person and len(x.books) > 1 for x in people):,} new ones in two or more books, "
           f"{sum(not x.person and len(x.books) == 1 for x in people):,} in one book only")

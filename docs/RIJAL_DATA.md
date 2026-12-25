@@ -182,18 +182,18 @@ their people are new; `join_people.py` joins them to each other (below).
 ### Names → people: who heard from whom, beyond Tahdhib al-Kamal
 
 `resolve_names.py` (45 s) resolves the 360,067 names in the lists of Tahdhib
-al-Kamal, Siyar, Tarikh al-Islam and al-Jarh. Result: 150,836 relations
-(`relations.jsonl`), 81,562 of them not in Tahdhib al-Kamal, 40,496 in two or
+al-Kamal, Siyar, Tarikh al-Islam and al-Jarh. Result: 150,757 relations
+(`relations.jsonl`), 81,481 of them not in Tahdhib al-Kamal, 40,571 in two or
 more works. Each says how it was settled; each rule was run alone and compared
 with the person the isnads or Tahdhib al-Kamal point to:
 
 | `how` | relations | rule | right | tier |
 | --- | --- | --- | --- | --- |
-| `both` | 45,708 | each side names the other | 98.2 % | S |
-| `known` | 11,539 | fits exactly one person already linked by the isnads or Tahdhib al-Kamal | (is the yardstick) | S |
-| `name` | 64,417 | full enough name, one person fits | 95.2 % | B |
-| `fuller` | 7,947 | short in Siyar, spelled out by the model that read it | 96.1 % | B |
-| `usual` | 21,225 | short name that means one person in 90 % or more of settled cases | 98.7 % | B |
+| `both` | 45,766 | each side names the other | 98.2 % | S |
+| `known` | 11,557 | fits exactly one person already linked by the isnads or Tahdhib al-Kamal | (is the yardstick) | S |
+| `name` | 64,287 | full enough name, one person fits | 95.2 % | B |
+| `fuller` | 7,948 | short in Siyar, spelled out by the model that read it | 96.1 % | B |
+| `usual` | 21,199 | short name that means one person in 90 % or more of settled cases | 98.7 % | B |
 
 Not settled: 31 % of the names in Tarikh al-Islam and al-Jarh, 20 % in Siyar
 (several people fit, or nobody has an entry); `names-open.tsv` lists them by
@@ -207,7 +207,7 @@ cause of each was fixed, and no new sample has been read since.
 al-Kashif, al-Mughni and al-Diwan, and Ibn Hibban's listing in his Thiqat (no
 step: he lists men he does not know). 78,280 verdicts from 23 books, each with
 critic, wording, quote and a step from 4 (ثقة ثبت) to -5 (كذاب). The step is ours,
-the words are the critic's; show the words. 36,001 rest on a usable link, for
+the words are the critic's; show the words. Of these, 36,001 rested on a usable link before the joining, for
 6,410 people, 3,220 of them graded by three critics or more.
 
 - 40 random verdicts read against their context: all right.
@@ -229,36 +229,63 @@ usable links and the Companion links, then weighs pairs: how many namesakes to
 expect, rare words both texts share, death years, nisbas, kunyas, titles such as
 شهاب الدين. A pair stays open if somebody else fits almost as well.
 
-322,917 entries become 192,910 people (`persons.jsonl`): 12,939 of the backbone,
-31,996 new people in two or more books, 147,975 in one book only. 174,758 entries
-now stand with another, and 51,207 people have a death year. Every entry says
-how it got there (`backbone`, `companions`, `joined`, `alone`). All joins are tier B.
+322,917 entries become 190,623 people (`persons.jsonl`): 32,664 are new people
+in two or more books, 144,879 stand in one book only. 177,964 entries now stand
+with another. Every entry says how it got there (`backbone`, `companions`,
+`joined`, `alone`). All joins are tier B. The id is the backbone's, or else the
+first of his entries; any id used before still leads to him through `entries`
+and `also`.
 
 | Test | Result |
 | --- | --- |
-| every known link hidden, then compared | 116,373 joined pairs, 99.5 % right; 83 % of the 139,598 true pairs found |
-| unlinked people, death years held back | within 2 years: 89.5 % at score 5–6, 91.6 % at 6–8, 93.9 % at 8+ |
+| every known link hidden, then compared | 116,021 joined pairs, 99.7 % right; 87.9 % of the 131,513 true pairs found |
+| unlinked people, death years held back | within 2 years: 89.1 % at score 5–6, 90.8 % at 6–8, 93.9 % at 8+ |
 | the same, died after 700 AH | 94.7 % |
-| the same, one book listing a man twice | 136 of 136 |
-| 40 random joined people read by eye | none wrong seen |
+| one critic on one man, quoted in two books that only joining brought together | same side in 96.3 % of 36,599 (96.5 % where the books were linked before) |
+| 40 random joined people read by eye | one wrong: ثبيتة بنت النعمان, whom Ibn Hajar counts as two women |
 
-In the pairs read, most years that differ were books disagreeing about one man, so the second
-test understates the joins. What is weak:
+In the pairs read, most years that differ were books disagreeing about one man,
+so the second test understates the joins. Three rules came from looking at
+famous men who were still in pieces, or mixed:
 
-- **Too many people, not too few.** A sixth of the true pairs are missed, so
-  192,910 is not a count of people. If a book lists a man twice, its two entries
-  can block everyone else: أصرم بن حوشب is still in 8 pieces. Letting such pairs
-  stop blocking was tried and dropped: it did not help him, and 2 of 22 new
-  joins read were wrong.
-- **Some mixed people** come in with the `order` links. 457 of those links
-  contradict the nisba or fathers of another entry of the same person. Of 24
-  read, 20 were one man described differently and 4 mixed two men.
-- `persons-open.tsv` holds what was left open: 4,029 pairs with a rival and
-  23,835 likely ones. It is material for the public correction tool.
+- Fathers may differ further back if three names and the death year agree:
+  al-Bukhari's ancestor is بذدزبه in one book and بردزبه in the next. This made
+  him, Abu Dawud, al-Nasaʾi, Ibn Maʿin and Malik whole.
+- 3,144 `order` links that rest on position alone, or that the kunya, nisba or
+  fathers speak against, are not taken as known here; the evidence decides. They
+  had mixed Bilal with a nameless narrator of the Tahdhib.
+- A man from Tahdhib al-Kamal and one from Siyar may be one person whom the
+  backbone has twice (4 found, among them Abu Saʿid al-Khudri).
 
-Run order: `resolve_tahdhib_links` → `link_works` → (`link_by_company`,
-`link_companions`, `link_shelf`) → (`resolve_names`, `extract_verdicts`,
-`join_people`).
+Still weak: about one true pair in eight is missed, so 190,623 is not a count of
+people. If a book lists a man twice, its two entries can block everyone else:
+أصرم بن حوشب is still in 8 pieces. Letting such pairs stop blocking was tried and
+dropped: it did not help him, and 2 of 22 new joins read were wrong. The nisbas
+of `persons.jsonl` contain stray words. `persons-open.tsv` holds what was left
+open, 3,395 pairs with a rival and about 26,000 likely ones: material for the
+public correction tool.
+
+### Everything on one id
+
+`connect_people.py` (16 s) hands relations and verdicts to these people. The site
+should read its three files and nothing before them:
+
+| File | Content |
+| --- | --- |
+| `map-people.jsonl` | 190,623 people: name to print, kunyas, nisbas, born, died, all years given, entries, ids in the sources, number of teachers, students and critics |
+| `map-relations.jsonl` | 146,235 teacher → student pairs between 29,978 people, with the rule, the isnad count and every source |
+| `map-verdicts.jsonl` | 47,261 pairs of critic and person, for 24,651 people (4,871 with three critics or more); each wording with the books that quote it. All 55 critics are people of the map themselves |
+
+4,147 people have a relation, a verdict and a death year; 4,334 have both birth
+and death. Checks: nobody became his own teacher. Where both death years are
+known, 0.6 % of the relations could not have happened, 3 % where a year came only
+by joining (1,576 pairs): these carry `dates: false`. 1,142 pairs point both ways
+(`mutual`); 1,028 did before joining. Peers did hear from each other, but some of
+the ones read are wrong names in `resolve_names.py`, so treat them as open.
+
+Run order: `parse_tahdhib_kamal` → `resolve_tahdhib_links` → `link_works` →
+(`link_by_company`, `link_companions`, `link_shelf`) → (`resolve_names`,
+`extract_verdicts`, `join_people`) → `connect_people`.
 
 ### The three Companion dictionaries → each other
 
@@ -416,10 +443,10 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 
 - Concordance: take headword vowels from the corpus, and settle the 59 verses
   marked both ك and م.
-- Point `relations.jsonl` and the verdicts at the ids of `persons.jsonl`: they
-  still use the backbone's, so people outside it have neither.
-- Joining people: the pairs in `persons-open.tsv`, men listed twice in one book,
-  and the `order` links that contradict a name.
+- Joining people: the pairs in `persons-open.tsv`, and men listed twice in one book.
+- Relations: only four works' lists are read as names. Ibn Hibban's Thiqat,
+  al-Kashif, al-Tadhhib and others say "يروي عن … روى عنه …" in running text.
+- Places are not yet on the people of the map, only in the Siyar facts.
 - The 23 books without a mark per person (Ibn Maʿin's Tarikh, Ahmad's ʿIlal, the
   Suʾalat, Khalifa's Tarikh, al-Fasawi, Ibn Makula, al-Ansab …).
 - A backbone for the later scholars of Tarikh al-Islam who are in neither
