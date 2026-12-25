@@ -2,7 +2,7 @@
 """
 Resolve Arabic place names to al-Ṯurayyā gazetteer entries (with coordinates).
 
-A word on the `not_places` list is never placed. Otherwise, each stricter than a guess:
+Order of attempts, each stricter than a guess (`twins` and `not_places` stop it before 3):
   1. curated city alias (place_aliases.json)      -> that URI
   2. a quarter, cemetery or mosque of a city      -> that city, via=inside
      a place the gazetteer lacks                  -> uri "x:name", via=curated
@@ -64,7 +64,8 @@ class Gazetteer:
         self.city_alias = {fold(k): v for k, v in al["cities"].items()}
         self.regions = {fold(k): v for k, v in al["regions"].items()}
         self.inside = {fold(k): v for k, v in al["inside"].items()}
-        self.nowhere = {x for k in al["not_places"] for x in (fold(k), re.sub("^ال", "", fold(k)))}
+        self.nowhere = {x for k in al["not_places"] for b in [re.sub("^ال", "", fold(k))] for x in (b, "ال" + b)}
+        self.twins = {fold(k): v for k, v in al["twins"].items()}
         self.only = {k: re.compile(fold(v)) for k, v in al["only"].items()}
         self.extra = {fold(k): (k, *v) for k, v in al["extra"].items()}
 
@@ -84,8 +85,6 @@ class Gazetteer:
     def resolve(self, name: str) -> dict:
         key = fold(name)
         out: dict = {"name": name}
-        if key in self.nowhere:
-            return out
         if key in self.city_alias and self.city_alias[key] in self.by_uri:
             h = self.by_uri[self.city_alias[key]]
             return {**out, "uri": h["uri"], "lat": h["lat"], "lon": h["lon"], "via": "alias"}
@@ -102,6 +101,10 @@ class Gazetteer:
                 h = self.by_uri[rep]
                 res.update({"uri": h["uri"], "lat": h["lat"], "lon": h["lon"]})
             return res
+        if key in self.twins:
+            return {**out, "ambiguous": self.twins[key]}
+        if key in self.nowhere:
+            return out
         for table, k in ((self.exact, key), (self.exact, fold(re.sub(r"^ال", "", name))),
                          (self.loose, loose(name))):
             hits = table.get(k)

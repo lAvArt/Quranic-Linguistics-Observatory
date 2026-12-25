@@ -1,5 +1,5 @@
 {
- "_doc": "Curated place-name resolution for rijal sources -> al-Thurayya URIs. 'cities': spelling variants of one settlement. 'regions': a region name -> al-Thurayya region code plus a representative settlement used only to draw a point; consumers must treat kind=region as an area, not a city. Extend by review, never by guess. 'inside': a quarter, cemetery or mosque -> its city. 'extra': places al-Thurayya lacks, [lat, lon] of the present-day town or site, entered by hand; consumers see via=curated. 'not_places': words that are no place, or a place that cannot be told for certain, and are never placed. 'only': a name two places or a common word share; evidence in words counts only if the entry id and quote match this pattern (letters folded as in places.fold). Both reviewed by the session that builds the map, 2026-12-25.",
+ "_doc": "Curated place-name resolution for rijal sources -> al-Thurayya URIs. 'cities': spelling variants of one settlement. 'regions': a region name -> al-Thurayya region code plus a representative settlement used only to draw a point; consumers must treat kind=region as an area, not a city. Extend by review, never by guess. 'inside': a quarter, cemetery or mosque -> its city. 'extra': places al-Thurayya lacks, [lat, lon] of the present-day town or site, entered by hand; consumers see via=curated. 'not_places': words that are no place, or a place that cannot be told for certain, and are never placed. 'only': a name two places or a common word share; evidence in words counts only if the entry id and quote match this pattern (letters folded as in places.fold). Both reviewed by the session that builds the map, 2026-12-25. 'twins': a name of two places we know; decided by the region of his other places, else left out.",
  "cities": {
   "سر من رأى": "SAMARRA_438E342N_S",
   "سامرا": "SAMARRA_438E342N_S",
@@ -74,7 +74,9 @@
   "همدان": "HAMADHAN_485E347N_S",
   "الرافقة": "RAFIQA_390E359N_S",
   "الفرج": "WADIHIJARA_031W406N_S",
-  "مدينة الفرج": "WADIHIJARA_031W406N_S"
+  "مدينة الفرج": "WADIHIJARA_031W406N_S",
+  "الطالقان": "TALAQAN_642E357N_S",
+  "طالقان": "TALAQAN_642E357N_S"
  },
  "regions": {
   "مصر": [
@@ -529,7 +531,6 @@
   "سر",
   "القيس",
   "الرباط",
-  "طالقان",
   "راذان",
   "المبارك",
   "حجر",
@@ -551,7 +552,7 @@
   "ودان",
   "القارة",
   "المرج",
-  "الرصافة"
+  "منصورة"
  ],
  "only": {
   "إلبيرة": "andalus|takmila|(?:^| )sila-|madarik|الأندلس|قرطبة|غرناطة",
@@ -561,6 +562,13 @@
   "عمان": "^(?!.*البلقاء)",
   "جور": "^(?!.*نيسابور)",
   "القادسية": "^(?!.*سامراء)",
-  "المنصورة": "^(?!.*خوارزم)"
+  "المنصورة": "^(?!.*خوارزم)",
+  "الطالقان": "^(?!.*tarikhislam-v08-162-4 )"
+ },
+ "twins": {
+  "الرصافة": [
+   "BAGHDAD_443E333N_S",
+   "RUSAFA_387E356N_S"
+  ]
  }
 }

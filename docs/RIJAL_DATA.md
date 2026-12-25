@@ -414,7 +414,7 @@ it as probable; it is not used for بدر, where the books also name the dead of
 
 ### Places
 
-`attach_places.py` (18 s, no model) gives 86,002 people their places, 500 in all.
+`attach_places.py` (18 s, no model) gives 86,003 people their places, 500 in all.
 Six kinds of evidence, each kept with its words and entry: the Siyar facts read
 by the model, residence and place of death in hadith-kg, fixed wordings in the
 books ("سكن بغداد", "من أهل البصرة", "مات بدمشق"), the heading (نزيل), nisbas
@@ -427,13 +427,13 @@ lived, visited, studied, taught, judged, ruled, died, buried and a few more.
 | the same against hadith-kg | 95.4 % of 981 |
 | place of birth against Siyar | 98.9 % of 190 |
 | "from" against residence in hadith-kg | 91.4 % of 2,667 |
-| nisba against residence in hadith-kg | 92.7 % of 5,977 |
+| nisba against residence in hadith-kg | 92.7 % of 5,978 |
 | `home` without hadith-kg, against its residence | 93.5 % where one place is clearly ahead, 78.7 % where not |
 
 `home` is the one point to draw a person at. `home_kind` says what it rests on:
-`stated` 28,038, `died there` 10,132, `nisba` 33,222 (a family may have left the
-town long before), `book` 13,574 (he may only have come through), `passed through`
-1,036. Show the last three as weaker. A region (مصر, الأندلس) is drawn at its
+`stated` 28,041, `died there` 10,132, `nisba` 33,222 (a family may have left the
+town long before), `book` 13,573 (he may only have come through), `passed through`
+1,035. Show the last three as weaker. A region (مصر, الأندلس) is drawn at its
 chief town and marked `kind: region`; towns al-Ṯurayyā lacks have coordinates
 entered by hand (`kind: curated`); طرابلس and other names of two towns are placed
 only if his other places decide it.
@@ -443,7 +443,7 @@ it and found 44 of 528 wrong or no place at all: "دفن في داره" (in his 
 people in the town of Dara, and Elvira stood on the Euphrates. They are corrected in
 `place_aliases.json`, where rebuilds find them: better positions, a list of words that are
 never placed (`not_places`), and for names that two places share the wording that counts
-(`only`). Dropping a place loses less than drawing a man in the wrong land.
+(`only`), and pairs of towns told apart by his other places (`twins`). Dropping a place loses less than drawing a man in the wrong land.
 
 | File | Content |
 | --- | --- |
