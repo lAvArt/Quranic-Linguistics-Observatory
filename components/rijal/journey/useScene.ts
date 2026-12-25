@@ -30,7 +30,7 @@ function drawLead(svg: SVGSVGElement | null, spot: Placed | undefined) {
 
 /** The 3D library and the land load after the words, and the page works without them. */
 export function useScene({ data, lang, canvas, names, lead, sheet, first, heard, onReady }: {
-  data: { journey: Journey; world: World } | null;
+  data: { journey: Journey; world: World; years?: number[] } | null;
   lang: "ar" | "en";
   canvas: RefObject<HTMLCanvasElement | null>;
   names: RefObject<HTMLDivElement | null>;
@@ -73,7 +73,7 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
         passing: (place) => heard.current.passing?.(place),
         restored: () => { setDrawn("waiting"); setBuilds((n) => n + 1); },
         tooSlow: () => { scene.current?.dispose(); scene.current = null; setDrawn("no"); },
-      }, { small, still, rtl: lang === "ar", letters: lettering(data.world, lang), font });
+      }, { small, still, rtl: lang === "ar", letters: lettering(data.world, lang), font, years: data.years });
       setDrawn("yes");
       onReady.current(scene.current);
     }).catch((error) => { if (!gone) { console.warn("[journey]", error); setDrawn("no"); } });

@@ -43,6 +43,7 @@ export default async function RijalPage({ params }: { params: Promise<{ locale: 
     <AppWorkspaceShell kicker={copy.kicker} title={copy.title} description={copy.description} compact>
       {mode !== "static" && <p className="ui-message rj-banner" role="note">{mode === "fixture" ? copy.fixtureBanner : copy.draftBanner}</p>}
       <a className="rj-journey" href={`/${locale === "ar" ? "ar" : "en"}/rijal/journey?choose=1`}><b>{copy.journey.title}</b><span>{copy.journey.text}</span></a>
+      <a className="rj-journey" href={`/${locale === "ar" ? "ar" : "en"}/rijal/chapter`}><b>{copy.chapter.title}</b><span>{copy.chapter.text}</span></a>
       <NextIntlClientProvider locale={locale === "ar" ? "ar" : "en"} messages={{ Rijal: copy }}>
         <RijalExplorer dir={locale === "ar" ? "rtl" : "ltr"} />
       </NextIntlClientProvider>

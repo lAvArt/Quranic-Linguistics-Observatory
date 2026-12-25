@@ -15,7 +15,8 @@
         "again": "Start over",
         "change": "Choose someone else",
         "sure": "Press again to erase what you know",
-        "drawing": "The land is being drawn. You can set out before it is finished."
+        "drawing": "The land is being drawn. You can set out before it is finished.",
+        "chapter": "Investigate: who carried it to al-Bukhari?"
     },
     "year": "{year} AH",
     "by": "no later than {year} AH",

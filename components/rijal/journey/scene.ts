@@ -176,7 +176,7 @@ export class JourneyScene {
     private readonly journey: Journey,
     private readonly world: World,
     private readonly events: SceneEvents,
-    private readonly options: { small: boolean; still: boolean; rtl: boolean; letters: Lettering[]; font: string },
+    private readonly options: { small: boolean; still: boolean; rtl: boolean; letters: Lettering[]; font: string; /** The year at each stop, where the stops are not one life in order. */ years?: number[] },
   ) {
     // The browser's own smoothing drops whole objects from some frames on NVIDIA's OpenGL
     // driver, so the picture is drawn into a smoothed target of ours and copied across.
@@ -190,7 +190,7 @@ export class JourneyScene {
     this.gridZ = this.gridX * 0.625;
     this.heights = new Float32Array((this.gridX + 1) * (this.gridZ + 1));
     this.scene.background = this.air.uniforms.uSky.value;
-    this.years = sceneYears(journey.stops, journey.born, journey.died);
+    this.years = options.years ?? sceneYears(journey.stops, journey.born, journey.died);
 
     this.readHeights(assets.height);
     for (const place of world.places) this.spots.set(place.id, this.on(toX(place.at[0]), toZ(place.at[1])));
@@ -461,25 +461,45 @@ export class JourneyScene {
     this.yearWanted = year;
   }
 
-  /** Threads from the present town to every other town a person is recorded in. */
-  link(towns: { from: string; to: string[] } | null) {
+  private unthread() {
     for (const child of [...this.threads.children] as THREE.Mesh[]) {
       this.threads.remove(child);
       child.geometry.dispose();
       (child.material as THREE.Material).dispose();
     }
+  }
+
+  private thread(a: THREE.Vector3, b: THREE.Vector3) {
+    const top = a.clone().add(b).multiplyScalar(0.5);
+    top.y += a.distanceTo(b) * 0.32;
+    this.threads.add(this.ribbon(measure(new THREE.QuadraticBezierCurve3(a, top, b).getPoints(60)), "#1f7f88", 1e6));
+  }
+
+  /** One thread from place to place. The camera looks at the last of it, or at all of it. */
+  chain(places: string[], whole = false) {
+    this.leave();
+    this.unthread();
+    const spots = places.flatMap((id) => this.spots.get(id) ?? []);
+    spots.slice(1).forEach((b, i) => { if (spots[i].distanceTo(b) >= 0.4) this.thread(spots[i], b); });
+    const [a, b] = spots.slice(-2);
+    if (whole || !b) { const all = this.overview(); return this.fly({ ...all, distance: all.distance * 1.12 }, 2600); }
+    // Both ends in sight, on a wide screen and on an upright one, with room for their names.
+    const { width, height, full } = this.view(), half = Math.tan((this.camera.fov * Math.PI) / 360) * (height / full);
+    const distance = Math.max(16, (Math.max((Math.abs(a.x - b.x) * height) / width, Math.abs(a.z - b.z)) / 2 / half) * 1.55);
+    this.fly({ ...this.now(), target: a.clone().add(b).multiplyScalar(0.5), distance, angle: 0, tilt: 0.5 }, 2400);
+  }
+
+  /** Threads from the present town to every other town a person is recorded in. */
+  link(towns: { from: string; to: string[] } | null) {
+    this.unthread();
     if (!towns) return;
     const a = this.spots.get(towns.from);
     let furthest = 0;
     for (const id of towns.to) {
       const b = this.spots.get(id);
       if (!a || !b || a.distanceTo(b) < 0.4) continue;
-      const far = a.distanceTo(b);
-      furthest = Math.max(furthest, far);
-      const top = a.clone().add(b).multiplyScalar(0.5);
-      top.y += far * 0.32;
-      const curve = new THREE.QuadraticBezierCurve3(a, top, b);
-      this.threads.add(this.ribbon(measure(curve.getPoints(60)), "#1f7f88", 1e6));
+      furthest = Math.max(furthest, a.distanceTo(b));
+      this.thread(a, b);
     }
     if (!a || !furthest) return;
     this.leave();

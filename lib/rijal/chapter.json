@@ -1,0 +1,570 @@
+{
+ "people": {
+  "bukhari": {
+   "id": "tk-5059",
+   "ar": "البخاري",
+   "en": "al-Bukhari",
+   "born": 194,
+   "died": 256
+  },
+  "qutayba": {
+   "id": "tk-4852",
+   "ar": "قتيبة بن سعيد",
+   "en": "Qutayba ibn Sa'id",
+   "born": 149,
+   "died": 240
+  },
+  "layth": {
+   "id": "tk-5016",
+   "ar": "الليث بن سعد",
+   "en": "al-Layth ibn Sa'd",
+   "born": 94,
+   "died": 175
+  },
+  "zuhri": {
+   "id": "tk-5606",
+   "ar": "ابن شهاب الزهري",
+   "en": "Ibn Shihab al-Zuhri",
+   "born": 50,
+   "died": 124
+  },
+  "salim": {
+   "id": "tk-2149",
+   "ar": "سالم بن عبد الله",
+   "en": "Salim ibn Abd Allah",
+   "born": null,
+   "died": 106
+  },
+  "ibnumar": {
+   "id": "tk-3441",
+   "ar": "عبد الله بن عمر",
+   "en": "Abd Allah ibn Umar",
+   "born": null,
+   "died": 73
+  },
+  "malik": {
+   "id": "tk-5728",
+   "ar": "مالك بن أنس",
+   "en": "Malik ibn Anas",
+   "born": 93,
+   "died": 179
+  },
+  "hasan": {
+   "id": "tk-1216",
+   "ar": "الحسن البصري",
+   "en": "al-Hasan al-Basri",
+   "born": 21,
+   "died": 110
+  },
+  "anas": {
+   "id": "tk-568",
+   "ar": "أنس بن مالك",
+   "en": "Anas ibn Malik",
+   "born": null,
+   "died": 93
+  }
+ },
+ "stops": [
+  {
+   "place": "BUKHARA_644E398N_S",
+   "look": "town",
+   "year": 205
+  },
+  {
+   "place": "BAGHLAN_687E362N_S",
+   "look": "village",
+   "year": 172
+  },
+  {
+   "place": "FUSTAT_312E300N_S",
+   "look": "town",
+   "year": 140
+  },
+  {
+   "place": "MAKKA_398E213N_S",
+   "look": "makka",
+   "year": 113
+  },
+  {
+   "place": "MAKKA_398E213N_S",
+   "look": "makka",
+   "year": 73
+  },
+  {
+   "place": "MADINA_396E244N_S",
+   "look": "madina",
+   "year": 100
+  }
+ ],
+ "links": [
+  {
+   "younger": "bukhari",
+   "older": "qutayba",
+   "stop": 0,
+   "sealAt": 1,
+   "scene": {
+    "ar": "بخارى، بلد البخاري. ولد فيها سنة 194 هـ.",
+    "en": "Bukhara, al-Bukhari's home town. He was born here in 194 AH."
+   },
+   "among": [
+    "layth",
+    "qutayba",
+    "malik"
+   ],
+   "clues": [
+    {
+     "id": "town",
+     "text": {
+      "ar": "كلاهما قدم بغداد.",
+      "en": "Both of them came to Baghdad."
+     },
+     "quotes": [
+      {
+       "ar": "قدم قتيبة بغداد في سنة ست عشرة ومائتين",
+       "en": "Qutayba came to Baghdad in the year 216.",
+       "from": {
+        "ar": "الذهبي، سير أعلام النبلاء، ترجمة قتيبة بن سعيد",
+        "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on Qutayba ibn Sa'id"
+       }
+      }
+     ],
+     "why": {
+      "ar": "بلد واحد لا يكفي. قد يدخله اثنان ولا يلتقيان. ابحث عمن يقول إنه كلّمه أو سمع منه.",
+      "en": "One town is not enough. Two people can both visit it and never meet. Look for someone who says he spoke with him, or heard him."
+     }
+    },
+    {
+     "id": "spoke",
+     "proof": true,
+     "text": {
+      "ar": "البخاري يحكي سؤالًا سأله لقتيبة بنفسه.",
+      "en": "Al-Bukhari tells of a question he himself put to Qutayba."
+     },
+     "quotes": [
+      {
+       "ar": "سمعت محمد بن إسماعيل البخاري يقول: قلت لقتيبة: مع من كتبت عن الليث حديث يزيد بن أبي حبيب عن أبي الطفيل؟ قال: مع خالد المدائني",
+       "en": "I heard Muhammad ibn Isma'il al-Bukhari say: I said to Qutayba, “With whom did you write down, from al-Layth, the hadith of Yazid ibn Abi Habib from Abu al-Tufayl?” He said: “With Khalid al-Mada'ini.”",
+       "from": {
+        "ar": "الذهبي، سير أعلام النبلاء، ترجمة قتيبة بن سعيد، نقلًا عن الحاكم",
+        "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on Qutayba ibn Sa'id, from al-Hakim"
+       }
+      }
+     ],
+     "why": {
+      "ar": "«قلت لقتيبة… قال». حديث بين اثنين، وجهًا لوجه. وانظر عمّ يسأل: من كان معك حين كتبت؟ كان البخاري يحقق مثلك.",
+      "en": "“I said to Qutayba… he said.” Two people talking, face to face. And see what he asks: who was with you when you wrote it down? Al-Bukhari was investigating, just as you are."
+     }
+    },
+    {
+     "id": "years",
+     "text": {
+      "ar": "عاشا معًا 46 سنة.",
+      "en": "They were alive together for 46 years."
+     },
+     "quotes": [],
+     "why": {
+      "ar": "السنوات تقول إن اللقاء ممكن. ولا تقول إنه وقع. ملايين الناس عاشوا في تلك السنوات.",
+      "en": "Years say a meeting was possible. They do not say it happened. Millions of people were alive in those years."
+     }
+    }
+   ],
+   "known": [
+    {
+     "what": "how",
+     "text": {
+      "ar": "سأله وأجابه",
+      "en": "He asked, and was answered"
+     }
+    },
+    {
+     "what": "where",
+     "text": null
+    },
+    {
+     "what": "when",
+     "text": null
+    }
+   ]
+  },
+  {
+   "younger": "qutayba",
+   "older": "layth",
+   "stop": 1,
+   "sealAt": 2,
+   "scene": {
+    "ar": "بغلان، قرية قتيبة. ولد سنة 149 هـ، ثم خرج يطلب العلم.",
+    "en": "Baghlan, Qutayba's village. Born in 149 AH, he left it to look for knowledge."
+   },
+   "among": [
+    "hasan",
+    "zuhri",
+    "layth"
+   ],
+   "clues": [
+    {
+     "id": "carried",
+     "proof": true,
+     "text": {
+      "ar": "كتاب يذكر رحلته وما حمله عن الليث.",
+      "en": "A book tells of his journey, and what he carried from al-Layth."
+     },
+     "quotes": [
+      {
+       "ar": "وارتحل قتيبة في طلب العلم، وكتب ما لا يوصف كثرة. وذلك في سنة ثنتين وسبعين ومائة، فحمل الكثير عن مالك، والليث",
+       "en": "Qutayba travelled in search of knowledge and wrote down more than can be told. That was in the year 172, and he carried much from Malik and al-Layth.",
+       "from": {
+        "ar": "الذهبي، سير أعلام النبلاء، ترجمة قتيبة بن سعيد",
+        "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on Qutayba ibn Sa'id"
+       }
+      }
+     ],
+     "why": {
+      "ar": "حمل عنه الكثير، والرحلة سنة 172 هـ. كان عمر قتيبة ثلاثًا وعشرين سنة، وبقي من عمر الليث ثلاث سنوات. كاد يفوته.",
+      "en": "He carried much from him, on a journey made in 172 AH. Qutayba was twenty-three. Al-Layth had three years left to live. He very nearly missed him."
+     }
+    },
+    {
+     "id": "town",
+     "text": {
+      "ar": "كلاهما ذهب إلى العراق.",
+      "en": "Both of them went to Iraq."
+     },
+     "quotes": [
+      {
+       "ar": "خرجت مع الليث إلى العراق سنة إحدى وستين ومائة",
+       "en": "I went out with al-Layth to Iraq in the year 161.",
+       "from": {
+        "ar": "الذهبي، سير أعلام النبلاء، ترجمة الليث بن سعد، من كلام كاتبه أبي صالح",
+        "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on al-Layth ibn Sa'd, told by his scribe Abu Salih"
+       }
+      },
+      {
+       "ar": "انحدرت إلى العراق أول مرة سنة اثنتين وسبعين، وكنت يومئذ ابن ثلاث وعشرين سنة",
+       "en": "I went down to Iraq for the first time in the year [1]72, and I was then twenty-three years old.",
+       "from": {
+        "ar": "الذهبي، سير أعلام النبلاء، ترجمة قتيبة بن سعيد، من كلامه",
+        "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on Qutayba ibn Sa'id, in his own words"
+       }
+      }
+     ],
+     "why": {
+      "ar": "انظر السنتين: الليث سنة 161، وقتيبة أول مرة سنة 172. بينهما إحدى عشرة سنة. المكان واحد والزمن مختلف.",
+      "en": "Look at the years: al-Layth in 161, Qutayba for the first time in 172. Eleven years apart. The same place, and not the same time."
+     }
+    },
+    {
+     "id": "years",
+     "text": {
+      "ar": "عاشا معًا 26 سنة.",
+      "en": "They were alive together for 26 years."
+     },
+     "quotes": [],
+     "why": {
+      "ar": "ممكن، ولكن أحدهما من خراسان والآخر من مصر. نحتاج إلى خبر يجمعهما.",
+      "en": "Possible. But one was from Khurasan and the other from Egypt. We need a report that brings them together."
+     }
+    }
+   ],
+   "known": [
+    {
+     "what": "how",
+     "text": {
+      "ar": "حمل عنه الكثير",
+      "en": "He carried much from him"
+     }
+    },
+    {
+     "what": "where",
+     "text": null
+    },
+    {
+     "what": "when",
+     "text": {
+      "ar": "نحو سنة 172 هـ",
+      "en": "About 172 AH"
+     }
+    }
+   ]
+  },
+  {
+   "younger": "layth",
+   "older": "zuhri",
+   "stop": 2,
+   "sealAt": 3,
+   "scene": {
+    "ar": "مصر، بلد الليث. ولد سنة 94 هـ.",
+    "en": "Egypt, al-Layth's country. He was born in 94 AH."
+   },
+   "among": [
+    "zuhri",
+    "anas",
+    "ibnumar"
+   ],
+   "clues": [
+    {
+     "id": "wish",
+     "text": {
+      "ar": "أراد الليث أن يركب البريد إلى الزهري.",
+      "en": "Al-Layth wanted to ride the post horses to al-Zuhri."
+     },
+     "quotes": [
+      {
+       "ar": "وطلبت ركوب البريد إليه إلى الرصافة، فخفت أن لا يكون ذلك لله، فتركته",
+       "en": "I sought to ride the post to him, to Rusafa. Then I feared that it would not be for God, so I left it.",
+       "from": {
+        "ar": "الذهبي، سير أعلام النبلاء، ترجمة الليث بن سعد",
+        "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on al-Layth ibn Sa'd"
+       }
+      }
+     ],
+     "why": {
+      "ar": "اقرأ آخر كلمة: «فتركته». أراد السفر إلى الرصافة ولم يسافر. النية ليست لقاء.",
+      "en": "Read the last word: “so I left it.” He wanted to go to Rusafa, and did not. A wish is not a meeting."
+     }
+    },
+    {
+     "id": "years",
+     "text": {
+      "ar": "عاشا معًا 30 سنة.",
+      "en": "They were alive together for 30 years."
+     },
+     "quotes": [],
+     "why": {
+      "ar": "هذا يفتح الباب ولا يدخل منه أحد. من رأى؟ ومن سمع؟",
+      "en": "That opens the door, and nobody has walked through it yet. Who saw? Who heard?"
+     }
+    },
+    {
+     "id": "heard",
+     "proof": true,
+     "text": {
+      "ar": "الليث يذكر البلد والسنة وعمره يوم سمع.",
+      "en": "Al-Layth names the town, the year, and how old he was when he heard."
+     },
+     "quotes": [
+      {
+       "ar": "سمعت بمكة سنة ثلاث عشرة ومائة من الزهري، وأنا ابن عشرين سنة",
+       "en": "I heard from al-Zuhri in Mecca in the year 113, when I was twenty years old.",
+       "from": {
+        "ar": "الذهبي، سير أعلام النبلاء، ترجمة الليث بن سعد، من كلامه",
+        "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on al-Layth ibn Sa'd, in his own words"
+       }
+      }
+     ],
+     "why": {
+      "ar": "هذا أقوى دليل في الفصل كله: «سمعت»، ومعها المكان والسنة والعمر. كان في العشرين، وكان في مكة.",
+      "en": "This is the strongest proof in the whole chapter: “I heard”, with the place, the year and his age. He was twenty, and he was in Mecca."
+     }
+    }
+   ],
+   "known": [
+    {
+     "what": "how",
+     "text": {
+      "ar": "قال: سمعت",
+      "en": "He said: I heard"
+     }
+    },
+    {
+     "what": "where",
+     "text": {
+      "ar": "مكة",
+      "en": "Mecca"
+     }
+    },
+    {
+     "what": "when",
+     "text": {
+      "ar": "سنة 113 هـ",
+      "en": "113 AH"
+     }
+    }
+   ]
+  }
+ ],
+ "last": {
+  "younger": "zuhri",
+  "older": "ibnumar",
+  "through": "salim",
+  "stop": 4,
+  "sealAt": 5,
+  "scene": {
+   "ar": "مكة، قبل ذلك بأربعين سنة. عبد الله بن عمر رضي الله عنهما في آخر عمره، والزهري شاب.",
+   "en": "Mecca, forty years earlier. Abd Allah ibn Umar is near the end of his life. Al-Zuhri is a young man."
+  },
+  "voices": [
+   {
+    "id": "mamar",
+    "side": "yes",
+    "who": {
+     "ar": "معمر بن راشد، تلميذ الزهري",
+     "en": "Ma'mar ibn Rashid, al-Zuhri's student"
+    },
+    "text": {
+     "ar": "نعم، سمع منه حديثين.",
+     "en": "Yes, he heard two hadiths from him."
+    },
+    "quote": {
+     "ar": "قلت لمعمر: هل سمع الزهري من ابن عمر؟ قال: نعم، سمع منه حديثين",
+     "en": "I said to Ma'mar: “Did al-Zuhri hear from Ibn Umar?” He said: “Yes, he heard two hadiths from him.”",
+     "from": {
+      "ar": "ابن حجر، تهذيب التهذيب، ترجمة الزهري",
+      "en": "Ibn Hajar, Tahdhib al-Tahdhib, entry on al-Zuhri"
+     }
+    }
+   },
+   {
+    "id": "ahmad",
+    "side": "no",
+    "who": {
+     "ar": "أحمد بن حنبل",
+     "en": "Ahmad ibn Hanbal"
+    },
+    "text": {
+     "ar": "لم يسمع منه.",
+     "en": "He did not hear from him."
+    },
+    "quote": {
+     "ar": "لم يسمع الزهري من عبد الله بن عمر",
+     "en": "Al-Zuhri did not hear from Abd Allah ibn Umar.",
+     "from": {
+      "ar": "ابن حجر، تهذيب التهذيب، ترجمة الزهري",
+      "en": "Ibn Hajar, Tahdhib al-Tahdhib, entry on al-Zuhri"
+     }
+    }
+   },
+   {
+    "id": "ijli",
+    "side": "yes",
+    "who": {
+     "ar": "العجلي",
+     "en": "al-Ijli"
+    },
+    "text": {
+     "ar": "سمع منه ثلاثة.",
+     "en": "He heard three."
+    },
+    "quote": {
+     "ar": "سمع ابن شهاب من ابن عمر ثلاثة أحاديث",
+     "en": "Ibn Shihab heard three hadiths from Ibn Umar.",
+     "from": {
+      "ar": "الذهبي، سير أعلام النبلاء، ترجمة الزهري",
+      "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on al-Zuhri"
+     }
+    }
+   },
+   {
+    "id": "abuhatim",
+    "side": "no",
+    "who": {
+     "ar": "أبو حاتم الرازي",
+     "en": "Abu Hatim al-Razi"
+    },
+    "text": {
+     "ar": "رآه، ولم يسمع منه.",
+     "en": "He saw him, and did not hear from him."
+    },
+    "quote": {
+     "ar": "لا يصح سماعه من ابن عمر، رآه ولم يسمع منه",
+     "en": "That he heard from Ibn Umar is not established. He saw him, and did not hear from him.",
+     "from": {
+      "ar": "ابن حجر، تهذيب التهذيب، ترجمة الزهري",
+      "en": "Ibn Hajar, Tahdhib al-Tahdhib, entry on al-Zuhri"
+     }
+    }
+   }
+  ],
+  "verdicts": [
+   {
+    "id": "heard",
+    "text": {
+     "ar": "سمع منه يقينًا",
+     "en": "He certainly heard from him"
+    },
+    "why": {
+     "ar": "معمر والعجلي يقولان ذلك. ولكن أحمد وأبا حاتم يقولان لا، ولا يصح أن نخفي قولهما.",
+     "en": "Ma'mar and al-Ijli say so. But Ahmad and Abu Hatim say no, and we may not hide what they said."
+    }
+   },
+   {
+    "id": "never",
+    "text": {
+     "ar": "لم يسمع منه يقينًا",
+     "en": "He certainly did not"
+    },
+    "why": {
+     "ar": "أحمد وأبو حاتم ينفيان السماع. ولكن معمرًا تلميذ الزهري يثبته، ولا يصح أن نخفي قوله.",
+     "en": "Ahmad and Abu Hatim deny it. But Ma'mar, al-Zuhri's own student, affirms it, and we may not hide what he said."
+    }
+   },
+   {
+    "id": "differ",
+    "right": true,
+    "text": {
+     "ar": "اختلف العلماء",
+     "en": "The scholars differ"
+    },
+    "why": {
+     "ar": "نعم. اختلفوا، وكتبوا اختلافهم ولم يخفوه. وقال الذهبي: «ويحتمل أن يكون سمع». فهل نقف هنا؟ لا. هناك طريق آخر.",
+     "en": "Yes. They differed, and they wrote the difference down instead of hiding it. Al-Dhahabi says only that he may have heard. Do we stop here? No. There is another way through."
+    }
+   }
+  ],
+  "passage": {
+   "text": {
+    "ar": "يوم عرفة. كتب الخليفة عبد الملك إلى الحجاج أن يقتدي بابن عمر في الحج. ويحكي الزهري، في رواية معمر، من جاء في الظهيرة:",
+    "en": "The day of Arafat. The caliph Abd al-Malik has written to al-Hajjaj to follow Ibn Umar in the rites. In Ma'mar's telling, al-Zuhri says who came at midday:"
+   },
+   "quote": {
+    "ar": "فجاء هو وسالم وأنا معهما حين زاغت الشمس",
+    "en": "So he came, and Salim, and I was with them, when the sun had passed its height.",
+    "from": {
+     "ar": "الذهبي، سير أعلام النبلاء، ترجمة الزهري، من رواية معمر",
+     "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on al-Zuhri, as Ma'mar tells it"
+    }
+   },
+   "among": [
+    {
+     "id": "hajjaj",
+     "ar": "الحجاج",
+     "en": "al-Hajjaj",
+     "why": {
+      "ar": "الحجاج كان الأمير الذي خرج إليهما. ابحث عمن جاء مع ابن عمر.",
+      "en": "Al-Hajjaj was the governor who came out to them. Look for the one who came with Ibn Umar."
+     }
+    },
+    {
+     "id": "salim",
+     "right": true,
+     "ar": "سالم",
+     "en": "Salim",
+     "why": {
+      "ar": "سالم هو ابن عبد الله بن عمر. سمع من أبيه، والزهري سمع منه. وفي رواية أخرى لهذا المشهد نفسه، كما يذكر علي بن المديني، سالم هو الذي يحكيه للزهري.",
+      "en": "Salim is Ibn Umar's own son. He heard from his father, and al-Zuhri heard from him. In another telling of this very scene, as Ali ibn al-Madini notes, it is Salim who tells it to al-Zuhri."
+     }
+    },
+    {
+     "id": "caliph",
+     "ar": "عبد الملك",
+     "en": "Abd al-Malik",
+     "why": {
+      "ar": "عبد الملك هو الخليفة الذي كتب الرسالة، ولم يُذكر معهم يوم عرفة.",
+      "en": "Abd al-Malik is the caliph who wrote the letter. He is not named among them that day."
+     }
+    }
+   ],
+   "seal": {
+    "ar": "وقال أحمد وابن راهويه: أصح الأسانيد الزهري عن سالم عن أبيه",
+    "en": "Ahmad and Ibn Rahawayh said: the soundest of chains is al-Zuhri, from Salim, from his father.",
+    "from": {
+     "ar": "الذهبي، سير أعلام النبلاء، ترجمة سالم بن عبد الله",
+     "en": "al-Dhahabi, Siyar a'lam al-nubala, entry on Salim ibn Abd Allah"
+    }
+   },
+   "sealText": {
+    "ar": "أحمد نفسه، الذي قال إن الزهري لم يسمع من ابن عمر، يعد هو وابن راهويه هذا الطريق أصح الأسانيد: الزهري، عن سالم، عن أبيه.",
+    "en": "Ahmad himself, who said al-Zuhri did not hear from Ibn Umar, counts this road with Ibn Rahawayh as the soundest of all chains: al-Zuhri, from Salim, from his father."
+   }
+  }
+ }
+}

@@ -414,6 +414,7 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
           </div>
           <div className="jr-links">
             <button onClick={() => setChoosing(true)}>{say("intro.change")}</button>
+            <a href={`/${lang}/rijal/chapter`}>{say("intro.chapter")}</a>
             {before && <button onClick={goBack}>{say("bar.back", { name: ofName(before[lang]) })}</button>}
           </div>
         </>

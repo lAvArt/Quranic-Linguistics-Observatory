@@ -176,5 +176,9 @@
         "title": "Who will you travel with?",
         "text": "Choose a life and follow it on the map, town by town.",
         "open": "Travel this life"
+    },
+    "chapter": {
+        "title": "Who carried it to al-Bukhari?",
+        "text": "Investigate how knowledge passed from Ibn Umar to al-Bukhari, link by link."
     }
 }
