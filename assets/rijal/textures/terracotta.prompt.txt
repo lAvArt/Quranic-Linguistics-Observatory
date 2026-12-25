@@ -1,0 +1,2 @@
+Old terracotta-coloured plaster and fired clay facing on a tall wall, about 3 metres across. Muted warm brick red weathered towards rose and umber, thin vertical rain streaks, pale mineral bloom, small losses. Quiet, matte.
+Output ONLY the flat material, like a flatbed scan or a calibrated texture photograph taken exactly straight on: perfectly even shadowless light, no highlights, no vignette, no perspective, no objects, no border, no text, no letters. The material fills the whole frame edge to edge, evenly in every part, sharp in every part, with real fine detail.
