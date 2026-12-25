@@ -4,7 +4,9 @@ Resolve Arabic place names to al-Ṯurayyā gazetteer entries (with coordinates)
 
 Order of attempts, each stricter than a guess:
   1. curated city alias (place_aliases.json)      -> that URI
-  2. curated region name                          -> kind=region + representative point
+  2. a quarter, cemetery or mosque of a city      -> that city, via=inside
+     a place the gazetteer lacks                  -> uri "x:name", via=curated
+     curated region name                          -> kind=region + representative point
   3. exact folded name in the gazetteer
   4. loose folded name (trailing hamza dropped, final ى/ة/ه/ا unified,
      leading ال optional)
@@ -61,6 +63,8 @@ class Gazetteer:
         al = json.loads(ALIASES.read_text(encoding="utf-8"))
         self.city_alias = {fold(k): v for k, v in al["cities"].items()}
         self.regions = {fold(k): v for k, v in al["regions"].items()}
+        self.inside = {fold(k): v for k, v in al["inside"].items()}
+        self.extra = {fold(k): (k, *v) for k, v in al["extra"].items()}
 
     @staticmethod
     def _pick(hits: list[dict]) -> tuple[dict | None, list[str]]:
@@ -81,6 +85,12 @@ class Gazetteer:
         if key in self.city_alias and self.city_alias[key] in self.by_uri:
             h = self.by_uri[self.city_alias[key]]
             return {**out, "uri": h["uri"], "lat": h["lat"], "lon": h["lon"], "via": "alias"}
+        if key in self.inside:
+            h = self.by_uri[self.inside[key]]
+            return {**out, "uri": h["uri"], "lat": h["lat"], "lon": h["lon"], "via": "inside"}
+        if key in self.extra:
+            k, lat, lon = self.extra[key]
+            return {**out, "uri": "x:" + k, "lat": lat, "lon": lon, "via": "curated"}
         if key in self.regions:
             code, rep = self.regions[key]
             res = {**out, "kind": "region", "region": code}

@@ -268,7 +268,7 @@ public correction tool.
 ### Everything on one id
 
 `connect_people.py` (16 s) hands relations and verdicts to these people. The site
-should read its three files and nothing before them:
+should read these files, those of the next section, and nothing before them:
 
 | File | Content |
 | --- | --- |
@@ -283,9 +283,40 @@ by joining (1,576 pairs): these carry `dates: false`. 1,142 pairs point both way
 (`mutual`); 1,028 did before joining. Peers did hear from each other, but some of
 the ones read are wrong names in `resolve_names.py`, so treat them as open.
 
+### Places
+
+`attach_places.py` (18 s, no model) gives 91,241 people their places, 524 in all.
+Six kinds of evidence, each kept with its words and entry: the Siyar facts read
+by the model, residence and place of death in hadith-kg, fixed wordings in the
+books ("سكن بغداد", "من أهل البصرة", "مات بدمشق"), the heading (نزيل), nisbas
+that name a town, and an entry in the history of a city. Relations: born, from,
+lived, visited, studied, taught, judged, ruled, died, buried and a few more.
+
+| Check | Agree |
+| --- | --- |
+| place of death in the books' words against the model's reading of Siyar | 96.7 % of 669 |
+| the same against hadith-kg | 94.9 % of 900 |
+| place of birth against Siyar | 98.8 % of 162 |
+| "from" against residence in hadith-kg | 91.5 % of 2,123 |
+| nisba against residence in hadith-kg | 89.3 % of 7,053 |
+| `home` without hadith-kg, against its residence | 93.5 % where one place is clearly ahead, 79.7 % where not |
+
+`home` is the one point to draw a person at. `home_kind` says what it rests on:
+`stated` 28,013, `died there` 10,755, `nisba` 36,531 (a family may have left the
+town long before), `book` 14,607 (he may only have come through), `passed through`
+1,335. Show the last three as weaker. A region (مصر, الأندلس) is drawn at its
+chief town and marked `kind: region`; towns al-Ṯurayyā lacks have coordinates
+entered by hand (`kind: curated`); طرابلس and other names of two towns are placed
+only if his other places decide it.
+
+| File | Content |
+| --- | --- |
+| `map-places.jsonl` | the places: name, point, kind, region, how many people |
+| `map-person-places.jsonl` | per person: home, its share of the evidence, every place with relation, tier and source |
+
 Run order: `parse_tahdhib_kamal` → `resolve_tahdhib_links` → `link_works` →
 (`link_by_company`, `link_companions`, `link_shelf`) → (`resolve_names`,
-`extract_verdicts`, `join_people`) → `connect_people`.
+`extract_verdicts`, `join_people`) → `connect_people` → `attach_places`.
 
 ### The three Companion dictionaries → each other
 
@@ -446,7 +477,6 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 - Joining people: the pairs in `persons-open.tsv`, and men listed twice in one book.
 - Relations: only four works' lists are read as names. Ibn Hibban's Thiqat,
   al-Kashif, al-Tadhhib and others say "يروي عن … روى عنه …" in running text.
-- Places are not yet on the people of the map, only in the Siyar facts.
 - The 23 books without a mark per person (Ibn Maʿin's Tarikh, Ahmad's ʿIlal, the
   Suʾalat, Khalifa's Tarikh, al-Fasawi, Ibn Makula, al-Ansab …).
 - A backbone for the later scholars of Tarikh al-Islam who are in neither

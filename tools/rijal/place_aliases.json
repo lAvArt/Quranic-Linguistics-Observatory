@@ -1,41 +1,486 @@
 {
-  "_doc": "Curated place-name resolution for rijal sources -> al-Thurayya URIs. 'cities': spelling variants of one settlement. 'regions': a region name -> al-Thurayya region code plus a representative settlement used only to draw a point; consumers must treat kind=region as an area, not a city. Extend by review, never by guess.",
-  "cities": {
-    "سر من رأى": "SAMARRA_438E342N_S",
-    "سامرا": "SAMARRA_438E342N_S",
-    "أنطاكيا": "ANTAKIYYA_361E361N_S",
-    "بيت المقدس": "BAYTMAQDIS_352E317N_S",
-    "القدس": "BAYTMAQDIS_352E317N_S",
-    "إيلياء": "BAYTMAQDIS_352E317N_S",
-    "يثرب": "MADINA_396E244N_S",
-    "مدينة رسول الله": "MADINA_396E244N_S",
-    "المدينة النبوية": "MADINA_396E244N_S",
-    "مكة المكرمة": "MAKKA_398E213N_S",
-    "بغداذ": "BAGHDAD_443E333N_S",
-    "مدينة السلام": "BAGHDAD_443E333N_S",
-    "الفسطاط": "FUSTAT_312E300N_S",
-    "زرنج": "ZARANJ_616E307N_S",
-    "هراة": "HARA_621E343N_S"
-  },
-  "regions": {
-    "مصر": ["Misr_RE", "FUSTAT_312E300N_S"],
-    "الشام": ["Sham_RE", "DIMASHQ_363E335N_S"],
-    "فلسطين": ["Sham_RE", "RAMLA_348E319N_S"],
-    "العراق": ["Iraq_RE", "BAGHDAD_443E333N_S"],
-    "خراسان": ["Khurasan_RE", "NAYSABUR_587E361N_S"],
-    "اليمن": ["Yaman_RE", "SANA_442E153N_S"],
-    "الأندلس": ["Andalus_RE", "QURTUBA_047W379N_S"],
-    "إفريقية": ["Maghrib_RE", "QAYRAWAN_101E357N_S"],
-    "المغرب": ["Maghrib_RE", "QAYRAWAN_101E357N_S"],
-    "فارس": ["Fars_RE", "SHIRAZ_525E296N_S"],
-    "بلاد فارس": ["Fars_RE", "SHIRAZ_525E296N_S"],
-    "كرمان": ["Kirman_RE", "SIRJAN_557E294N_S"],
-    "سجستان": ["Sijistan_RE", "ZARANJ_616E307N_S"],
-    "الحجاز": ["JaziratArab_RE", "MADINA_396E244N_S"],
-    "الجزيرة": ["Aqur_RE", "MAWSIL_431E363N_S"],
-    "ما وراء النهر": ["Mawarannahr_RE", "BUKHARA_644E398N_S"],
-    "السند": ["Sind_RE", null],
-    "الهند": ["Hind_RE", null],
-    "الروم": ["Rum_RE", null]
-  }
+ "_doc": "Curated place-name resolution for rijal sources -> al-Thurayya URIs. 'cities': spelling variants of one settlement. 'regions': a region name -> al-Thurayya region code plus a representative settlement used only to draw a point; consumers must treat kind=region as an area, not a city. Extend by review, never by guess. 'inside': a quarter, cemetery or mosque -> its city. 'extra': places al-Thurayya lacks, [lat, lon] of the present-day town or site, entered by hand; consumers see via=curated.",
+ "cities": {
+  "سر من رأى": "SAMARRA_438E342N_S",
+  "سامرا": "SAMARRA_438E342N_S",
+  "أنطاكيا": "ANTAKIYYA_361E361N_S",
+  "بيت المقدس": "BAYTMAQDIS_352E317N_S",
+  "القدس": "BAYTMAQDIS_352E317N_S",
+  "إيلياء": "BAYTMAQDIS_352E317N_S",
+  "يثرب": "MADINA_396E244N_S",
+  "مدينة رسول الله": "MADINA_396E244N_S",
+  "المدينة النبوية": "MADINA_396E244N_S",
+  "مكة المكرمة": "MAKKA_398E213N_S",
+  "بغداذ": "BAGHDAD_443E333N_S",
+  "مدينة السلام": "BAGHDAD_443E333N_S",
+  "الفسطاط": "FUSTAT_312E300N_S",
+  "زرنج": "ZARANJ_616E307N_S",
+  "هراة": "HARA_621E343N_S",
+  "المدائن": "MADAIN_445E330N_S",
+  "المداين": "MADAIN_445E330N_S",
+  "شاطبة": "SHATIBA_005W389N_S",
+  "إربل": "IRBIL_440E361N_S",
+  "اربل": "IRBIL_440E361N_S",
+  "قيسارية": "QAYSARIYYA_348E324N_S",
+  "قيسارية الشام": "QAYSARIYYA_348E324N_S",
+  "سرقسطة": "SARAQUSA_009W416N_S",
+  "أرمية": "URMIYA_450E375N_S",
+  "رامهرمز": "RAMHURMUZ_496E312N_S",
+  "ترمذ": "TIRMIDH_673E372N_S",
+  "الترمذ": "TIRMIDH_673E372N_S",
+  "دنيسر": "DUNAYSIR_405E371N_S",
+  "أرجان": "ARRAJAN_502E306N_S",
+  "طنجة": "TANJA_058W357N_S",
+  "الخليل": "HABRA_350E315N_S",
+  "أستراباذ": "ASTARABADH_544E367N_S",
+  "استراباذ": "ASTARABADH_544E367N_S",
+  "منازكرد": "MALAZKIRD_425E391N_S",
+  "دامغان": "DAMGHAN_543E361N_S",
+  "الدامغان": "DAMGHAN_543E361N_S",
+  "روذراور": "RUDHRAWAR_483E346N_S",
+  "بيروت": "BAYRUT_355E339N_S",
+  "الأنبار": "ANBAR_437E333N_S",
+  "غزة": "GHAZZA_344E314N_S",
+  "الكرخ": "KARKH_443E333N_S",
+  "كرخ بغداد": "KARKH_443E333N_S",
+  "الكرك": "KARAK_356E311N_S",
+  "القادسية": "QADISIYYA_441E316N_S",
+  "كابل": "KABUL_691E345N_S",
+  "أطرابلس الشام": "ATRABULUS_358E344N_S",
+  "طرابلس الشام": "ATRABULUS_358E344N_S",
+  "أطرابلس الغرب": "ATRABULUS_131E328N_S",
+  "طرابلس الغرب": "ATRABULUS_131E328N_S",
+  "أطرابلس المغرب": "ATRABULUS_131E328N_S",
+  "مدينة أصبهان": "ISBAHAN_516E326N_S",
+  "مدينة إصبهان": "ISBAHAN_516E326N_S",
+  "اصفهان": "ISBAHAN_516E326N_S",
+  "جي": "ISBAHAN_516E326N_S",
+  "بلرم": "BALARM_133E381N_S",
+  "عكا": "AKKA_350E329N_S",
+  "صيدا": "SAYDA_353E335N_S",
+  "المهدية": "MAHDIYYA_110E354N_S",
+  "الأهواز": "AHWAZ_486E313N_S",
+  "فسطاط مصر": "FUSTAT_312E300N_S",
+  "المعرة": "MAARRANUMAN_366E356N_S",
+  "كس": "KISHSH_668E390N_S"
+ },
+ "regions": {
+  "مصر": [
+   "Misr_RE",
+   "FUSTAT_312E300N_S"
+  ],
+  "الشام": [
+   "Sham_RE",
+   "DIMASHQ_363E335N_S"
+  ],
+  "فلسطين": [
+   "Sham_RE",
+   "RAMLA_348E319N_S"
+  ],
+  "العراق": [
+   "Iraq_RE",
+   "BAGHDAD_443E333N_S"
+  ],
+  "خراسان": [
+   "Khurasan_RE",
+   "NAYSABUR_587E361N_S"
+  ],
+  "اليمن": [
+   "Yaman_RE",
+   "SANA_442E153N_S"
+  ],
+  "الأندلس": [
+   "Andalus_RE",
+   "QURTUBA_047W379N_S"
+  ],
+  "إفريقية": [
+   "Maghrib_RE",
+   "QAYRAWAN_101E357N_S"
+  ],
+  "المغرب": [
+   "Maghrib_RE",
+   "QAYRAWAN_101E357N_S"
+  ],
+  "فارس": [
+   "Fars_RE",
+   "SHIRAZ_525E296N_S"
+  ],
+  "بلاد فارس": [
+   "Fars_RE",
+   "SHIRAZ_525E296N_S"
+  ],
+  "كرمان": [
+   "Kirman_RE",
+   "SIRJAN_557E294N_S"
+  ],
+  "سجستان": [
+   "Sijistan_RE",
+   "ZARANJ_616E307N_S"
+  ],
+  "الحجاز": [
+   "JaziratArab_RE",
+   "MADINA_396E244N_S"
+  ],
+  "الجزيرة": [
+   "Aqur_RE",
+   "MAWSIL_431E363N_S"
+  ],
+  "ما وراء النهر": [
+   "Mawarannahr_RE",
+   "BUKHARA_644E398N_S"
+  ],
+  "السند": [
+   "Sind_RE",
+   null
+  ],
+  "الهند": [
+   "Hind_RE",
+   null
+  ],
+  "الروم": [
+   "Rum_RE",
+   null
+  ],
+  "الحبشة": [
+   "Habasha_RE",
+   null
+  ],
+  "أرض الحبشة": [
+   "Habasha_RE",
+   null
+  ],
+  "صقلية": [
+   "Siqiliyya_RE",
+   "BALARM_133E381N_S"
+  ],
+  "جزيرة صقلية": [
+   "Siqiliyya_RE",
+   "BALARM_133E381N_S"
+  ],
+  "بلاد الروم": [
+   "Rum_RE",
+   null
+  ],
+  "أرض الروم": [
+   "Rum_RE",
+   null
+  ],
+  "بلاد الهند": [
+   "Hind_RE",
+   null
+  ],
+  "البحرين": [
+   "JaziratArab_RE",
+   null
+  ],
+  "أرمينية": [
+   "Rihab_RE",
+   "DABIL_446E401N_S"
+  ],
+  "خوزستان": [
+   "Khuzistan_RE",
+   "AHWAZ_486E313N_S"
+  ],
+  "الصعيد": [
+   "Misr_RE",
+   "QIFT_328E259N_S"
+  ],
+  "صعيد مصر": [
+   "Misr_RE",
+   "QIFT_328E259N_S"
+  ],
+  "الديار المصرية": [
+   "Misr_RE",
+   "FUSTAT_312E300N_S"
+  ],
+  "أرض مصر": [
+   "Misr_RE",
+   "FUSTAT_312E300N_S"
+  ],
+  "نجد": [
+   "JaziratArab_RE",
+   null
+  ],
+  "قهستان": [
+   "Khurasan_RE",
+   null
+  ],
+  "الديلم": [
+   "Daylam_RE",
+   null
+  ],
+  "جيلان": [
+   "Daylam_RE",
+   null
+  ],
+  "الثغور": [
+   "Sham_RE",
+   null
+  ],
+  "بلاد الشام": [
+   "Sham_RE",
+   "DIMASHQ_363E335N_S"
+  ],
+  "أرض الشام": [
+   "Sham_RE",
+   "DIMASHQ_363E335N_S"
+  ],
+  "بلاد المغرب": [
+   "Maghrib_RE",
+   "QAYRAWAN_101E357N_S"
+  ],
+  "أذربيجان": [
+   "Rihab_RE",
+   "ARDABIL_483E382N_S"
+  ],
+  "طبرستان": [
+   "Daylam_RE",
+   "AMUL_524E364N_S"
+  ],
+  "الحرمين": [
+   "JaziratArab_RE",
+   null
+  ],
+  "السواد": [
+   "Iraq_RE",
+   "BAGHDAD_443E333N_S"
+  ],
+  "حضرموت": [
+   "Yaman_RE",
+   null
+  ],
+  "خوارزم": [
+   "Mawarannahr_RE",
+   "JURJANIYYA_592E424N_S"
+  ],
+  "عمان": [
+   "JaziratArab_RE",
+   "SUHAR_566E243N_S"
+  ]
+ },
+ "inside": {
+  "الصالحية": "DIMASHQ_363E335N_S",
+  "قاسيون": "DIMASHQ_363E335N_S",
+  "جبل قاسيون": "DIMASHQ_363E335N_S",
+  "سفح قاسيون": "DIMASHQ_363E335N_S",
+  "باب الصغير": "DIMASHQ_363E335N_S",
+  "مقبرة باب الصغير": "DIMASHQ_363E335N_S",
+  "المزة": "DIMASHQ_363E335N_S",
+  "مقبرة باب الفراديس": "DIMASHQ_363E335N_S",
+  "باب الفراديس": "DIMASHQ_363E335N_S",
+  "مقابر الصوفية": "DIMASHQ_363E335N_S",
+  "باب توما": "DIMASHQ_363E335N_S",
+  "بيت لهيا": "DIMASHQ_363E335N_S",
+  "العقيبة": "DIMASHQ_363E335N_S",
+  "القبيبات": "DIMASHQ_363E335N_S",
+  "صالحية دمشق": "DIMASHQ_363E335N_S",
+  "سفح جبل قاسيون": "DIMASHQ_363E335N_S",
+  "السميساطية": "DIMASHQ_363E335N_S",
+  "جامع دمشق": "DIMASHQ_363E335N_S",
+  "غوطة دمشق": "DIMASHQ_363E335N_S",
+  "الغوطة": "DIMASHQ_363E335N_S",
+  "باب حرب": "BAGHDAD_443E333N_S",
+  "مقبرة باب حرب": "BAGHDAD_443E333N_S",
+  "باب الأزج": "BAGHDAD_443E333N_S",
+  "الحريم": "BAGHDAD_443E333N_S",
+  "الحريم الطاهري": "BAGHDAD_443E333N_S",
+  "باب الطاق": "BAGHDAD_443E333N_S",
+  "باب أبرز": "BAGHDAD_443E333N_S",
+  "مقبرة باب أبرز": "BAGHDAD_443E333N_S",
+  "باب المراتب": "BAGHDAD_443E333N_S",
+  "جامع المنصور": "BAGHDAD_443E333N_S",
+  "جامع القصر": "BAGHDAD_443E333N_S",
+  "الحربية": "BAGHDAD_443E333N_S",
+  "مدينة المنصور": "BAGHDAD_443E333N_S",
+  "النظامية": "BAGHDAD_443E333N_S",
+  "الجانب الشرقي": "BAGHDAD_443E333N_S",
+  "الجانب الغربي": "BAGHDAD_443E333N_S",
+  "مقابر قريش": "BAGHDAD_443E333N_S",
+  "الخيزرانية": "BAGHDAD_443E333N_S",
+  "مقبرة الخيزران": "BAGHDAD_443E333N_S",
+  "باب البصرة": "BAGHDAD_443E333N_S",
+  "باب الشام": "BAGHDAD_443E333N_S",
+  "الشونيزية": "BAGHDAD_443E333N_S",
+  "مقبرة الشونيزي": "BAGHDAD_443E333N_S",
+  "قطيعة الربيع": "BAGHDAD_443E333N_S",
+  "نهر طابق": "BAGHDAD_443E333N_S",
+  "درب الزعفراني": "BAGHDAD_443E333N_S",
+  "باب الكوفة": "BAGHDAD_443E333N_S",
+  "القرافة": "QAHIRA_312E300N_S",
+  "القرافة الصغرى": "QAHIRA_312E300N_S",
+  "القرافة الكبرى": "QAHIRA_312E300N_S",
+  "الحسينية": "QAHIRA_312E300N_S",
+  "باب النصر": "QAHIRA_312E300N_S",
+  "باب الفتوح": "QAHIRA_312E300N_S",
+  "باب زويلة": "QAHIRA_312E300N_S",
+  "الظاهرية": "QAHIRA_312E300N_S",
+  "المؤيدية": "QAHIRA_312E300N_S",
+  "البيبرسية": "QAHIRA_312E300N_S",
+  "الشيخونية": "QAHIRA_312E300N_S",
+  "الأزهر": "QAHIRA_312E300N_S",
+  "الجامع الأزهر": "QAHIRA_312E300N_S",
+  "جامع الأزهر": "QAHIRA_312E300N_S",
+  "سعيد السعداء": "QAHIRA_312E300N_S",
+  "الباسطية": "QAHIRA_312E300N_S",
+  "البرقوقية": "QAHIRA_312E300N_S",
+  "الكاملية": "QAHIRA_312E300N_S",
+  "المنكوتمرية": "QAHIRA_312E300N_S",
+  "قلعة الجبل": "QAHIRA_312E300N_S",
+  "بولاق": "QAHIRA_312E300N_S",
+  "جامع الحاكم": "QAHIRA_312E300N_S",
+  "الروضة": "QAHIRA_312E300N_S",
+  "البقيع": "MADINA_396E244N_S",
+  "بقيع الغرقد": "MADINA_396E244N_S",
+  "طيبة": "MADINA_396E244N_S",
+  "العقيق": "MADINA_396E244N_S",
+  "قباء": "MADINA_396E244N_S",
+  "المدينة الشريفة": "MADINA_396E244N_S",
+  "الروضة الشريفة": "MADINA_396E244N_S",
+  "المعلاة": "MAKKA_398E213N_S",
+  "المعلا": "MAKKA_398E213N_S",
+  "منى": "MAKKA_398E213N_S",
+  "عرفات": "MAKKA_398E213N_S",
+  "عرفة": "MAKKA_398E213N_S",
+  "الأبطح": "MAKKA_398E213N_S",
+  "الحجون": "MAKKA_398E213N_S",
+  "المسجد الحرام": "MAKKA_398E213N_S"
+ },
+ "extra": {
+  "مراكش": [
+   31.629,
+   -7.989
+  ],
+  "إسفرايين": [
+   37.076,
+   57.51
+  ],
+  "اسفرايين": [
+   37.076,
+   57.51
+  ],
+  "بوشنج": [
+   34.35,
+   61.5
+  ],
+  "القسطنطينية": [
+   41.01,
+   28.96
+  ],
+  "الصعيد الأعلى": [
+   25.7,
+   32.64
+  ],
+  "قونية": [
+   37.871,
+   32.485
+  ],
+  "ميورقة": [
+   39.57,
+   2.65
+  ],
+  "المنكب": [
+   36.734,
+   -3.691
+  ],
+  "تعز": [
+   13.579,
+   44.021
+  ],
+  "صفد": [
+   32.966,
+   35.496
+  ],
+  "اليرموك": [
+   32.71,
+   35.95
+  ],
+  "أجنادين": [
+   31.69,
+   34.96
+  ],
+  "جماعيل": [
+   32.133,
+   35.183
+  ],
+  "قرميسين": [
+   34.314,
+   47.065
+  ],
+  "كاشغر": [
+   39.47,
+   75.99
+  ],
+  "قلعة جعبر": [
+   35.899,
+   38.481
+  ],
+  "الحميمة": [
+   29.95,
+   35.347
+  ],
+  "دابق": [
+   36.539,
+   37.27
+  ],
+  "أغمات": [
+   31.424,
+   -7.797
+  ],
+  "تينملل": [
+   30.985,
+   -8.228
+  ],
+  "خرتنك": [
+   39.83,
+   66.93
+  ],
+  "قديد": [
+   22.35,
+   39.4
+  ],
+  "سرف": [
+   21.52,
+   39.75
+  ],
+  "عذراء": [
+   33.6,
+   36.51
+  ],
+  "دير سمعان": [
+   36.334,
+   36.844
+  ],
+  "يابرة": [
+   38.571,
+   -7.907
+  ],
+  "فيروزآباد": [
+   28.844,
+   52.571
+  ],
+  "المنيا": [
+   28.11,
+   30.75
+  ],
+  "المحلة": [
+   30.97,
+   31.165
+  ],
+  "المحلة الكبرى": [
+   30.97,
+   31.165
+  ],
+  "سخا": [
+   31.09,
+   30.95
+  ],
+  "حنين": [
+   21.45,
+   40.1
+  ],
+  "أحد": [
+   24.503,
+   39.612
+  ]
+ }
 }
