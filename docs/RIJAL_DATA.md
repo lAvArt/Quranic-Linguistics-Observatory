@@ -166,7 +166,7 @@ about 95 %.
 people are marked in `kind`: `gloss` (lists of nisbas and titles), `ref` (one name
 pointing to another), `event`. The year-books (al-Mundhiri, Shadharat) take the
 death year from their heading (`death_range`); years in figures are read too.
-The other 23 books have no mark per person and are not split.
+Books without a mark per person each have their own script (below).
 
 `link_shelf.py` links them with the same matcher, plus the years each book
 covers, plus **order**: Tahdhib al-Tahdhib, al-Kashif, al-Tadhhib and Mughultay
@@ -178,6 +178,41 @@ that belong to others); 26 of 26 read by eye were right. Links: 13,417 `dated`,
 people are found with a usable grade. Books on the 8th century AH onward (Durar,
 Dawʾ, al-Badr al-Taliʿ) hardly touch the backbone, which ends with al-Dhahabi:
 their people are new; `join_people.py` joins them to each other (below).
+
+### Books without a mark per person
+
+22 more books say nowhere where one man ends and the next begins. Each got its own
+script, `books/<name>.py`, written by an Opus agent and checked by a second one,
+which compared 40 random records with the source, repaired what repeated, and drew
+a new sample. 21 of them ended at 38 to 40 right of 40. `tawdih` stayed at 35 and is
+used only to recognise people (`SUPPORT` in `split_works.py`): no years, places or
+teachers come from it. No model output is in these records, only cut text.
+
+| Kind | Books |
+| --- | --- |
+| one entry per person | `ibnshahin`, `ibnqanic`, `khulasa`, `muttafiq`, `muslim_kuna`, `ansab`, `cibar` |
+| critics answering questions | `bardhaci` (Abu Zurʿa), `ajurri` (Abu Dawud), `ibnmacin_mihraz` (Ibn Maʿin), `ahmad_cilal` (Ahmad) |
+| histories that mention people | `bukhari_saghir`, `fasawi`, `abuzurca_dimashqi`, `khalifa_tarikh`, `ibnzabr` |
+| names, kunyas and nisbas | `dulabi`, `lubab`, `ikmal`, `tawdih`, `tabsir`, `nuzha` |
+
+The last three kinds are `MENTIONS`: one man may stand in several of their records,
+so two records of one book can be joined, and a record that nobody else explains
+makes no new person but goes to `mentions-open.tsv`.
+
+### Reading the name of an entry
+
+Joining rests on the name, and the books hide it in several ways. `split_works.py`
+handles these (found 2026-12-25; before that Ibn Masʿud, Ibn Khuzayma and Muslim
+himself were not joined across books):
+
+| In the book | Read as |
+| --- | --- |
+| "ابن خزيمة الحافظ الكبير … أبو بكر محمد بن إسحاق" (Tadhkira, al-Wafi, Shadharat, al-ʿIbar) | the real name; the byname goes to `known_as` |
+| "الخوافي" as title, "أبو المظفر أحمد بن محمد" below (Wafayat) | the same |
+| "محمد بن يعقوب" as title, "ابن الحجاج التيمي" on the next line (al-Qurraʾ, Halab, al-Hilya, Irbil …) | one name |
+| "ابن القاضي الأجل أبي نصر محمد" | father: محمد. A kunya with no title before it stays, since early books know such a father by it alone |
+| "ع الستة مسلم بن إبراهيم" (Tahdhib) | the last "book" is the man's own name |
+| "ابن وارة هو محمد بن مسلم" | `kind: ref`, a pointer and not a person (1,300 of them) |
 
 ### Names → people: who heard from whom, beyond Tahdhib al-Kamal
 
@@ -202,21 +237,22 @@ cause of each was fixed, and no new sample has been read since.
 
 ### Verdicts: who graded whom (الجرح والتعديل)
 
-`extract_verdicts.py` (8 s, no model) takes only fixed wordings: "وثقه ابن معين",
+`extract_verdicts.py` (30 s, no model) takes only fixed wordings: "وثقه ابن معين",
 "قال أبو حاتم: صدوق", "سألت أبي عنه فقال …", the author's own word in al-ʿIjli,
 al-Kashif, al-Mughni and al-Diwan, and Ibn Hibban's listing in his Thiqat (no
-step: he lists men he does not know). 78,280 verdicts from 23 books, each with
-critic, wording, quote and a step from 4 (ثقة ثبت) to -5 (كذاب). The step is ours,
-the words are the critic's; show the words. Of these, 36,001 rested on a usable link before the joining, for
-6,410 people, 3,220 of them graded by three critics or more.
+step: he lists men he does not know). In the books of questions (al-Ajurri to Abu
+Dawud, al-Bardhaʿi to Abu Zurʿa, Ibn Muhriz to Ibn Maʿin, ʿAbd Allah to Ahmad) the
+answer belongs to the man asked, unless he quotes somebody. 89,145 verdicts from 35
+books, each with critic, wording, quote and a step from 4 (ثقة ثبت) to -5 (كذاب).
+The step is ours, the words are the critic's; show the words.
 
 - 40 random verdicts read against their context: all right.
-- One critic on one person, quoted in two books: same side in 97.6 % of 22,007
+- One critic on one person, quoted in two books: same side in 97.5 % of 23,571
   pairs. The differences looked at were real: Ibn Maʿin and al-Nasaʾi gave more
   than one opinion, or an abridgement kept half of "يكتب حديثه ولا يحتج به".
 - Against Ibn Hajar's own grade in Taqrib, the mean step of the critics falls
-  steadily: ثقة ثبت 3.00, ثقة 2.75, صدوق 1.65, صدوق له أوهام 0.98, لين الحديث -0.59,
-  ضعيف -1.89, متروك -3.02.
+  steadily: ثقة ثبت 3.00, ثقة 2.74, صدوق 1.65, صدوق له أوهام 0.95, لين الحديث -0.57,
+  ضعيف -1.89, متروك -3.03.
 
 It does not read verdicts in free prose, and a book quoting an earlier one is
 not a second witness: count critics, not quotations.
@@ -264,6 +300,44 @@ dropped: it did not help him, and 2 of 22 new joins read were wrong. The nisbas
 of `persons.jsonl` contain stray words. `persons-open.tsv` holds what was left
 open, 3,395 pairs with a rival and about 26,000 likely ones: material for the
 public correction tool.
+
+### Open pairs, judged by a reader
+
+Where the evidence of `join_people.py` was not enough, a model (Fable, then Opus
+5.6) read both texts and said same, different or unsure (`PAIRS_SPEC.md`,
+`make_pair_batches.py`, `score_pairs.py`). Pairs with a known answer were hidden
+among the questions:
+
+| Hidden pairs | Pairs | Answered rightly |
+| --- | --- | --- |
+| known to be two men | 1,468 | 98.6 % (4 called the same, the rest unsure) |
+| known to be one man | 1,468 | 99.3 % (6 called different) |
+| namesakes with two to four names in common | 140 | 123 different, 15 unsure; the 2 called the same are one man whom the book lists twice |
+| joined earlier by the script | 140 | 139 the same, 1 unsure |
+
+Of the open pairs, 97 % of the 25,968 likely ones and 95 % of the 3,395 with a
+rival are the same man. `join_people.py` applies the answers last and refuses a
+"same" that would unite two people of the backbone, a man and a woman, two death
+years more than 12 years apart, or two entries of one book with different years.
+Such an entry has `read` in `entries`. The answers are kept in
+`pairs/answers.jsonl`, so nothing is read twice.
+
+### Teachers and students in running text
+
+Most books write "روى عن … روى عنه …" as prose. `read_lists.py` (8 s) cuts these
+passages out of all split books and into names: 591,662 names in 168,162
+entries. `resolve_lists.py` (75 s) finds the person meant, by five rules, each
+tried alone on relations that Tahdhib al-Kamal already settles:
+
+| `how` | rule | right |
+| --- | --- | --- |
+| `both` | each side names the other | 97.3 % |
+| `known` | fits one person already tied to him | (is the yardstick) |
+| `fame` | one man of that name is far better known than the rest | 97.9 % |
+| `name` | full enough name, one person fits, nobody better known nearly fits | 97.5 % |
+| `usual` | a short name that means one man in 90 % or more of settled cases | 98.6 % |
+
+About two names in three are settled; `lists-open.tsv` has the rest by frequency.
 
 ### Everything on one id
 
@@ -314,9 +388,27 @@ only if his other places decide it.
 | `map-places.jsonl` | the places: name, point, kind, region, how many people |
 | `map-person-places.jsonl` | per person: home, its share of the evidence, every place with relation, tier and source |
 
-Run order: `parse_tahdhib_kamal` → `resolve_tahdhib_links` → `link_works` →
-(`link_by_company`, `link_companions`, `link_shelf`) → (`resolve_names`,
-`extract_verdicts`, `join_people`) → `connect_people` → `attach_places`.
+### Lives and cards
+
+What the scripts cannot take from prose, a model (Opus 5.6) reads per person from
+up to six of the books' entries: places, offices, kin, whom he met, events, works,
+madhhab, birth and death, the name he is known by, an English name, and one
+sentence in Arabic and in English (`LIFE_SPEC.md`, `make_life_batches.py`). People of
+Siyar already have facts, so they only got names and cards (`CARD_SPEC.md`,
+`make_card_batches.py`). `validate_life.py` drops every fact whose quote is not in
+the text; none had to be dropped so far. `attach_lives.py` writes `map-lives.jsonl`.
+
+@@LIVES@@
+
+The work is ordered by how many books know a person: batches m0001–m0642 hold the
+people of two books or more, m0643–m1569 those of one. `pending_reading.py` lists
+what is left. Do not run `make_life_batches.py` again while they are partly read: the
+numbers would no longer match the files.
+
+Run order: `parse_tahdhib_kamal` → `resolve_tahdhib_links` → `split_works`, `books/*` →
+`link_works` → (`link_by_company`, `link_companions`, `link_shelf`) → `resolve_names` →
+`join_people` → `read_lists`, `extract_verdicts` → `resolve_lists` → `connect_people` →
+`attach_places` → `attach_lives`. From `join_people` on it takes about 5 minutes.
 
 ### The three Companion dictionaries → each other
 
@@ -407,8 +499,8 @@ leftover limits and never next week's. Each window:
 1. `python -X utf8 tools/extraction/pending_jobs.py` lists the jobs with no
    output yet (done = its output file exists, one line per input for Siyar).
 2. `tools/extraction/weekly-extraction.workflow.js` runs them with that JSON
-   as `args`: Fable first; once Fable is spent it moves to Opus, and when
-   Opus is spent the rest wait for next week. Every output records its model
+   as `args`. Since 2026-12-25: Opus only, a few agents at a time (about ten in
+   all), so that a limit reached in the middle costs one batch and not the night. Every output records its model
    (`_reader` in JSONL, `reader:` in concordance pages), so Opus readings can
    be checked against Fable's on the same validators.
 3. Stop before 10:00, then run the validators above.
@@ -475,16 +567,12 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 - Concordance: take headword vowels from the corpus, and settle the 59 verses
   marked both ك and م.
 - Joining people: the pairs in `persons-open.tsv`, and men listed twice in one book.
-- Relations: only four works' lists are read as names. Ibn Hibban's Thiqat,
-  al-Kashif, al-Tadhhib and others say "يروي عن … روى عنه …" in running text.
-- The 23 books without a mark per person (Ibn Maʿin's Tarikh, Ahmad's ʿIlal, the
-  Suʾalat, Khalifa's Tarikh, al-Fasawi, Ibn Makula, al-Ansab …).
+- Relations: about one name in three of the running text is still open
+  (`lists-open.tsv`), and 2,500 pairs point both ways.
 - A backbone for the later scholars of Tarikh al-Islam who are in neither
   Tahdhib al-Kamal nor Siyar. The Companions now have theirs (`companions.jsonl`);
   the third of ب entries still unlinked needs spelling variants.
-- Works in free prose (Tarikh Baghdad, Tarikh Dimashq, Tabaqat Ibn Saʿd): only
-  names, pages and years are parsed. Relations and places need a model, in the
-  weekly windows.
+- Lives of the people whom one book alone knows (m0643 on), in the weekly windows.
 - Jabal coverage: ب–ش come from the born-digital vol. 1 (2019, بوب → شهق),
   ص–هـ and أوي from scan vols 3–4. Scan vols 1–2 (also ب–ش) are optional: read
   them only to cross-check vol. 1, keeping entries where the editions agree.

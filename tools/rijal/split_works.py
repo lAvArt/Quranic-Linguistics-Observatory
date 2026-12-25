@@ -15,7 +15,8 @@ and where the work gives them in a fixed form:
   known_as          the title over an entry whose name stands below it (al-Wafi)
   kind              "gloss" (an entry of a list of nisbas or titles), "ref" (one
                     name pointing to another), "event" (a year-book entry that
-                    names nobody); absent for a person
+                    names nobody), "mubham" (a nameless person); absent for a person
+  form              al-Fasawi and al-Dulabi: what sort of passage it is
   teachers/students marked lists (Tarikh al-Islam) and the fixed sentence
                     "روى عن … روى عنه …" (al-Jarh wa-l-Taʿdil)
 
@@ -96,6 +97,22 @@ SHELF = {
     "badrtalic": "1255Shawkani*",
 }
 WORKS.update({k: {"file": v, "head": "auto"} for k, v in SHELF.items()})
+# Books without a mark per person, each cut by its own script, books/<name>.py.
+# {name: the period of the deaths in it}
+EXTRA = {
+    "ibnshahin": (0, 385), "ibnqanic": (0, 120), "khulasa": (0, 320), "muttafiq": (0, 463), "ibnzabr": (0, 379), "cibar": (0, 748),
+    "bukhari_saghir": (0, 256), "muslim_kuna": (0, 261), "ansab": (0, 562), "bardhaci": (0, 292), "ajurri": (0, 275), "ibnmacin_mihraz": (0, 233),
+    "ahmad_cilal": (0, 241), "fasawi": (0, 277), "abuzurca_dimashqi": (0, 281), "khalifa_tarikh": (0, 232), "dulabi": (0, 310),
+    "lubab": (0, 630), "ikmal": (0, 487), "tawdih": (0, 842), "tabsir": (0, 852), "nuzha": (0, 852),
+}
+# These speak of one man in several places, or name him in passing. Two of their
+# records can well be one person, and one of them alone makes no new person.
+MENTIONS = {"bardhaci", "ajurri", "ibnmacin_mihraz", "ahmad_cilal", "fasawi", "abuzurca_dimashqi", "khalifa_tarikh", "dulabi", "bukhari_saghir",
+            "ibnzabr", "lubab", "ikmal", "tawdih", "tabsir", "nuzha"}
+# Cut less cleanly (a reader found 35 of 40 records right; some run on into another man):
+# good for recognising somebody, not for his years, places or teachers.
+SUPPORT = {"tawdih"}
+ALL = [*WORKS, *EXTRA]
 # marks other than ### $ for a person
 MARK = {"ibnadi": re.compile(r"^### (\|{4})\s*(\d+\s*-.*)$")}
 ENTRY = re.compile(r"^### (\$BIO_(?:MAN|WOM)\$|\${1,2}(?!\$|B))\s*(.*)$")
@@ -144,8 +161,8 @@ JARH_S = re.compile(r"روى\s+عنه\s+(.+?)(?=\sسمعت|\sسئل|\sسألت|\
 # Sigla before a name: "خ د ت: محمد …" (Tarikh al-Islam) and, in Tahdhib
 # al-Tahdhib, sigla followed by the same books written out.
 BOOK = (r"(?:البخاري|مسلم|أبي داود|أبو داود|الترمذي|النسائي|ابن ماجة|بن ماجة|ابن ماجه|بن ماجه|الأربعة|الستة|الجماعة|"
-        r"التعاليق|التعليق|الأدب المفرد|الأدب|القدر|المراسيل|الشمائل|اليوم والليلة|عمل اليوم والليلة|التفسير|خصائص علي|"
-        r"مسند مالك|مسند علي|خلق أفعال العباد|جزء القراءة|رفع اليدين|المقدمة|الناسخ والمنسوخ|التفرد|المسائل|فضائل الأنصار)")
+        r"التعاليق|التعليق|الأدب المفرد|الأدب|القدر|المراسيل|الشمائل|اليوم والليلة|اليوم والليله|عمل اليوم والليلة|التفسير|خصائص علي|"
+        r"مسند مالك|مسند علي|خلق أفعال العباد|خلق افعال العباد|جزء القراءة خلف الإمام|جزء القراءة|جزء رفع اليدين|رفع اليدين|السنة|اليوم الليلة|المقدمة|الناسخ والمنسوخ|التفرد|المسائل|فضائل الأنصار)")
 SIGLA_LEAD = re.compile(rf"^\W*(?:{SIG}|تمييز|ن|سن|\d)(?:[\s،,()]+(?:{SIG}|تمييز|ن|سن|\d))*\s*[):\-]*\s+(?=[ء-ي])")
 BOOKS_LEAD = re.compile(rf"^(?:(?:و\s?|في\s|وفي\s|في كتاب\s)*{BOOK}\s+)+")
 
@@ -155,8 +172,19 @@ def bare_name(full: str) -> tuple[str, list[str]]:
     m = SIGLA_LEAD.match(full)
     if not m:
         return full, []
-    rest = full[m.end():]
-    return BOOKS_LEAD.sub("", rest), re.findall(SIG, m.group(0))
+    return no_books(full[m.end():]), re.findall(SIG, m.group(0))
+
+
+def no_books(rest: str) -> str:
+    """Without the books written out after the sigla."""
+    books = BOOKS_LEAD.match(rest)
+    if not books:
+        return rest
+    rest = rest[books.end():]
+    # "ع الستة مسلم بن إبراهيم": the last "book" was the man's own name
+    if re.match(r"(?:ابن|بن)\s", rest) and books.group(0).split()[-1] == "مسلم":
+        rest = "مسلم " + rest
+    return rest
 
 
 def with_century(d: dict, rng: list[int]) -> None:
@@ -207,6 +235,70 @@ def drop_sigla(full: str, first: set[str]) -> str:
                 t[i] = core[1:]
             return " ".join(t[i:])
     return full
+
+
+# Books that open an entry with the name a man was known by: "بن خزيمة الحافظ الكبير
+# إمام الأئمة شيخ الإسلام أبو بكر محمد بن إسحاق بن خزيمة", "ابن بقية محمد بن محمد".
+# Elsewhere such a line is a pointer to the entry under the real name.
+BYNAME_FIRST = {"wafi", "fawat", "shadharat", "tadhkira", "hilya", "tarikhislam", "madarik", "dibaj", "mundhiri", "cibar"}
+RELATION = {"بن", "ابن", "إبن", "بنت", "ابنة", "ابنا", "أبي", "أخو", "أخي", "أخت", "والد", "والدة", "مولى", "مولاة", "زوج", "زوجة", "امرأة",
+            "جد", "جدة", "عم", "عمة", "خال", "خالة", "أم", "سبط", "صاحب", "جارية", "حفيد", "عن", "من", "إلى", "في", "على", "مع", "بني", "آل", "بين"}
+
+
+def real_name(name: str, first: set[str]) -> tuple[str, str | None]:
+    """The name proper and what stood before it."""
+    t = name.split()
+    if len(t) < 4 or t[0] in first and t[0] not in RELATION or t[0] in ("أبو", "ابو", "أم", "ام", "بنت", "ابنة"):
+        return name, None
+    i, kunya = 1, None
+    if t[0] in RELATION:
+        if t[0] not in ("بن", "ابن", "إبن"):
+            return name, None
+        i = 3 if t[1] in ("أبي", "أخي", "أخت", "بنت", "أم", "عبد") else 2
+    while i < len(t) - 2:
+        if t[i] in ("أبو", "ابو", "وأبو"):
+            kunya = i if kunya is None else kunya
+            i += 3 if t[i + 1] in ("عبد", "عبيد") else 2
+            continue
+        if t[i] in RELATION:
+            return name, None
+        two = t[i] in ("عبد", "عبيد")
+        if (two or t[i] in first) and t[i + 1 + two] in ("بن", "ابن"):
+            if t[0] in ("بن", "ابن") and i + 3 + two < len(t) and t[i + 2 + two] == "أم":  # عبد الله بن أم عبد: the byname has the father
+                t[i + 2 + two:i + 4 + two] = [t[1]]
+            at = kunya if kunya is not None else i
+            return " ".join(t[at:]).removeprefix("و"), " ".join(["ابن" if t[0] == "بن" else t[0], *t[1:at]])
+        i += 1
+    return name, None
+
+
+# Books that give a short heading and go on with the name on the next line: "محمد بن
+# يعقوب" / "ابن الحجاج التيمي المعدل", "أحمد بن رضوان:" / "أبو الفضل البرمكي، سمع".
+GOES_ON = {"qurra", "hilya", "irbil", "halab", "shaficiyya", "madarik", "wafi", "fawat", "dhaylhanabila", "dibaj", "badrtalic", "mufassirin",
+           "taqyid", "baghawi", "ibnmanda", "abunuaym_sahaba"}
+
+
+def goes_on(name: str, p: str, first: set[str]) -> tuple[str, bool]:
+    """The name with what the next line adds, and whether that line still names him."""
+    part = STOP.split(re.split(r"[.،؛:()\[|]", re.sub(r"\s\d+(?=\s)", "", p))[0][:200] + " ")[0].strip()
+    if re.match(r"(?:بن|ابن)\s(?!عم |عمه|أخي|أخت|ابن |بنت |ابنة |ابنه |خال|الإمام |الشيخ |القاضي |الحافظ )", part):
+        base = re.sub(r"(?:(?<!\sبن)(?<!\sابن)(?<!\sبنت)(?<!عبد)(?<!عبيد)(?<!أبي)(?<!أبو)\s(?!الله|الرحمن)ال\S+)+$", "", name) if " " in name else name
+        two = base.split()
+        if two and two[-1] in ("عبد", "عبيد"):
+            base = name
+        return base + " " + part, True
+    if re.match(r"(?:أبو|أم|ال[^ذ]\S+)\s", part):
+        return name, True
+    if re.match(r"(?:و?هو|واسمه|ومنهم|ومنهن|ومهم)\s", p):
+        ism = next((w for w in name.split() if w in first), None)
+        said = re.sub(r"\s\d+(?=\s)", "", p)[:260]
+        m = ism and re.search(rf"(?:(?:أبو|أبي)\s(?:عبد\s|عبيد\s)?\S+\s)?\b{re.escape(ism)}\s(?:ال\S+\s)?\S+", said)
+        if m:
+            full = STOP.split(re.split(r"[.،؛:()\[|]", said[m.start():])[0] + " ")[0].strip()
+            if len(re.findall(r"\s(?:بن|ابن)\s", full)) >= max(1, len(re.findall(r"\s(?:بن|ابن)\s", name))):
+                return full, True
+        return name, p.startswith(("هو ", "وهو ", "واسمه "))
+    return name, False
 
 
 def shelf_name(work: str, full: str, lines: list[str], first: set[str], section: list[str]) -> tuple[str, str, str | None, str | None]:
@@ -365,16 +457,40 @@ def split(work: str) -> str:
                     full = re.sub(r"\s+(?:بن|بنت)$", "", full.rstrip(" .")) + " " + re.split(r"[.،]", p)[0]
                     break
         kind = known = None
+        if work == "wafayat":
+            # titled "الخوافي", "ابن بانة"; the text opens with the name: "أبو المظفر أحمد بن محمد"
+            if re.match(r"ترجمة|زيادة|.*الترجمة رقم|.*\(ترجمة", full):
+                kind = "ref"  # the editor's additions to an entry
+            p = next((x for x in map(clean, paragraphs(lines)) if re.match(r"[ء-ي]{2}", x)), "")
+            p = re.sub(r"^(?:(?:الإمام|الحافظ|الشيخ|القاضي|الأمير|الوزير|السلطان|الأستاذ|الصاحب|الفقيه|الشريف|الملك \S+)\s)+(?=أبو )", "", p.lstrip("["))
+            lead = re.split(r"[.،؛:()\[]|\s-|\s(?:الملقب|المعروف|المنعوت|المشهور)\s", p)[0]
+            lead = STOP.split(lead + " ")[0].strip()
+            if len(lead.split()) > 1 and (lead.split()[0] in first and re.search(r"\s(?:بن|ابن|بنت)\s", lead) or re.match(r"(?:أبو|أم)\s\S+(?:\s\S+)?\s\S", lead)):
+                known, full = full, p
         if cfg["head"] == "auto":
             name, full, kind, known = shelf_name(work, full, lines, first, e["section"])
             whole = full
         else:
             if work == "tahdhib":  # "الأربعة أحمد بن خالد": the figure 4 before it is already gone
-                full = BOOKS_LEAD.sub("", re.sub(r"^(?:قد|عس|سي|كد|ق|س|ز)\s+(?:(?:ق|س|ت|د)\s+)*(?=[ء-ي]{2})", "", full))
+                full = no_books(re.sub(r"^(?:قد|عس|سي|كد|ق|س|ز)\s+(?:(?:ق|س|ت|د)\s+)*(?=[ء-ي]{2})", "", full))
+                full = no_books(re.sub(rf"^(?:(?:[خمدتسقعزكفبجلصيى]{{1,4}}|ح|ن|سن)\s+){{1,5}}(?=(?:في |وفي |و)?{BOOK}\s)", "", full))
+            if work == "jarh":
+                full = re.sub(r"^[ء-ي]{1,2}\)\s*", "", full)
             whole, full = full, re.sub(r"\s\d+(?=\s)", "", full)
             name = STOP.split(re.split(r"[.،:\[]", full)[0] + " ")[0].strip()
+            if work == "wafayat" and known:
+                name = lead
         paras = [clean(p) for p in paragraphs([l for l in lines if not re.match(r"^#( ---|~:)", l)])]
+        if work in GOES_ON and not kind and paras and len(full) < 110:
+            name, more = goes_on(name, paras[0], first)
+            if more:
+                full = (full + " " + paras[0])[:300]
         body = "\n".join(p for p in ([whole] if cfg["head"] != "title" else []) + paras if p)
+        if not kind and work not in BYNAME_FIRST and re.match(r"(?:ابن|بن) ", name) and len(body) < 130 and not re.search(r"\s(?:و?عن|و?روى|و?سمع|حدث|يروي)\s|\sعنه", body):
+            kind = "ref"  # "ابن وارة هو محمد بن مسلم" points to his entry
+        if not kind and work in BYNAME_FIRST and not e["female"] and not re.match(r"\S+ الدين (?!ابن |بن )", name):
+            name, lead = real_name(name, first)
+            known = known or lead
         rec = {"id": "", "work": work, "num": num, "vol": e["page"][0], "page": e["page"][1] + 1,
                "female": e["female"], "sigla": sigla, "name": name, "header": full[:300], "section": e["section"]}
         nz = NAZIL.search(body[:600])
@@ -384,11 +500,11 @@ def split(work: str) -> str:
         for side, rx in (("deaths", DEATH_RE), ("births", BIRTH_RE)):
             have = {d["year"] for d in rec[side]}
             rec[side] += [d for d in digits(scan, rx, work == "kashif")[:4] if d["year"] not in have]
+        if known:
+            rec["known_as"] = known
+        if kind:
+            rec["kind"] = kind
         if cfg["head"] == "auto":
-            if kind:
-                rec["kind"] = kind
-            if known:
-                rec["known_as"] = known
             if work in YEARBOOK and e["section"] and kind != "event":
                 ys = [y for y, *_ in years_in(e["section"][-1])]
                 if ys and ys[0] > 9:

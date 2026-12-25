@@ -1,0 +1,146 @@
+# -*- coding: utf-8 -*-
+"""
+Lives: put what the reading models took from the books on the people of the map.
+Two readings feed it: the Siyar facts (EXTRACTION_SPEC.md, with the names and
+cards of CARD_SPEC.md) and the life facts of everybody else (LIFE_SPEC.md). Every
+fact has a quote that was found in the text it cites.
+
+Output, .rijal-sources/derived/:
+  map-lives.jsonl  {person, known, en, card_ar, card_en, roles, madhhab, birth, death,
+                    offices, kin, met, events, works, places, reader, from}
+                   each fact with `ev` (its words) and `src` (the entry)
+
+Checks printed: the death years and places the model read, against those that the
+scripts took from other books.
+
+Usage:
+    python -X utf8 tools/rijal/attach_lives.py [--show N]
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from company import siyar_facts  # noqa: E402
+from places import fold  # noqa: E402
+import validate_life  # noqa: E402
+
+D = Path(__file__).resolve().parents[2] / ".rijal-sources" / "derived"
+LISTS = ("places", "offices", "kin", "met", "events", "works")
+
+
+def load(name: str) -> list[dict]:
+    with (D / name).open(encoding="utf-8") as fh:
+        return [json.loads(l) for l in fh]
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    people = load("map-people.jsonl")
+    at = {p["id"]: p for p in people}
+    of = {i: p["id"] for p in people for i in [p["id"], *p["also"], *(e for e, _ in p["entries"])]}
+    by_siyar = {p["siyar"]: p["id"] for p in people if p["siyar"]}
+    lives: dict[str, dict] = {}
+    n = Counter()
+
+    cards = {}
+    for f in sorted((D / "life" / "cards" / "extracted").glob("s*.jsonl")):
+        for l in f.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(l)
+            except json.JSONDecodeError:
+                continue
+            if r.get("id") in of:
+                cards[of[r["id"]]] = r
+    for sid, f in siyar_facts().items():
+        p = by_siyar.get(sid)
+        if not p:
+            n["Siyar facts without a person"] += 1
+            continue
+        c = cards.get(p, {})
+        src = lambda x: {**x, "src": sid}  # noqa: E731,B023
+        r = {"person": p, **{k: c.get(k) for k in ("known", "en", "card_ar", "card_en")}, "roles": f.get("roles") or [], "madhhab": f.get("madhhab"),
+             "birth": src(f["birth"]) if (f.get("birth") or {}).get("ev") else None, "death": src(f["death"]) if (f.get("death") or {}).get("ev") else None,
+             **{k: [src(x) for x in f.get(k) or []] for k in LISTS}, "reader": "siyar", "from": [sid]}
+        lives[p] = r
+
+    # later batches (l < m < x) were made with better texts: they win, facts are pooled
+    for f in sorted((D / "life" / "extracted").glob("*.jsonl")):
+        if (D / "life" / "batches" / f.name).exists():
+            validate_life.run(f.stem)
+    for f in sorted((D / "life" / "verified").glob("*.jsonl")):
+        for l in f.open(encoding="utf-8"):
+            r = json.loads(l)
+            p = of.get(r["id"])
+            if not p:
+                n["life without a person"] += 1
+                continue
+            if str(r.get("notes") or "").startswith("two people"):
+                n["two people in one: left out"] += 1
+                continue
+            old = lives.get(p)
+            new = {"person": p, **{k: r.get(k) for k in ("known", "en", "card_ar", "card_en")}, "roles": r.get("roles") or [], "madhhab": r.get("madhhab"),
+                   "birth": r.get("birth"), "death": r.get("death"), **{k: r.get(k) or [] for k in LISTS}, "reader": r.get("_reader"), "from": [r["id"]]}
+            if old:
+                n["read twice"] += 1
+                head = old if old["reader"] == "siyar" else new
+                rest = new if head is old else old
+                for k in ("known", "en", "card_ar", "card_en", "madhhab", "birth", "death"):
+                    head[k] = head[k] or rest[k]
+                for k in LISTS:
+                    have = {fold(str(x.get("place") or x.get("n") or x.get("office") or x.get("title") or x.get("what"))) for x in head[k]}
+                    head[k] = head[k] + [x for x in rest[k] if fold(str(x.get("place") or x.get("n") or x.get("office") or x.get("title") or x.get("what"))) not in have]
+                head["roles"] = list(dict.fromkeys(head["roles"] + rest["roles"]))[:5]
+                head["from"] = head["from"] + rest["from"]
+                new = head
+            lives[p] = new
+    with (D / "map-lives.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+        for p in sorted(lives):
+            fh.write(json.dumps(lives[p], ensure_ascii=False) + "\n")
+    print(f"lives {len(lives):,}: with an English name {sum(bool(r['en']) for r in lives.values()):,}, a card {sum(bool(r['card_en']) for r in lives.values()):,}; "
+          + ", ".join(f"{k} {sum(len(r[k]) for r in lives.values()):,}" for k in LISTS)
+          + f"; births {sum(bool(r['birth']) for r in lives.values()):,}, deaths {sum(bool(r['death']) for r in lives.values()):,}")
+    print("  ", dict(n))
+
+    # ---- checks -------------------------------------------------------------
+    c, off, gain = Counter(), [], 0
+    for r in lives.values():
+        y, have = (r["death"] or {}).get("year"), at[r["person"]]["died"]
+        if r["reader"] == "siyar" or not isinstance(y, int):
+            continue
+        if not have:
+            gain += 1
+            continue
+        d = min(abs(y - have[0]), abs(y - have[1])) if not have[0] <= y <= have[1] else 0
+        c["same" if d <= 1 else "within 5" if d <= 5 else "same tens" if (y - have[0]) % 100 in (0, 1, 99) else "other"] += 1
+        if d > 5:
+            off.append((r["person"], y, have, r["death"]["ev"]))
+    t = c.total()
+    print(f"death years read by the model against the scripts': " + ", ".join(f"{k} {100 * v / max(t, 1):.1f}%" for k, v in c.most_common()) + f" of {t:,}; {gain:,} people had none before")
+    where = {r["person"]: r for r in load("map-person-places.jsonl")}
+    names = {x["id"]: fold(x["name"]) for x in load("map-places.jsonl")}
+    c2: dict[str, Counter] = defaultdict(Counter)
+    for r in lives.values():
+        got = where.get(r["person"])
+        if r["reader"] == "siyar" or not got:
+            continue
+        for x in r["places"]:
+            mine = {names.get(q["place"], "") for q in got["places"] if q["rel"] == x["rel"]}
+            if mine:
+                c2[x["rel"]][fold(str(x["place"])) in mine] += 1
+    print("places against the scripts' for the same relation: " + ", ".join(f"{k} {100 * v[True] / v.total():.0f}% of {v.total():,}" for k, v in sorted(c2.items(), key=lambda kv: -kv[1].total())))
+    if "--show" in sys.argv:
+        k = int(sys.argv[sys.argv.index("--show") + 1])
+        for x in random.Random(3).sample(off, min(k, len(off))):
+            print("  year differs", *x)
+        for r in random.Random(3).sample([r for r in lives.values() if r["reader"] != "siyar"], k):
+            print(" -", r["en"], "|", r["known"], "|", r["card_en"], "|", r["card_ar"], "|", r["roles"])
+
+
+if __name__ == "__main__":
+    main()

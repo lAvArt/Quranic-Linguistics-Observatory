@@ -8,7 +8,9 @@ without a model. Only fixed wordings are taken, each with its own words kept:
   "سألت أبي عنه فقال: لا بأس به"    al-Jarh wa-l-Taʿdil: the father is Abu Hatim
   "ذكره ابن حبان في الثقات"         a listing, step null: he lists men he does not know
   "كوفي ثقة"                        the author's own word, in the books that
-                                    give one (OWN)
+                                    give one (OWN, BUKHARI)
+  "قلت: فلان؟ قال: ضعيف الحديث"     the books of questions (ASKING): the answer is
+                                    his whom the pupil asks, unless another is named
 
 A verdict is kept as written and placed on a scale of nine steps:
    4 ثقة ثبت   3 ثقة   2 صدوق, لا بأس به   1 صالح, شيخ, يكتب حديثه
@@ -48,7 +50,9 @@ D = REPO / ".rijal-sources" / "derived"
 
 BOOKS = ["tahdhib", "jarh", "tarikhislam", "baghdad", "tadhkira", "kabir", "ijli", "uqayli", "ibnhibban_majruhin",
          "ibnadi", "ibnjawzi_ducafa", "mizan", "mughni", "diwan", "lisan", "ibnqutlubugha", "takmil", "kashif",
-         "tadhhib", "mughultay", "tajil", "tuhfattahsil", "misr", "irshad"]
+         "tadhhib", "mughultay", "tajil", "tuhfattahsil", "misr", "irshad",
+         "bardhaci", "ajurri", "ibnmacin_mihraz", "ahmad_cilal", "ibnshahin", "abuzurca_dimashqi", "fasawi", "bukhari_saghir", "khulasa",
+         "muttafiq", "ansab", "dimashq"]
 
 # Verdicts, on folded text (ا for أ إ آ, ي for ى, ه for ة). Longest first; a
 # denial stands before the word it denies.
@@ -100,7 +104,7 @@ CRITICS = {
     "أبو أحمد الحاكم": r"ابو احمد الحاكم|الحاكم ابو احمد", "الخطيب": r"الخطيب|ابو بكر الخطيب",
     "الأزدي": r"الازدي|ابو الفتح الازدي", "ابن يونس": r"ابن يونس|ابو سعيد بن يونس",
     "صالح جزرة": r"صالح جزره|صالح بن محمد جزره|صالح بن محمد", "ابن خراش": r"ابن خراش", "دحيم": r"دحيم",
-    "مسلمة بن قاسم": r"مسلمه بن قاسم|مسلمه", "ابن عبد البر": r"ابن عبد البر|ابو عمر بن عبد البر",
+    "مسلمة بن قاسم": r"مسلمه بن قاسم|مسلمه(?! بن| ال)", "ابن عبد البر": r"ابن عبد البر|ابو عمر بن عبد البر",
     "ابن حزم": r"ابن حزم", "ابن القطان الفاسي": r"ابن القطان|ابو الحسن بن القطان", "الخليلي": r"الخليلي",
     "ابن شاهين": r"ابن شاهين", "أحمد بن صالح المصري": r"احمد بن صالح|احمد بن صالح المصري", "مسلم": r"مسلم(?! بن)",
     "ابن قانع": r"ابن قانع", "البيهقي": r"البيهقي", "الذهبي": r"الذهبي", "أبو مسهر": r"ابو مسهر",
@@ -140,11 +144,75 @@ OWN = {"ijli": ("العجلي", "head"), "kashif": ("الذهبي", "end"), "mug
 OWN_OK = {"ijli": {3, 4, 2, 1, -1, -2, -4, -5}, "kashif": {4, 3, 2, 0, -1, -2, -3, -4, -5}, "mughni": {0, 2, 3, -2, -3, -4, -5}, "diwan": {0, 2, 3, -2, -3, -4, -5}}
 
 
+# al-Bukhari's own words in his two histories, where nobody else is speaking
+BUKHARI = re.compile(r"(?<![ء-ي])(?<!حديث )(?P<v>منكر الحديث جدا|منكر الحديث|فيه نظر|في حديثه نظر|سكتوا عنه|تركوه|متروك الحديث|ذاهب الحديث|ليس بالقوي)(?=[\s.،]|$)")
+OTHER = re.compile(r"(?<![ء-ي])(?:و|ف)?(?:قال|يقول|رماه|ضعفه|عند|عن) (?!البخاري|ابو عبد الله|محمد بن اسماعيل)[^.]{0,40}$")
+# Books of questions: who answers when nobody is named, and what else "أبي" may mean
+ASKING = {"bardhaci": "أبو زرعة", "ajurri": "أبو داود", "ibnmacin_mihraz": "ابن معين", "ahmad_cilal": "أحمد بن حنبل", "ibnshahin": "ابن شاهين",
+          # here only an answer whose speaker is named counts
+          "abuzurca_dimashqi": None, "fasawi": None, "muttafiq": None, "baghdad": None, "dimashq": None, "mughultay": None}
+ANSWER = re.compile(r"(?<![ء-ي])[وف]?(?:قال|يقول|فيقول)(?:\s+لي)?\s*[:؟،]?\s*")
+TURN = re.compile(r"(?<![ء-ي])[وف]?(?:(?P<him>سالته|سمعته|قلت له|قيل له|قلت|ساله|سئل عن)(?![ء-ي])|(?:سمعت|سالت|سئل|سال رجل|قلت|قيل|ذكرت|حدثني|حدثنا|اخبرنا|قال|عن)\s+(?=(?P<whom>[^.:؟]{2,45})))")
+FILL = {"هو", "كان", "هذا", "ذاك", "ذلك", "رجل", "كوفي", "بصري", "مدني", "مكي", "شامي", "مصري", "واسطي", "بغدادي", "هي", "عندي", "انه", "شيخ", "نعم", "ما", "حديثه", "في", "الحديث", "كنيته",
+        ":", "،", "؟", "-"}
+
+
+def named(t: str) -> str | None:
+    """The critic a phrase begins with, in any case: "أبا داود", "لأبي زرعة"."""
+    c = CRIT_RE.match(re.sub(r"^ل?(?:ابا|ابي) (?=[ء-ي])", "ابو ", re.sub(r"^ل(?=يحيي|احمد)", "", t)))
+    return who(c) if c else None
+
+
+def answers(book: str, t: str, name: str) -> list[tuple[str, int, int]]:
+    """(critic, start, where the verdict stands) for every answer in a book of questions."""
+    own, out = set(name.split()) | FILL, []
+    for m in ANSWER.finditer(t):
+        i, speaker = m.end(), None
+        if book == "ahmad_cilal" and t.startswith("ابي ", i):
+            speaker, i = "أحمد بن حنبل", i + 4
+        elif (c := CRIT_RE.match(t, i)) and not (set(c[0].split()) <= own):  # "قال مسلمة الخشني متروك": the man himself
+            speaker, i = who(c), c.end()
+        for _ in range(12):  # "سمعت أبا داود يقول: كان مهدي بن هلال كذابا"
+            while i < len(t) and t[i] in " :،؟-":
+                i += 1
+            if V_RE.match(t, i):
+                break
+            w = re.compile(r"[ء-ي]+").match(t, i)
+            if not w or w[0] not in own:
+                break
+            i = w.end()
+        v = V_RE.match(t, i)
+        if v and v["v"] in ("شيخ", "صالح") and (w := V_RE.match(t, v.end() + 1)):
+            v, i = w, w.start()
+        if not v or v["v"] in ("شيخ", "صالح") and ASKING[book] is None:
+            continue
+        if speaker is None:
+            for u in reversed(list(TURN.finditer(t, 0, m.start()))):
+                if u["him"]:
+                    if ASKING[book]:
+                        speaker = ASKING[book]
+                        break
+                    continue
+                if book == "ahmad_cilal" and re.match(r"ابي(?: |$)", u["whom"]):
+                    speaker = "أحمد بن حنبل"
+                    break
+                if speaker := named(u["whom"]):
+                    break
+                # "سألت أبا داود عن غيلان بن جامع فقال": the man asked about, not the one who answers
+                if u["whom"].split()[0] not in own and not (ASKING[book] and u[0].split()[0] in ("عن", "قال")):
+                    break
+            else:
+                speaker = ASKING[book]
+        if speaker:
+            out.append((speaker, m.start(), i))
+    return out
+
+
 def who(m: re.Match) -> str:
     return next(_ALIAS[int(k[1:])][1] for k, v in m.groupdict().items() if v and k[0] == "c")
 
 
-def read(book: str, text: str) -> list[dict]:
+def read(book: str, text: str, name: str = "") -> list[dict]:
     """All verdicts in one entry. `text` keeps its spelling for the quote; the
     rules run on the folded words, matched to it word by word."""
     words = text.replace("\n", " ").split()
@@ -217,6 +285,20 @@ def read(book: str, text: str) -> list[dict]:
         for m in MINE.finditer(t):
             if v := V_RE.match(t, m.end()):
                 add("ابن أبي حاتم", WORD_STEP[v["v"]], v[0], m.start(), v.end(), "own")
+    if book in ASKING:
+        for critic, a, i in answers(book, t, " ".join(fold(w) for w in name.split())):
+            step, w, end = judge(V_RE.match(t, i))
+            add(critic, step, w, a, end, "asked")
+        if book == "ibnshahin" and not out:  # he collects the sound ones: "وأشعث بن درهم ثقة"
+            m = re.match(r"و?" + re.escape(" ".join(fold(w) for w in name.split())) + r"\s+", t)
+            if m and (v := V_RE.match(t, m.end())):
+                c = re.compile(r"\s+(?:قاله|كذا قال|قال ذلك) ").match(t, v.end())  # "علي بن مدرك ثقة قاله يحيى"
+                c = c and CRIT_RE.match(t, c.end())
+                add(who(c) if c else "ابن شاهين", WORD_STEP[v["v"]], v[0], m.start(), v.end(), "own")
+    if book in ("kabir", "bukhari_saghir"):
+        for v in BUKHARI.finditer(t):
+            if not OTHER.search(t[max(0, v.start() - 60): v.start()]):
+                add("البخاري", WORD_STEP[v["v"]], v["v"], max(0, v.start() - 25), v.end(), "own")
     if book in OWN:
         critic, where = OWN[book]
         first = SAY.search(t)
@@ -247,7 +329,7 @@ def run(job: tuple[str, int, int]) -> tuple[str, list[dict]]:
     for l in lines:
         r = json.loads(l)
         if not r.get("kind"):
-            out += [{"id": r["id"], "book": book, **v} for v in read(book, r["text"][:60000])]
+            out += [{"id": r["id"], "book": book, **v} for v in read(book, r["text"][:60000], r["name"] or "")]
     return book, out
 
 

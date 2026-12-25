@@ -10,7 +10,7 @@ words on one person become one record, each wording with the books that quote it
 count critics, not quotations.
 
 Output, .rijal-sources/derived/:
-  map-people.jsonl     {id, name, also, kunyas, nisbas, titles, female, born, died,
+  map-people.jsonl     {id, name, also, kunyas, nisbas, trades, bynames, titles, female, born, died, unnamed?,
                         years, books, entries, score, tk, siyar, taqrib, hkg,
                         teachers, students, critics}   (the last three are counts)
   map-relations.jsonl  {teacher, student, how, tk, chains, sources, dates, mutual}
@@ -41,8 +41,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from extract_verdicts import side  # noqa: E402
+from parse_tahdhib_kamal import fold  # noqa: E402
 from resolve_names import RANK  # noqa: E402
-from split_works import WORKS  # noqa: E402
+from epithets import of_person, read as read_epithets  # noqa: E402
+from split_works import ALL  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 D = REPO / ".rijal-sources" / "derived"
@@ -90,10 +92,23 @@ def could_meet(t: list[int] | None, s: list[int] | None) -> bool | None:
     return None if not t or not s else s[1] >= t[0] - 45 and s[0] <= t[1] + 100
 
 
+# printers' marks inside a name: "حفص 244 م 2 بن أبي صفية", "الكتاني1", "الفهري< span>"
+MARKS = re.compile(r"<\s*/?\s*span\s*>|https?\S*|\d+\s*م\s*\d+|\d+|[\[\](){}<>~*|#%]")
+
+
+# the cut of a book sometimes leaves a sentence where a name should be: "في شعبان", "قال المصنف"
+SENTENCE = re.compile(r"(?:نا|ثنا|أنا|قال|وقال|حدثنا|أخبرنا|حدثني|روى|عن|في|من|وفيها|كان|وكان|هو|وهو|لم|إن|أن|فإن|هذا|كذا|ذكر|ذكره|وذكر|يروي|تقدم|يأتي|سمع|قلت|باب|فصل)(?: |$)")
+
+
 def shown_name(p: dict, own: dict[str, str]) -> str:
     """The name to print: the backbone's, or the fullest that is still a name."""
     got = [own[i] for i in [p["id"], *p["also"]] if own.get(i)] or [own[i] for i, _ in p["entries"] if own.get(i)]
-    got = [re.sub(r"\s+", " ", re.sub(r"[\[\](){}~*|]", " ", n)).strip(" ،.:-") for n in got]
+    got = [re.sub(r"\s+", " ", MARKS.sub(" ", n)).strip(" ،,.:-") for n in got]
+    # not "بن مسعود", "قال ابن عدي وجدت"
+    got = [n for n in got if n and not re.match(r"(?:بن|ابن|قال|وقال|كان|وكان|في|من|عن|وهو|هو|يقال|ويقال|وقيل|نا|ثنا|أنا|أنبأ|حدثنا|أخبرنا|حدثني|روى|وفيها) ", n)] or got
+    if p["chain"]:  # the text of a mention may open with somebody else
+        ism = p["chain"][0].split()[0]
+        got = [n for n in got if ism in [t.removeprefix("ال") for t in fold(n).split()[:5]] + fold(n).split()[:5]] or got
     short = [n for n in got if len(n) <= 90]
     return max(short, key=len) if short else min(got, key=len, default="")
 
@@ -107,7 +122,7 @@ def main() -> None:
     at = {p["id"]: p for p in people}
 
     own: dict[str, str] = {}
-    for b in WORKS:
+    for b in ALL:
         for r in load(f"works/{b}.jsonl"):
             own[r["id"]] = r["name"] or ""
     base = {p["person"]: p for p in load("people.jsonl")}
@@ -205,6 +220,7 @@ def main() -> None:
         print(f"  one critic on one person in two books, {k}: same side {100 * c[True] / c.total():.1f}% of {c.total():,}")
 
     # ---- people ------------------------------------------------------------
+    words, spelled = read_epithets(ALL)
     up, down = Counter(s for _, s in rel), Counter(t for t, _ in rel)
     rows = []
     for p in people:
@@ -213,11 +229,13 @@ def main() -> None:
         born = next((b["born"] for b in mine if b.get("born")), None)
         if born and p["died"] and not 9 < p["died"][1] - born < 120:
             born = None
-        rows.append({"id": p["id"], "name": shown_name(p, own), "also": p["also"], "kunyas": p["kunyas"], "nisbas": p["nisbas"], "titles": p["titles"],
-                     "female": p["female"], "born": born, "died": p["died"], "years": p["years"], "books": p["books"], "entries": p["entries"],
+        rows.append({"id": p["id"], "name": shown_name(p, own), "also": p["also"], "kunyas": p["kunyas"], **of_person([e[0] for e in p["entries"]], p["female"], words, spelled),
+                     "titles": p["titles"], "female": p["female"], "born": born, "died": p["died"], "years": p["years"], "books": p["books"], "entries": p["entries"],
                      "score": p["score"], **ref, "teachers": up[p["id"]], "students": down[p["id"]], "critics": per[p["id"]]})
+        if not rows[-1]["name"] or SENTENCE.match(rows[-1]["name"]):
+            rows[-1]["unnamed"] = True  # not to be shown
     save("map-people.jsonl", rows)
-    print(f"people {len(rows):,}; without a name to print {sum(not r['name'] for r in rows):,}; born and died {sum(bool(r['born'] and r['died']) for r in rows):,}; "
+    print(f"people {len(rows):,}; without a name to print {sum(r.get('unnamed', False) for r in rows):,}; born and died {sum(bool(r['born'] and r['died']) for r in rows):,}; "
           f"with a relation {sum(bool(r['teachers'] or r['students']) for r in rows):,}, a verdict {sum(bool(r['critics']) for r in rows):,}, "
           f"both and a death year {sum(bool((r['teachers'] or r['students']) and r['critics'] and r['died']) for r in rows):,} [{time.time() - t0:.0f}s]")
 

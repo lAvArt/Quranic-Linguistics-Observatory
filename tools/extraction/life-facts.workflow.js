@@ -1,7 +1,7 @@
 export const meta = {
   name: 'rijal-life-facts',
   description: 'Read life facts, English names and one-line cards for the people of the rijal map who are not in Siyar',
-  whenToUse: 'In the weekly window. args: {batches: ["l0001", ...] or {from, to}, models?: [{label, model}]}',
+  whenToUse: 'In the weekly window. args: {batches: ["l0001", ...] or {letter, from, to}, models?: [{label, model}]}',
   phases: [{ title: 'Read', detail: 'one agent per batch of up to 45 people' }],
 }
 
@@ -17,7 +17,7 @@ const STATUS = {
 }
 const skip = new Set(args.skip || [])
 const names = (Array.isArray(args.batches) ? args.batches
-  : Array.from({ length: args.batches.to - args.batches.from + 1 }, (_, i) => 'l' + String(args.batches.from + i).padStart(4, '0'))).filter(n => !skip.has(n))
+  : Array.from({ length: args.batches.to - args.batches.from + 1 }, (_, i) => (args.batches.letter || 'l') + String(args.batches.from + i).padStart(4, '0'))).filter(n => !skip.has(n))
 
 const prompt = (name, model) =>
 `Read classical Arabic biographies into structured facts (educational project on the figures of Islamic history). Repo root: ${ROOT}

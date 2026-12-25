@@ -167,6 +167,18 @@ def loosely(a: tuple, i: int) -> bool:
     return within(a, line) or all(t in words or t in line for t in a)
 
 
+def answered(m: dict, i: int) -> bool:
+    """False if the name gives a father, grandfather or byname that this person, as the
+    books name him, does not have: "Ja'far b. 'Asim b. 'Umar" is not Ja'far b. 'Umar."""
+    e = G["ents"][i]
+    a, b = m["chain"], e["chain"]
+    if len(a) <= len(b) or len(b) < 2:
+        return True
+    if a[:len(b)] != b:
+        return False
+    return len(b) > 2 or any(x in e["words"] or "ال" + x in e["words"] for x in a[2:])
+
+
 def lead(top: list[tuple[int, float]], floor: float) -> list[int]:
     """Everyone within one point of the best fit."""
     return [i for i, s in top if top[0][1] - s < 1] if top and top[0][1] >= floor else []
@@ -199,6 +211,10 @@ def settle(job: tuple[str, list[tuple[int, str]]]) -> tuple[str, list[tuple]]:
             best = next(s for i, s in c if i == name)
             if len(m["chain"]) < 2 or any(best - s <= 2.5 and G["size"][i] - (i in q) > G["size"][name] - (name in q) and ok(i, 20, 95) for i, s in c if i != name):
                 name = None
+        if name is not None and not answered(m, name):
+            name = None
+        if fame is not None and not answered(m, fame):
+            fame = None
         out.append((b[0] if len(b) == 1 else None, q, name, fame))
     return f, out
 

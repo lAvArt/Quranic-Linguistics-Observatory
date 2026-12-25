@@ -11,7 +11,7 @@ const STATUS = {
   required: ['ok', 'pairs', 'same', 'note'],
 }
 const skip = new Set(args.skip || [])
-const names = (args.batches || Array.from({ length: args.to - args.from + 1 }, (_, i) => 'p' + String(args.from + i).padStart(4, '0'))).filter(n => !skip.has(n))
+const names = (args.batches || Array.from({ length: args.to - args.from + 1 }, (_, i) => (args.letter || 'p') + String(args.from + i).padStart(4, '0'))).filter(n => !skip.has(n))
 const prompt = (n, model) =>
 `Judge whether pairs of entries from classical Arabic biographical dictionaries are one person or two. Repo root: ${ROOT}
 1. Read tools\\rijal\\PAIRS_SPEC.md and follow it.

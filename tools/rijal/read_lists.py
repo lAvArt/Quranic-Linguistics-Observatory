@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from parse_tahdhib_kamal import parse_item, split_items  # noqa: E402
-from split_works import WORKS, first_words  # noqa: E402
+from split_works import ALL, SUPPORT, first_words  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 D = REPO / ".rijal-sources" / "derived"
@@ -161,7 +161,7 @@ def one(work: str) -> tuple[str, list[str], Counter]:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     t0 = time.time()
-    works = sys.argv[1:] or [w for w in WORKS if w not in DONE]
+    works = sys.argv[1:] or [w for w in ALL if w not in DONE and w not in SUPPORT]
     works.sort(key=lambda w: -(D / f"works/{w}.jsonl").stat().st_size)
     got, total = {}, Counter()
     with Pool(11, initializer=init) as pool:

@@ -13,10 +13,13 @@ The key stays in pairs/key.jsonl, which the reader is not told about.
 and grandfather whom one book lists apart, each shown from another book, among
 as many pairs that are known to be one person.
 
+`--round q` makes a further round after a new joining (q0001 …, key-q.jsonl) from the
+pairs that nobody has judged yet.
+
 Output: .rijal-sources/derived/pairs/batches/p0001.jsonl …  {k, a, b}
 
 Usage:
-    python -X utf8 tools/rijal/make_pair_batches.py [--hard]
+    python -X utf8 tools/rijal/make_pair_batches.py [--hard | --round q]
 """
 
 from __future__ import annotations
@@ -83,7 +86,7 @@ def hard(people: dict, entry: dict, show, rng: random.Random) -> None:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    rng = random.Random(11)
+    rng = random.Random(12 if "--round" in sys.argv else 11)
     entry = {}
     for f in (D / "works").glob("*.jsonl"):
         for l in f.open(encoding="utf-8"):
@@ -110,7 +113,12 @@ def main() -> None:
         return out
 
     of = {i: p["id"] for p in people.values() for i in [p["id"], *p["also"], *(e for e, _ in p["entries"])]}
+    letter = sys.argv[sys.argv.index("--round") + 1] if "--round" in sys.argv else "p"
     rows, seen = [], set()
+    if letter != "p":
+        for r in load("pairs/answers.jsonl"):
+            a, b = of.get(r["a"], r["a"]), of.get(r["b"], r["b"])
+            seen.add((min(a, b), max(a, b)))
     for l in (D / "persons-open.tsv").read_text(encoding="utf-8").splitlines():
         c = l.split("\t")
         a, b = of.get(c[2]), of.get(c[3])
@@ -169,13 +177,13 @@ def main() -> None:
         batches[i % n].insert(rng.randrange(len(batches[i % n]) + 1), x)
     OUT.mkdir(parents=True, exist_ok=True)
     (D / "pairs" / "extracted").mkdir(exist_ok=True)
-    with (D / "pairs" / "key.jsonl").open("w", encoding="utf-8", newline="\n") as key:
+    with (D / "pairs" / ("key.jsonl" if letter == "p" else f"key-{letter}.jsonl")).open("w", encoding="utf-8", newline="\n") as key:
         for i, b in enumerate(batches, 1):
-            with (OUT / f"p{i:04d}.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+            with (OUT / f"{letter}{i:04d}.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
                 for k, (q, r) in enumerate(b, 1):
                     fh.write(json.dumps({"k": k, **q}, ensure_ascii=False) + "\n")
-                    key.write(json.dumps({"batch": f"p{i:04d}", "k": k, **r}, ensure_ascii=False) + "\n")
-    size = [f.stat().st_size for f in OUT.glob("p*.jsonl")]
+                    key.write(json.dumps({"batch": f"{letter}{i:04d}", "k": k, **r}, ensure_ascii=False) + "\n")
+    size = [f.stat().st_size for f in OUT.glob(f"{letter}*.jsonl")]
     print(f"{len(asked):,} open pairs and {len(controls):,} controls in {n} batches, {sum(size) / n / 1000:.0f} kB each, largest {max(size) / 1000:.0f}")
 
 

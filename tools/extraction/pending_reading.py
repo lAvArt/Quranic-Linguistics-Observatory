@@ -2,7 +2,8 @@
 """
 Which batches of the rijal reading have no complete output yet (a stopped agent can
 leave a short file). Prints JSON lists for the args of life-facts, same-person
-and cards .workflow.js.
+and cards .workflow.js. (Life batches l0001 … were the first round; what they left
+unread is in m0001 …)
 
 Usage:
     python -X utf8 tools/extraction/pending_reading.py [life|pairs|cards] [first last]
@@ -13,7 +14,7 @@ import sys
 from pathlib import Path
 
 D = Path(__file__).resolve().parents[2] / ".rijal-sources" / "derived"
-WHERE = {"life": (D / "life", "l*.jsonl", 0), "cards": (D / "life" / "cards", "s*.jsonl", 0), "pairs": (D / "pairs", "p*.jsonl", 1)}
+WHERE = {"life": (D / "life", "[mx]*.jsonl", 0), "cards": (D / "life" / "cards", "s*.jsonl", 0), "pairs": (D / "pairs", "[pqr]*.jsonl", 1)}
 
 
 def pending(kind: str) -> list[str]:

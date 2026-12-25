@@ -46,7 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from company import siyar_facts  # noqa: E402
 from places import fold, gazetteer  # noqa: E402
-from split_works import WORKS  # noqa: E402
+from split_works import ALL, SUPPORT  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 D = REPO / ".rijal-sources" / "derived"
@@ -228,7 +228,7 @@ def main() -> None:
     print(f"names of places known {len(lex):,}; mentioned but not placed {sum(lost.values()):,} of {names.total():,}: {[k for k, _ in lost.most_common(12)]}")
 
     jobs = []
-    for b in WORKS:
+    for b in [b for b in ALL if b not in SUPPORT]:
         n = sum(1 for _ in (D / f"works/{b}.jsonl").open(encoding="utf-8"))
         jobs += [(b, k, k + 3000) for k in range(0, n, 3000)]
     found = defaultdict(list)
@@ -280,7 +280,7 @@ def main() -> None:
             for x in h.get(k, ()):
                 if pl := lex.get(fold(x["name"])):
                     add(rel, pl, "A", "hkg", p["hkg"], None)
-        for n in p["nisbas"]:
+        for n in map(fold, p["nisbas"]):
             if n in NISBA and (pl := lex.get(fold(NISBA[n]))):
                 add("nisba", pl, "B", "nisba", None, n)
         # طرابلس of Syria or of Libya? the one in a region where he has another place

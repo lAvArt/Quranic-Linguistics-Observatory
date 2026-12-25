@@ -63,6 +63,17 @@ def person(name: str) -> dict:
     if kunya and i < len(toks) and toks[i] in SON:
         chain.append(kunya)  # the kunya stands where the ism would
         i += 1
+    if not kunya and len(toks) > 1 and toks[0] in ("ابن", "بن"):
+        # "ابن المبارك": one name, else every "ابن" would fit every other
+        n = 3 if toks[1] in ("عبد", "عبيد", *KUNYA, "اخي", "اخت", "بنت", "ام") and len(toks) > 2 else 2
+        x = toks[1:n]
+        x[-1] = x[-1][2:] if x[-1].startswith("ال") and len(x[-1]) > 4 and len(x) == 1 else x[-1]
+        chain.append("ابن " + " ".join("ابو" if t in ("ابي", "ابا") else t for t in x))
+        i = n
+        if i < len(toks) and toks[i] in SON:
+            i += 1
+        else:
+            return {"kunya": None, "chain": chain, "words": {t for t in toks[i:] if len(t) > 3}}
     while i < len(toks):
         t = toks[i]
         if t in ("عبد", "عبيد") and i + 1 < len(toks) and toks[i + 1].startswith("ال") or t == "عبد" and i + 1 < len(toks):
