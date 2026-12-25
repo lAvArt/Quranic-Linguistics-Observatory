@@ -70,6 +70,9 @@ CRITICS = {
 }
 
 
+RANKS = {**RANK, "fame": RANK["name"]}
+
+
 def load(name: str) -> list[dict]:
     with (D / name).open(encoding="utf-8") as fh:
         return [json.loads(l) for l in fh]
@@ -130,9 +133,29 @@ def main() -> None:
             rel[t, s] = {"teacher": t, "student": s, "how": r["how"], "tk": r["tk"], "chains": r["chains"], "sources": r["sources"], "dates": ok}
             continue
         merged += 1
-        e["how"] = max(e["how"], r["how"], key=RANK.__getitem__)
+        e["how"] = max(e["how"], r["how"], key=RANKS.__getitem__)
         e["tk"], e["chains"] = e["tk"] or r["tk"], max(e["chains"], r["chains"])
         e["sources"] = e["sources"] + [x for x in r["sources"] if x not in e["sources"]]
+    # what the other books name in running text (resolve_lists.py), if it is there
+    n_old, grown = len(rel), Counter()
+    if (D / "lists-relations.jsonl").exists():
+        for r in load("lists-relations.jsonl"):
+            t, s = of.get(r["teacher"]), of.get(r["student"])
+            if not t or not s or t == s:
+                continue
+            ok = could_meet(at[t]["died"], at[s]["died"])
+            e = rel.get((t, s))
+            if e is None:
+                e = rel[t, s] = {"teacher": t, "student": s, "how": r["how"], "tk": None, "chains": 0, "sources": [], "dates": ok}
+                grown[r["how"]] += 1
+            elif RANKS[r["how"]] > RANKS[e["how"]]:
+                e["how"] = r["how"]
+            src = {"id": r["id"], "side": r["side"], "n": r["n"]}
+            if src not in e["sources"]:
+                e["sources"].append(src)
+        print(f"relations from the orderly lists {n_old:,}; new from running text {sum(grown.values()):,} {dict(grown)}")
+        books = Counter(len({x["id"].split("-")[0] for x in e["sources"]} | ({"tk"} if e["tk"] else set())) for e in rel.values())
+        print(f"  stated in one book {books[0] + books[1]:,}, two {books[2]:,}, three or more {sum(v for k, v in books.items() if k > 2):,}")
     both = sum((s, t) in rel for t, s in rel) // 2
     for (t, s), e in rel.items():
         e["mutual"] = (s, t) in rel

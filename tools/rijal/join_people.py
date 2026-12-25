@@ -35,11 +35,17 @@ ancestors, or skip them). Two entries of one book are nearly always two people, 
 (Tarikh al-Islam and Ibn Hibban's Thiqat list some men under two layers), so
 that takes much stronger evidence.
 
+What stays open goes to a reading model (make_pair_batches.py, PAIRS_SPEC.md),
+whose answers, pairs/answers.jsonl, are applied last: "same" joins two people
+unless another answer, two backbone people or two years stand against it.
+Hidden test pairs among the questions say how far it can be trusted (score_pairs.py).
+
 Output, .rijal-sources/derived/:
   persons.jsonl       {id (the backbone's, or else his first entry's: a new run may
                        move him, but the old id still leads to him through `entries` and `also`), person, chain, kunyas, nisbas, titles, female, died, years,
                        books, entries: [[entry id, how]], score}
-                      how: backbone, companions, joined, alone; score = the weakest
+                      how: backbone, companions, joined, read (joined by the
+                      reading model), alone; score = the weakest
                       join; died = what most books say, years = all they say
   persons-open.tsv    for review: "rival", pairs good enough that a rival keeps
                       open, and "likely", pairs that score 3 to 5
@@ -611,6 +617,57 @@ def truth_links(rows: list[tuple]) -> dict[str, str]:
     return got
 
 
+def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
+    """Join what the reading model found to be one person."""
+    f = D / "pairs" / "answers.jsonl"
+    if not f.exists():
+        return people
+    said = load("pairs/answers.jsonl")
+    at = {i: n for n, x in enumerate(people) for i in {*x.ids, *x.also}}
+    root = list(range(len(people)))
+
+    def find(i: int) -> int:
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    against: dict[int, set[int]] = defaultdict(set)
+    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely") or r["v"] == "different")]
+    n = Counter()
+    for v, a, b in asked:
+        if v == "different":
+            n["different, yet joined by score" if a == b else "different"] += 1
+            if a != b:
+                against[a].add(b)
+                against[b].add(a)
+    same = sorted({(min(a, b), max(a, b)) for v, a, b in asked if v == "same" and a != b},
+                  key=lambda p: (-len(people[p[0]].books | people[p[1]].books), p))
+    for a, b in same:
+        i, j = find(a), find(b)
+        if i == j:
+            n["same (already one by way of a third)"] += 1
+            continue
+        x, y = people[i], people[j]
+        g = gap(x, y)
+        no = ("two backbone people" if x.person and y.person else "man and woman" if x.female != y.female
+              else "another answer" if any(find(k) == j for k in against[i]) else "years" if g is not None and g > 12
+              else "one book, two years" if x.books & y.books and g is not None and g > 1 else None)
+        if no:
+            n["same, not applied: " + no] += 1
+            continue
+        for e in y.ids if len(y.ids) <= len(x.ids) else x.ids:
+            if how.get(e) == "joined":
+                how[e] = "read"
+        x.take(y, min(x.low, y.low))
+        root[j] = i
+        against[i] |= against[j]
+        for k in against[j]:
+            against[k].add(i)
+        n["same"] += 1
+    print("the reading model's answers:", ", ".join(f"{k} {v:,}" for k, v in n.most_common()))
+    return [x for i, x in enumerate(people) if root[i] == i]
+
+
 def test_links(rows: list[tuple], truth: dict[str, str], w: dict) -> None:
     """Hide every link and see whether the entries find each other again."""
     print("test links: every known link hidden, all entries joined from nothing")
@@ -722,6 +779,7 @@ def main() -> None:
             start[p["person"]] = x
     before = len(start)
     people, open_, likely = run(list(start.values()), w)
+    people = by_reading(people, how)
     people.sort(key=lambda x: (-len(x.books - BACKBONE), x.ids[0]))
     name = {r[0]: r for r in rows}
     with (D / "persons.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
@@ -730,7 +788,7 @@ def main() -> None:
             fh.write(json.dumps({
                 "id": x.person or min(x.ids), "person": x.person, "also": sorted(x.also - {x.person}), "chain": list(x.chain), "kunyas": sorted(x.kun), "nisbas": sorted(x.nis), "titles": sorted(x.laq),
                 "female": x.female, "died": died(x.years), "years": sorted(set(x.years)), "books": len(x.books - BACKBONE),
-                "entries": [[i, "alone" if alone and how[i] == "joined" else how[i]] for i in x.ids],
+                "entries": [[i, "alone" if alone and how[i] in ("joined", "read") else how[i]] for i in x.ids],
                 "score": None if x.low > 90 else x.low}, ensure_ascii=False) + "\n")
         for p in nameless:  # "أبو أحمد, عن …": nothing to join him by
             _, kun, nis, laq = names_of(p["name"], p["header"])

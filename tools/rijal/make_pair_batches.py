@@ -1,0 +1,183 @@
+# -*- coding: utf-8 -*-
+"""
+Pack the pairs that join_people.py left open into batches for a reading model
+(PAIRS_SPEC.md): are these two entries one person?
+
+About one pair in ten is a control whose answer is known, unmarked:
+  same       an entry whose link to its person rests on a death year or a full name,
+             shown against the rest of that person
+  different  two people of the backbone with the same name and father's name
+The key stays in pairs/key.jsonl, which the reader is not told about.
+
+`--hard` makes a test only (batches c0001 …, key-hard.jsonl): men of one name, father
+and grandfather whom one book lists apart, each shown from another book, among
+as many pairs that are known to be one person.
+
+Output: .rijal-sources/derived/pairs/batches/p0001.jsonl …  {k, a, b}
+
+Usage:
+    python -X utf8 tools/rijal/make_pair_batches.py [--hard]
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+D = REPO / ".rijal-sources" / "derived"
+OUT = D / "pairs" / "batches"
+EACH = 40
+
+
+def load(name: str) -> list[dict]:
+    with (D / name).open(encoding="utf-8") as fh:
+        return [json.loads(l) for l in fh]
+
+
+def hard(people: dict, entry: dict, show, rng: random.Random) -> None:
+    chain = {p["id"]: p["chain"] for p in load("persons.jsonl")}
+    alike = defaultdict(list)
+    for i, c in chain.items():
+        if len(c) >= 2:
+            alike[tuple(c[:2])].append(i)
+    asked = []
+    for ids in alike.values():
+        books = {i: {e.split("-")[0]: e for e, _ in people[i]["entries"] if e in entry} for i in ids}
+        for n, x in enumerate(ids):
+            for y in ids[n + 1:]:
+                cx, cy = chain[x], chain[y]
+                m = min(len(cx), len(cy), 4)
+                dx, dy = people[x]["died"], people[y]["died"]
+                if cx[:m] != cy[:m] or dx and dy and abs(dx[0] - dy[0]) > 40:
+                    continue
+                if set(books[x]) & set(books[y]) and len(set(books[x]) | set(books[y])) >= 2:
+                    a = rng.choice(sorted(books[x]))
+                    b = [k for k in sorted(books[y]) if k != a]
+                    if b:
+                        asked.append((max(len(cx), len(cy)), {"a": show(x, [books[x][a]]), "b": show(y, [books[y][rng.choice(b)]])},
+                                      {"kind": f"hard {m} names", "answer": "different", "a": x, "b": y}))
+    rng.shuffle(asked)
+    print(f"{len(asked):,} pairs of namesakes listed apart by one book")
+    pick = [(q, r) for _, q, r in asked[:140]]
+    linked = [p for p in people.values() if p["books"] >= 3]
+    rng.shuffle(linked)
+    for p in linked[:140]:
+        es = [e for e, _ in p["entries"] if e in entry]
+        if len(es) >= 2:
+            x, y = rng.sample(es, 2)
+            pick.append(({"a": show(p["id"], [x]), "b": show(p["id"], [y])}, {"kind": "joined before", "answer": "same", "a": x, "b": y}))
+    rng.shuffle(pick)
+    with (D / "pairs" / "key-hard.jsonl").open("w", encoding="utf-8", newline="\n") as key:
+        for i in range(0, len(pick), EACH):
+            n = f"c{i // EACH + 1:04d}"
+            with (OUT / f"{n}.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+                for k, (q, r) in enumerate(pick[i:i + EACH], 1):
+                    fh.write(json.dumps({"k": k, **q}, ensure_ascii=False) + "\n")
+                    key.write(json.dumps({"batch": n, "k": k, **r}, ensure_ascii=False) + "\n")
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    rng = random.Random(11)
+    entry = {}
+    for f in (D / "works").glob("*.jsonl"):
+        for l in f.open(encoding="utf-8"):
+            r = json.loads(l)
+            entry[r["id"]] = (r["name"] or "", re.sub(r"\s+", " ", re.sub(r"<[^>]{1,40}>|#\d+#", " ", r["text"]))[:900])
+    people = {p["id"]: p for p in load("map-people.jsonl")}
+    near = defaultdict(lambda: {"heard from": [], "heard by": []})
+    for r in load("map-relations.jsonl"):
+        for me, you, w in ((r["student"], r["teacher"], "heard from"), (r["teacher"], r["student"], "heard by")):
+            if you in people and len(near[me][w]) < 40:
+                near[me][w].append((people[you]["books"], people[you]["name"][:40]))
+
+    def show(pid: str, only: list[str] | None = None, without: str | None = None) -> dict:
+        p = people[pid]
+        es = only or [e for e, _ in p["entries"] if e != without]
+        es = sorted((e for e in es if e in entry), key=lambda e: -min(len(entry[e][1]), 500))
+        out = {"name": max((entry[e][0] for e in es), key=lambda n: (len(n) <= 90, len(n)), default=p["name"]), "books": len({e.split("-")[0] for e in es}),
+               "texts": [{"book": e.split("-")[0], "text": entry[e][1][: 420 if k == 0 else 260]} for k, e in enumerate(es[:3])]}
+        if not only:
+            out["died"] = p["died"]
+            for w, v in near[pid].items():
+                if v:
+                    out[w] = [n for _, n in sorted(v, key=lambda x: x[0])[:5]]
+        return out
+
+    of = {i: p["id"] for p in people.values() for i in [p["id"], *p["also"], *(e for e, _ in p["entries"])]}
+    rows, seen = [], set()
+    for l in (D / "persons-open.tsv").read_text(encoding="utf-8").splitlines():
+        c = l.split("\t")
+        a, b = of.get(c[2]), of.get(c[3])
+        if c[0] in ("rival", "likely") and a and b and a != b and (min(a, b), max(a, b)) not in seen:
+            seen.add((min(a, b), max(a, b)))
+            rows.append({"kind": c[0], "score": float(c[1]), "a": a, "b": b})
+    # one cluster's pairs stay together
+    up: dict[str, str] = {}
+
+    def top(x: str) -> str:
+        while up.setdefault(x, x) != x:
+            x = up[x]
+        return x
+    for r in rows:
+        up[top(r["a"])] = top(r["b"])
+    rows.sort(key=lambda r: (top(r["a"]), -r["score"]))
+    asked = [({"a": show(r["a"]), "b": show(r["b"])}, r) for r in rows]
+
+    if "--hard" in sys.argv:
+        return hard(people, entry, show, rng)
+
+    # ---- controls ----
+    grade = {}
+    for f in ("links-works.jsonl",):
+        for l in load(f):
+            if l["grade"] in ("dated", "name"):
+                grade[l["id"]] = l["person"]
+    controls = []
+    linked = [p for p in people.values() if p["tk"] and p["books"] >= 2]
+    rng.shuffle(linked)
+    for p in linked:
+        es = [e for e, _ in p["entries"] if grade.get(e) and e in entry]
+        if len(es) >= 2 and len(p["name"].split()) < 9:
+            e = rng.choice(es)
+            controls.append(({"a": show(p["id"], [e]), "b": show(p["id"], None, e)}, {"kind": "control", "answer": "same", "a": e, "b": p["id"]}))
+        if len(controls) >= len(rows) // 20:
+            break
+    by = defaultdict(list)
+    for p in people.values():
+        if p["tk"] and p["books"] >= 1:
+            w = re.sub(r"\bابن\b", "بن", p["name"]).split(" بن ")
+            if len(w) > 1:
+                by[w[0], w[1].split(" ")[0] if not w[1].startswith("عبد ") else " ".join(w[1].split()[:2])].append(p["id"])
+    twins = [(x, y) for v in by.values() for i, x in enumerate(v) for y in v[i + 1:]]
+    rng.shuffle(twins)
+    for x, y in twins[: len(rows) // 20]:
+        e = [e for e, _ in people[x]["entries"] if e in entry]
+        controls.append(({"a": show(x, [rng.choice(e)]) if e else show(x), "b": show(y)}, {"kind": "control", "answer": "different", "a": x, "b": y}))
+
+    n = max(1, round((len(asked) + len(controls)) / EACH))
+    batches = [[] for _ in range(n)]
+    for i, x in enumerate(asked):
+        batches[i * n // len(asked)].append(x)
+    rng.shuffle(controls)
+    for i, x in enumerate(controls):
+        batches[i % n].insert(rng.randrange(len(batches[i % n]) + 1), x)
+    OUT.mkdir(parents=True, exist_ok=True)
+    (D / "pairs" / "extracted").mkdir(exist_ok=True)
+    with (D / "pairs" / "key.jsonl").open("w", encoding="utf-8", newline="\n") as key:
+        for i, b in enumerate(batches, 1):
+            with (OUT / f"p{i:04d}.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+                for k, (q, r) in enumerate(b, 1):
+                    fh.write(json.dumps({"k": k, **q}, ensure_ascii=False) + "\n")
+                    key.write(json.dumps({"batch": f"p{i:04d}", "k": k, **r}, ensure_ascii=False) + "\n")
+    size = [f.stat().st_size for f in OUT.glob("p*.jsonl")]
+    print(f"{len(asked):,} open pairs and {len(controls):,} controls in {n} batches, {sum(size) / n / 1000:.0f} kB each, largest {max(size) / 1000:.0f}")
+
+
+if __name__ == "__main__":
+    main()
