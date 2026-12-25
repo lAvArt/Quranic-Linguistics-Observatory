@@ -115,6 +115,36 @@ def shown_name(p: dict, own: dict[str, str]) -> str:
     return max(short, key=len) if short else min(got, key=len, default="")
 
 
+def wrong_births(rel: dict, row: dict[str, dict]) -> int:
+    """A birth year that one book alone gives may be another man's ("ولد" of his son, of
+    the next entry). It goes if two or more of his teachers died before it, or of his
+    students while he was a child, and more of them than could have met him."""
+    fits: dict[str, Counter] = defaultdict(Counter)
+    for t, s in rel:
+        a, b = row[t], row[s]
+        if b["born"] and a["died"]:
+            fits[s][a["died"][1] >= b["born"] + 3] += 1
+        if a["born"] and b["died"]:
+            fits[t][b["died"][1] >= a["born"] + 12] += 1
+    n = 0
+    for i, c in fits.items():
+        if c[False] >= 2 and c[False] > c[True] and row[i].get("born_from", {}).get("books") == 1:
+            row[i]["born"] = None
+            del row[i]["born_from"]
+            n += 1
+    return n
+
+
+def could_judge(critic: dict, p: dict) -> bool:
+    """Nobody is graded by a man who died before he was ten, or seventy years before him;
+    and a man's word on himself is somebody else's, quoted in his entry."""
+    if critic["id"] == p["id"]:
+        return False
+    if not critic["died"]:
+        return True
+    return not (p["born"] and p["born"] > critic["died"][1] - 10 or p["died"] and p["died"][0] >= critic["died"][1] + 70)
+
+
 def right_century(rel: dict, at: dict[str, dict]) -> tuple[set[str], set[str]]:
     """A book that writes "سنة أربع عشرة" for 114 puts a man a hundred years too early, and
     another, filled up wrongly, a hundred too late. If he could have met hardly any of his
@@ -241,6 +271,35 @@ def main() -> None:
         n = c[True] + c[False]
         print(f"  {k}: {n:,} with both death years, {100 * c[False] / max(n, 1):.2f}% could not have met; {c[None]:,} without")
 
+    # ---- people ------------------------------------------------------------
+    words, spelled = read_epithets(ALL)
+    up, down = Counter(s for _, s in rel), Counter(t for t, _ in rel)
+    rows = []
+    born_in, killed = births.read(of), battle_deaths.read(of)
+    for p in people:
+        mine = [base[i] for i in [p["id"], *p["also"], *(e[0] for e in p["entries"])] if i in base]
+        ref = {k: next((b[k] for b in mine if b.get(k)), None) for k in ("tk", "siyar", "taqrib", "hkg")}
+        born = next((b["born"] for b in mine if b.get("born")), None)
+        if born and p["died"] and not 9 < p["died"][1] - born < 120:
+            born = None
+        why: dict[str, dict] = {}
+        if not born and (b := births.pick(born_in.get(p["id"], []), p["died"])):
+            born, why["born_from"] = b.pop("year"), {k: v for k, v in b.items() if v}
+        died = p["died"]
+        if p["id"] in century:
+            why["died_from"] = {"century": True}
+        if not died and p["id"] not in no_year and (k := battle_deaths.pick(killed.get(p["id"], []))):
+            # one book alone may mean his father; who narrated to others was not killed at Uhud
+            if k["books"] > 1 or k["event"] not in ("بدر", "فتح مكة") and not (k["years"][1] < 13 and down[p["id"]] > 1):
+                died, why["died_from"] = k.pop("years"), k
+        rows.append({"id": p["id"], "name": shown_name(p, own), "also": p["also"], "kunyas": p["kunyas"], **of_person([e[0] for e in p["entries"]], p["female"], words, spelled),
+                     "titles": p["titles"], "female": p["female"], "born": born, "died": died, **why, "years": p["years"], "books": p["books"], "entries": p["entries"],
+                     "score": p["score"], **ref, "teachers": up[p["id"]], "students": down[p["id"]], "critics": 0})
+        if not rows[-1]["name"] or SENTENCE.match(rows[-1]["name"]):
+            rows[-1]["unnamed"] = True  # not to be shown
+    row = {x["id"]: x for x in rows}
+    false_births = wrong_births(rel, row)
+
     # ---- verdicts ----------------------------------------------------------
     who, open_ = {}, []
     for c, (line, y) in CRITICS.items():
@@ -265,6 +324,25 @@ def main() -> None:
         x["quotes"].append({"entry": v["id"], "quote": v["quote"]})
         if v["step"] is not None:
             steps[p, v["critic"]].append((v["book"], v["id"], v["step"]))
+    # impossible ones: a quote about somebody else in his entry, or an entry that is not his
+    gone = [k for k in said if k[1] in who and not could_judge(row[who[k[1]]], row[k[0]])]
+    # but if no critic at all fits, it is the year that is wrong, unless the backbone has it
+    count = Counter(p for p, _ in said)
+    no_critic = {p for p, c in Counter(p for p, _ in gone).items() if c >= 2 and c == count[p] and not row[p]["tk"] and not row[p]["siyar"]}
+    for p in no_critic:
+        row[p]["died"] = None
+        row[p].pop("died_from", None)
+    gone = [k for k in gone if k[0] not in no_critic]
+    with (D / "verdicts-dropped.tsv").open("w", encoding="utf-8", newline="\n") as fh:
+        for k in sorted(gone):
+            for x in said[k].values():
+                for q in x["quotes"]:
+                    fh.write("\t".join([k[1], k[0], row[k[0]]["name"], str(row[k[0]]["born"] or ""), str((row[k[0]]["died"] or [""])[0]), q["entry"], q["quote"]]) + "\n")
+    for k in gone:
+        n -= sum(len(x["quotes"]) for x in said.pop(k).values())
+        steps.pop(k, None)
+    print(f"verdicts nobody could have given dropped: {len(gone)} pairs ({sum(who[c] == p for p, c in gone)} of a man on himself); "
+          f"birth years that his company denies dropped: {false_births}; death years that all his critics deny: {len(no_critic)} {sorted(no_critic)}")
     save("map-verdicts.jsonl", [{"person": p, "critic": c, "critic_id": who.get(c), "said": list(x.values())} for (p, c), x in sorted(said.items())])
     per = Counter(p for p, _ in said)
     print(f"verdicts {n:,} on {len(per):,} people: {len(said):,} pairs of critic and person; {sum(v >= 3 for v in per.values()):,} people with three "
@@ -278,32 +356,8 @@ def main() -> None:
     for k, c in twice.items():
         print(f"  one critic on one person in two books, {k}: same side {100 * c[True] / c.total():.1f}% of {c.total():,}")
 
-    # ---- people ------------------------------------------------------------
-    words, spelled = read_epithets(ALL)
-    up, down = Counter(s for _, s in rel), Counter(t for t, _ in rel)
-    rows = []
-    born_in, killed = births.read(of), battle_deaths.read(of)
-    for p in people:
-        mine = [base[i] for i in [p["id"], *p["also"], *(e[0] for e in p["entries"])] if i in base]
-        ref = {k: next((b[k] for b in mine if b.get(k)), None) for k in ("tk", "siyar", "taqrib", "hkg")}
-        born = next((b["born"] for b in mine if b.get("born")), None)
-        if born and p["died"] and not 9 < p["died"][1] - born < 120:
-            born = None
-        why: dict[str, dict] = {}
-        if not born and (b := births.pick(born_in.get(p["id"], []), p["died"])):
-            born, why["born_from"] = b.pop("year"), {k: v for k, v in b.items() if v}
-        died = p["died"]
-        if p["id"] in century:
-            why["died_from"] = {"century": True}
-        if not died and p["id"] not in no_year and (k := battle_deaths.pick(killed.get(p["id"], []))):
-            # one book alone may mean his father; who narrated to others was not killed at Uhud
-            if k["books"] > 1 or k["event"] not in ("بدر", "فتح مكة") and not (k["years"][1] < 13 and down[p["id"]] > 1):
-                died, why["died_from"] = k.pop("years"), k
-        rows.append({"id": p["id"], "name": shown_name(p, own), "also": p["also"], "kunyas": p["kunyas"], **of_person([e[0] for e in p["entries"]], p["female"], words, spelled),
-                     "titles": p["titles"], "female": p["female"], "born": born, "died": died, **why, "years": p["years"], "books": p["books"], "entries": p["entries"],
-                     "score": p["score"], **ref, "teachers": up[p["id"]], "students": down[p["id"]], "critics": per[p["id"]]})
-        if not rows[-1]["name"] or SENTENCE.match(rows[-1]["name"]):
-            rows[-1]["unnamed"] = True  # not to be shown
+    for x in rows:
+        x["critics"] = per[x["id"]]
     save("map-people.jsonl", rows)
     print(f"people {len(rows):,}; without a name to print {sum(r.get('unnamed', False) for r in rows):,}; born and died {sum(bool(r['born'] and r['died']) for r in rows):,}; "
           f"with a relation {sum(bool(r['teachers'] or r['students']) for r in rows):,}, a verdict {sum(bool(r['critics']) for r in rows):,}, "
