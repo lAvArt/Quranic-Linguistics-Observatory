@@ -216,21 +216,21 @@ himself were not joined across books):
 
 ### Names → people: who heard from whom, beyond Tahdhib al-Kamal
 
-`resolve_names.py` (45 s) resolves the 370,962 names in the lists of Tahdhib
-al-Kamal, Siyar, Tarikh al-Islam and al-Jarh. Result: 155,225 relations
-(`relations.jsonl`), 85,949 of them not in Tahdhib al-Kamal, 44,246 in two or
+`resolve_names.py` (45 s) resolves the 375,122 names in the lists of Tahdhib
+al-Kamal, Siyar, Tarikh al-Islam and al-Jarh. Result: 157,560 relations
+(`relations.jsonl`), 88,284 of them not in Tahdhib al-Kamal, 45,315 in two or
 more works. Each says how it was settled; each rule was run alone and compared
 with the person the isnads or Tahdhib al-Kamal point to:
 
 | `how` | relations | rule | right | tier |
 | --- | --- | --- | --- | --- |
-| `both` | 46,570 | each side names the other | 98.1 % | S |
-| `known` | 11,740 | fits exactly one person already linked by the isnads or Tahdhib al-Kamal | (is the yardstick) | S |
-| `name` | 65,572 | full enough name, one person fits | 95.6 % | B |
-| `fuller` | 7,816 | short in Siyar, spelled out by the model that read it | 96.1 % | B |
-| `usual` | 23,527 | short name that means one person in 90 % or more of settled cases | 98.7 % | B |
+| `both` | 46,652 | each side names the other | 98.1 % | S |
+| `known` | 11,988 | fits exactly one person already linked by the isnads or Tahdhib al-Kamal | (is the yardstick) | S |
+| `name` | 66,323 | full enough name, one person fits | 95.6 % | B |
+| `fuller` | 7,810 | short in Siyar, spelled out by the model that read it | 96.1 % | B |
+| `usual` | 24,787 | short name that means one person in 90 % or more of settled cases | 98.7 % | B |
 
-Not settled: 28 % of the names in Tarikh al-Islam and al-Jarh, 20 % in Siyar
+Not settled: 27 % of the names in Tarikh al-Islam and al-Jarh, 20 % in Siyar
 (several people fit, or nobody has an entry); `names-open.tsv` lists them by
 frequency.
 
@@ -247,7 +247,7 @@ through pairs that pointed both ways, so look there first when something seems o
 al-Kashif, al-Mughni and al-Diwan, and Ibn Hibban's listing in his Thiqat (no
 step: he lists men he does not know). In the books of questions (al-Ajurri to Abu
 Dawud, al-Bardhaʿi to Abu Zurʿa, Ibn Muhriz to Ibn Maʿin, ʿAbd Allah to Ahmad) the
-answer belongs to the man asked, unless he quotes somebody. 89,145 verdicts from 35
+answer belongs to the man asked, unless he quotes somebody. 89,144 verdicts from 35
 books, each with critic, wording, quote and a step from 4 (ثقة ثبت) to -5 (كذاب).
 The step is ours, the words are the critic's; show the words.
 
@@ -271,19 +271,19 @@ rare words both texts share, death years, nisbas, kunyas, titles such as شها�
 A pair stays open if somebody else fits almost as well; the reader's answers (next
 section) come last.
 
-422,830 entries become 173,974 people (`persons.jsonl`): 12,938 with a person of the
-backbone, 46,566 new ones in two or more books, 114,470 in one book only. 279,162 entries
+422,874 entries become 171,764 people (`persons.jsonl`): 12,847 with a person of the
+backbone, 46,425 new ones in two or more books, 112,492 in one book only. 281,552 entries
 stand with another. Every entry says how it got there: `backbone`, `companions`,
-`joined`, `read` (the reader's answer), `name` (a mention placed by its name alone) or
-`alone`. All joins are tier B. The id is the backbone's, or else the first of his
+`joined`, `read` (the reader's answer), `line` (five or more fathers in common),
+`name` (a mention placed by its name alone) or `alone`. All joins are tier B. The id is the backbone's, or else the first of his
 entries; any id used before still leads to him through `entries` and `also`.
 
 | Test | Result |
 | --- | --- |
-| every known link hidden, then compared | 117,388 joined pairs, 99.65 % right; 88.3 % of the 132,533 true pairs found |
-| unlinked people, death years held back | within 2 years: 86.4 % at score 5–6, 88.0 % at 6–8, 92.4 % at 8+ |
-| the same, died after 700 AH | 95.6 % |
-| people with an entry whose father contradicts most of the others (`check_mixed.py`) | 108 of 52,530 (0.2 %) |
+| every known link hidden, then compared | 118,289 joined pairs, 99.65 % right; 88.2 % of the 133,686 true pairs found |
+| unlinked people, death years held back | within 2 years: 86.5 % at score 5–6, 88.0 % at 6–8, 92.4 % at 8+ |
+| the same, died after 700 AH | 95.7 % |
+| people with an entry whose father contradicts most of the others (`check_mixed.py`) | 427 of 52,572 (0.8 %) |
 | one critic on one man, quoted in two books that only joining brought together | same side in 96.2 % (books linked before: 96.0 %) |
 
 Most years that differ in the second test are books disagreeing about one man, so it
@@ -298,11 +298,16 @@ understates the joins. Rules that came from famous men who were in pieces, or mi
   has twice, among them Abu Saʿid al-Khudri.
 - Of several lines of fathers, the one that contains most of the others is his: the
   longest may skip a generation, as in "أحمد بن حنبل بن هلال بن أسد".
+- Praise before a name hid the most famous: "شيخ الإسلام علم الأعلام … أحمد بن علي" is Ibn
+  Hajar. An opening that is no name is skipped, unless a word on the way ("مولى", "عمة",
+  "أخبرنا") says that the name after it is somebody else's.
+- Two lines of five names or more that agree to the end of the shorter are one man (`line`),
+  if books, years, kunya and nisba allow it and nobody else fits.
 - al-Mundhiri and his time give nearly every father a kunya and a name ("علي بن أبي
   الفرج المبارك"); there the kunya goes. Early books know some fathers by it alone, so
   there it stays: dropping it everywhere made the relations worse.
 
-Still weak: about one true pair in eight is missed by the script, so 173,974 is not a
+Still weak: about one true pair in eight is missed by the script, so 171,764 is not a
 count of people. If a book lists a man twice, its two entries can block everyone else.
 Letting such pairs stop blocking was tried and dropped: 2 of 22 new joins read were
 wrong. `persons-open.tsv` holds what was left open.
@@ -311,34 +316,35 @@ wrong. `persons-open.tsv` holds what was left open.
 
 Where the evidence of `join_people.py` was not enough, a model (Fable, then Opus 5.6)
 read both texts and said same, different or unsure (`PAIRS_SPEC.md`,
-`make_pair_batches.py`, `score_pairs.py`). Five rounds (`p` to `t`), 42,582 answers. Pairs with a known
+`make_pair_batches.py`, `score_pairs.py`). Six rounds (`p` to `u`), 45,222 answers. Pairs with a known
 answer were hidden among the questions:
 
 | Hidden pairs | Fable | Opus |
 | --- | --- | --- |
-| known to be two men | 893: 98.4 % different, 2 called the same | 1,038: 99.2 %, 2 called the same |
-| known to be one man | 1,060: 99.3 % the same, 3 called different | 1,011: 99.2 %, 5 called different |
+| known to be two men | 893: 98.4 % different, 2 called the same | 1,161: 99.2 %, 2 called the same |
+| known to be one man | 1,060: 99.3 % the same, 3 called different | 1,134: 99.1 %, 6 called different |
 | namesakes with two to four names in common | 140: 123 different, 15 unsure; the 2 called the same are one man whom the book lists twice | |
 
-Of the open pairs, 96.7 % of the likely ones and 94.7 % of those with a rival are the same
+Of the open pairs, 96.6 % of the likely ones and 94.7 % of those with a rival are the same
 man. The last rounds asked about dates. People born in one year whose names or death
-years made them look like one (`dates`) were one in 80 % of 1,315. People who died in one
+years made them look like one (`dates`) were one in 80 % of 1,329. People who died in one
 year, with fathers that fit and a shared kunya or nisba (`died`), were one in only 36 % of
-700: never join on that alone. `join_people.py` applies the answers
-last and refuses a "same" that would unite two people of the backbone, a man and a
-woman, two death years more than 12 years apart, or two entries of one book with
+713: never join on that alone. People who share their first four names and little
+else against them (`line`) were one in 31.5 % of 2,226. `join_people.py` applies the answers
+last and refuses a "same" that would unite two people whom Tahdhib al-Kamal lists apart, a man
+and a woman, two death years more than 12 years apart, or two entries of one book with
 different years. The answers are kept in `pairs/answers.jsonl`, so nothing is read twice.
 
 ### Teachers and students in running text
 
 Most books write "روى عن … روى عنه …" as prose. `read_lists.py` (8 s) cuts these
-passages out of all split books and into names: 680,543 names. `resolve_lists.py` (80 s)
+passages out of all split books and into names: 681,505 names. `resolve_lists.py` (80 s)
 finds the person meant, by five rules, each tried alone on relations that Tahdhib
 al-Kamal already settles:
 
 | `how` | rule | right |
 | --- | --- | --- |
-| `both` | each side names the other | 97.0 % |
+| `both` | each side names the other | 97.2 % |
 | `known` | fits one person already tied to him | (is the yardstick) |
 | `fame` | one man of that name is far better known than the rest | 98.8 % |
 | `name` | full enough name, one person fits, nobody better known nearly fits | 97.9 % |
@@ -346,7 +352,7 @@ al-Kamal already settles:
 
 A person is refused if the name gives a father, grandfather or byname he lacks, or
 skips his father while another man fits directly: "أحمد بن حنبل" may skip one, "عمرو بن
-دينار" is not عمرو بن عثمان بن دينار. About two names in three are settled (460,126);
+دينار" is not عمرو بن عثمان بن دينار. About two names in three are settled (463,934);
 `lists-open.tsv` has the rest by frequency.
 
 ### Everything on one id
@@ -356,34 +362,47 @@ should read these files, those of the next sections, and nothing before them:
 
 | File | Content |
 | --- | --- |
-| `map-people.jsonl` | 174,116 people: name to print, kunyas, nisbas, trades, bynames, born, died, all years given, entries, ids in the sources, number of teachers, students and critics |
-| `map-relations.jsonl` | 279,230 teacher → student pairs between 77,341 people, with the rule, the isnad count and every source; 80,841 are stated in three books or more |
-| `map-verdicts.jsonl` | 45,382 pairs of critic and person, for 21,899 people (4,906 with three critics or more); each wording with the books that quote it. All 55 critics are people of the map themselves |
+| `map-people.jsonl` | 171,906 people: name to print, kunyas, nisbas, trades, bynames, born, died, all years given, entries, ids in the sources, number of teachers, students and critics |
+| `map-relations.jsonl` | 276,406 teacher → student pairs between 76,837 people, with the rule, the isnad count and every source; 82,388 are stated in three books or more |
+| `map-verdicts.jsonl` | 45,156 pairs of critic and person, for 21,776 people (4,873 with three critics or more); each wording with the books that quote it. All 55 critics are people of the map themselves |
 
-186 people carry `unnamed`: the cut of a book left a sentence where the name should
+171 people carry `unnamed`: the cut of a book left a sentence where the name should
 be ("في شعبان"). Do not show them.
 
 A book that writes "سنة أربع عشرة" for 114 puts a man a century too early. Where he could
-have met hardly any of his teachers and students, they decide the century (23 people,
-`died_from: century`), or he has no year if none fits (10).
+have met hardly any of his teachers and students, they decide the century (24 people,
+`died_from: century`), or he has no year if none fits (11).
 
-Checks: nobody became his own teacher. Where both death years are known, 0.78 % of the
-relations could not have happened, 3.4 % where a year came only by joining: these
-carry `dates: false`. 1,375 pairs point both ways (`mutual`): peers did hear from each other, but some
-are wrong names, so treat them as open. Where three books or more give one direction and
-one name in one book the other, the other is dropped (673; 21 of 22 read were wrong).
+Checks: nobody became his own teacher. Where both death years are known, 0.79 % of the
+relations could not have happened, 3.0 % where a year came only by joining: these
+carry `dates: false`. 658 pairs point both ways (`mutual`): peers did hear from each other, but some
+are wrong names, so treat them as open. A direction that rests on one name in one book is
+dropped if the opposite stands in two books, in a chain of the isnads, or is the only one
+the death years allow easily (1,365 dropped; about 50 of 55 read were wrong).
+
+A verdict is dropped if its critic is the man himself, died before he was ten, or died 70
+years or more before him (29 pairs, listed in `verdicts-dropped.tsv`): a quote about
+somebody else in his entry, an entry that is not his, or another critic of the same short
+name. A birth year from one book is dropped if two or more of his teachers and students,
+and most of them, rule it out. A wrong man of the right time passes both checks.
+
+`export_map.py` (15 s) makes the smaller files for the interface in `export/`: `graph.json`
+with the 57,609 people of two books or more and the 80,716 relations among them that three
+books state, `places.json`, and one of 2,048 files in `detail/` with everything on a person.
+Run `export_sources.py` after it, since it empties the folder: `sources.json` names the 94
+books behind the entry ids, from the OpenITI headers and catalogue.
 
 ### Years
 
-A time line needs both ends of a life. 15,892 people have a birth year, 48,425 a death
-year, 12,062 both. Where a year does not come from the backbone, `born_from` or `died_from`
+A time line needs both ends of a life. 15,179 people have a birth year, 47,556 a death
+year, 11,600 both. Where a year does not come from the backbone, `born_from` or `died_from`
 says what it rests on:
 
 | Source | Script | Checked against years known from elsewhere |
 | --- | --- | --- |
-| "ولد سنة …" in the books | `births.py` | 94 % the same year as the backbone (3,937), 94 % the same as the reader (1,953); 98 % and 99 % where two books agree |
-| killed on a dated day ("قتل يوم أحد") | `battle_deaths.py` | 89 % within a year (231); 94 % and more with two books |
-| the reader of the lives | `attach_lives.py` | death years 96.9 % within a year of the scripts' (6,440) |
+| "ولد سنة …" in the books | `births.py` | 94 % the same year as the backbone (3,930), 94 % the same as the reader (4,586); 98 % and 99 % where two books agree |
+| killed on a dated day ("قتل يوم أحد") | `battle_deaths.py` | 89 % within a year (230); 94 % and more with two books |
+| the reader of the lives | `attach_lives.py` | death years 97.0 % within a year of the scripts' (12,462) |
 
 A book that writes only "سنة سبع وستين" leaves out the century; the death year decides it
 (`century`). The years of the battles are entered by hand in `battle_deaths.py`, some as a
@@ -392,7 +411,7 @@ it as probable; it is not used for بدر, where the books also name the dead of
 
 ### Places
 
-`attach_places.py` (18 s, no model) gives 87,687 people their places, 529 in all.
+`attach_places.py` (18 s, no model) gives 86,345 people their places, 528 in all.
 Six kinds of evidence, each kept with its words and entry: the Siyar facts read
 by the model, residence and place of death in hadith-kg, fixed wordings in the
 books ("سكن بغداد", "من أهل البصرة", "مات بدمشق"), the heading (نزيل), nisbas
@@ -401,17 +420,17 @@ lived, visited, studied, taught, judged, ruled, died, buried and a few more.
 
 | Check | Agree |
 | --- | --- |
-| place of death in the books' words against the model's reading of Siyar | 96.9 % of 715 |
-| the same against hadith-kg | 95.2 % of 973 |
-| place of birth against Siyar | 98.9 % of 179 |
-| "from" against residence in hadith-kg | 91.6 % of 2,627 |
-| nisba against residence in hadith-kg | 92.7 % of 5,957 |
-| `home` without hadith-kg, against its residence | 93.4 % where one place is clearly ahead, 77.4 % where not |
+| place of death in the books' words against the model's reading of Siyar | 96.7 % of 726 |
+| the same against hadith-kg | 95.3 % of 980 |
+| place of birth against Siyar | 98.9 % of 190 |
+| "from" against residence in hadith-kg | 91.3 % of 2,663 |
+| nisba against residence in hadith-kg | 92.5 % of 5,977 |
+| `home` without hadith-kg, against its residence | 93.4 % where one place is clearly ahead, 78.1 % where not |
 
 `home` is the one point to draw a person at. `home_kind` says what it rests on:
-`stated` 28,420, `died there` 10,495, `nisba` 33,958 (a family may have left the
-town long before), `book` 13,708 (he may only have come through), `passed through`
-1,106. Show the last three as weaker. A region (مصر, الأندلس) is drawn at its
+`stated` 28,113, `died there` 10,222, `nisba` 33,376 (a family may have left the
+town long before), `book` 13,591 (he may only have come through), `passed through`
+1,043. Show the last three as weaker. A region (مصر, الأندلس) is drawn at its
 chief town and marked `kind: region`; towns al-Ṯurayyā lacks have coordinates
 entered by hand (`kind: curated`); طرابلس and other names of two towns are placed
 only if his other places decide it.
@@ -431,12 +450,13 @@ Siyar already have facts, so they only got names and cards (`CARD_SPEC.md`,
 `make_card_batches.py`). `validate_life.py` drops every fact whose quote is not in the
 text; none had to be dropped so far. `attach_lives.py` writes `map-lives.jsonl`.
 
-State on 2026-12-25: 21,578 people have a life, each with an English name and a card:
-29,073 places, 5,677 offices, 16,571 kin, 9,587 meetings, 14,023 events, 4,928 works. Death
-years are within one year of the scripts' in 96.9 % of 6,440. Eight random lives read
-against their sources held no wrong fact.
+State on 2026-12-25: 34,665 people have a life, each with an English name and a card:
+45,950 places, 9,848 offices, 23,466 kin, 14,576 meetings, 21,430 events, 7,098 works. Death
+years are within one year of the scripts' in 97.0 % of 12,462. Eight random lives read
+against their sources held no wrong fact. Still to read: m0371–m0399 and m0637–m0642, about
+1,500 people of two books or more, then all from m0643 on; and round `v` of the pairs.
 
-The reader also noticed 107 people whose texts tell of two men, mostly an entry that
+The reader also noticed 246 people whose texts tell of two men, mostly an entry that
 runs on into the next one. Their lives carry `mixed` with the reason, and
 `review-people.tsv` lists them with the death years that disagree: the first material for
 the public correction tool.
@@ -607,13 +627,15 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 
 - Concordance: take headword vowels from the corpus, and settle the 59 verses
   marked both ك and م.
-- Joining people: the pairs in `persons-open.tsv`, and men listed twice in one book.
+- Joining people: round `v` of the pairs, those in `persons-open.tsv`, and men listed
+  twice in one book.
 - Relations: about one name in three of the running text is still open
-  (`lists-open.tsv`), and 1,375 pairs point both ways.
+  (`lists-open.tsv`), and 658 pairs point both ways.
 - A backbone for the later scholars of Tarikh al-Islam who are in neither
   Tahdhib al-Kamal nor Siyar. The Companions now have theirs (`companions.jsonl`);
   the third of ب entries still unlinked needs spelling variants.
-- Lives of the people whom one book alone knows (m0643 on), in the weekly windows.
+- Lives still unread: the last 35 batches of people in two books or more, then those of
+  one book (m0643 on), in the weekly windows.
 - Jabal coverage: ب–ش come from the born-digital vol. 1 (2019, بوب → شهق),
   ص–هـ and أوي from scan vols 3–4. Scan vols 1–2 (also ب–ش) are optional: read
   them only to cross-check vol. 1, keeping entries where the editions agree.
