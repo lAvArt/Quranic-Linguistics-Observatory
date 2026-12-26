@@ -48,7 +48,8 @@
 .ch-choices, .ch-voices { border-block-start: 1px solid var(--jr-line); }
 .ch-choices li, .ch-voices li { border-block-end: 1px solid var(--jr-line); }
 .jr :is(.ch-choices, .ch-voices) button { display: flex; align-items: center; justify-content: space-between; gap: 12px; inline-size: 100%; min-block-size: 54px; padding: 8px 0; font-family: var(--jr-serif); font-size: 1.1875rem; line-height: 1.35; text-align: start; transition: padding .25s, color .2s; }
-.jr :is(.ch-choices, .ch-voices) button:hover:not(:disabled) { padding-inline-start: 8px; color: var(--jr-rust); }
+.jr :is(.ch-choices, .ch-voices) button:hover:not(:disabled) { padding-inline-start: 8px; }
+.jr .ch-choices li:not([class]) button:hover { color: var(--jr-rust); }
 .jr .ch-voices button b { font-weight: 500; }
 .jr .ch-voices button small { font-family: var(--font-sans, inherit); font-size: .8125rem; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .ch-choices .ch-answer { padding-block-end: 14px; }
@@ -89,3 +90,80 @@
   .jr.ch .jr-leaf .jr-title { font-size: 1.875rem; text-wrap: balance; }
 }
 @media (prefers-reduced-motion: reduce) { .ch-chain li::before, .ch-pair i, .ch-answer, .ch-shared { animation: none !important; } }
+
+.jr .ch-shared b em { font-family: var(--jr-figures); font-style: normal; font-size: 1.75rem; line-height: 1; font-weight: 500; font-variant-numeric: lining-nums; margin-inline-end: 2px; }
+.ch-names { display: grid; }
+/* On a small screen, and on a low one, question and evidence are one leaf. */
+.ch-words, .ch-disc, .ch-face { display: contents; }
+.ch-why { display: grid; gap: 6px; }
+
+/* The paper the words stand on is the edge of a great disc. */
+@media (max-width: 899px) {
+  .ch .ch-idle { display: none; }
+  .ch-more > .jr-said:first-child, .ch-face > .jr-said { border-block-start: 0; }
+  .ch .jr-sheet:not(.jr-sheet-first) { background: none; box-shadow: none; }
+  .ch .jr-sheet:not(.jr-sheet-first)::before { content: ""; flex: none; block-size: 30px; margin-block-end: -1px; background: radial-gradient(circle 110vw at 50% calc(110vw + 2px), var(--jr-panel) calc(110vw - 2px), #fff calc(110vw - 1.5px), #fff calc(110vw - 1px), rgba(115, 89, 42, .6) calc(110vw - .5px), transparent 110vw); }
+  .ch .jr-leaf { padding-block-start: 6px; background: var(--jr-panel); }
+  .ch-end .jr-gate { --cy: calc(33dvh - 70vw); }
+  .ch-end .jr-sheet { max-block-size: 60dvh; }
+}
+@media (max-height: 520px) and (min-width: 560px) { .ch .jr-sheet:not(.jr-sheet-first) { background: var(--jr-panel); } .ch .jr-sheet:not(.jr-sheet-first)::before { display: none; } }
+
+@media (min-width: 900px) and (min-height: 640px) {
+  .ch-end .jr-gate { --r: min(38dvh, calc((100vw - 440px) / 2.7)); }
+  .ch-end .jr-first .jr-row { position: sticky; inset-block-end: -24px; padding-block: 14px 24px; margin-block-end: -24px; background: #eae7e0; }
+  .ch-end .jr-first { align-content: start; max-block-size: calc(100dvh - 88px); margin-block-start: 88px; padding-block-end: 24px; }
+  /* The question stands free on the land; the evidence rises from below on the disc. */
+  .ch .jr-leaf { position: absolute; inset: 0; inline-size: auto; block-size: auto; max-block-size: none; padding: 0; gap: 0; background: none; box-shadow: none; overflow: clip; scrollbar-gutter: auto; pointer-events: none; animation: none; grid-template: 108px minmax(0, 1fr) auto / 100%; }
+  .ch .ch-words { display: grid; align-content: start; gap: 12px; grid-row: 2; inline-size: min(392px, 31vw); margin-inline-start: 48px; padding-inline-end: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--jr-line) transparent; pointer-events: auto; text-shadow: var(--jr-halo); --jr-soft: #3c4142; --jr-line: rgba(37, 40, 42, .32); animation: jr-in .6s cubic-bezier(.2, .7, .2, 1); }
+  /* What can be chosen, and what is known, lies on a slip of paper: it is read over sea and mountain alike. */
+  .ch-words :is(.ch-people, .ch-choices, .ch-known) { padding-inline: 16px; background: rgba(240, 238, 233, .95); border-block-start: 0; text-shadow: none; box-shadow: 0 10px 30px rgba(37, 40, 42, .1); }
+  .ch-words :is(.ch-people, .ch-choices) li:last-child :is(button), .ch-words .ch-choices li:last-child, .ch-words .ch-known > div:last-child { border-block-end: 0; }
+  .ch .ch-words > :is(.jr-text, .jr-quiet) { padding: 8px 16px; margin-block-end: -12px; background: rgba(240, 238, 233, .95); text-shadow: none; }
+  .ch .ch-words > :is(.jr-text, .jr-quiet):last-child { margin-block-end: 0; }
+  .ch-words .ch-answer { padding: 12px 16px; background: rgba(240, 238, 233, .95); text-shadow: none; }
+  .ch .ch-disc { display: block; grid-row: 3; position: relative; overflow: clip; padding-block-start: 2px; pointer-events: auto; animation: ch-rise .8s cubic-bezier(.2, .7, .2, 1); }
+  .ch-disc::before { content: ""; position: absolute; inset-block-start: 2px; left: 50%; translate: -50% 0; inline-size: 330vw; aspect-ratio: 1; border-radius: 50%; background: var(--jr-panel); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 1px rgba(115, 89, 42, .55); }
+  .ch .ch-face { position: relative; display: grid; gap: 14px; inline-size: min(880px, 100vw - 160px); max-block-size: 52dvh; margin-inline: auto; padding: 30px 0 28px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--jr-line) transparent; }
+  .ch .ch-face .jr-row { position: static; justify-self: center; min-inline-size: 300px; margin: 2px 0 0; padding: 0; background: none; }
+  .ch-face .ch-verdict { text-align: center; }
+  .ch-face .jr-said { border: 0; padding-block: 0; margin: 0; }
+  .ch .ch-face .jr-said blockquote { font-size: 1.5rem; line-height: 1.75; }
+  .ch-face > :is(.ch-shown, .ch-voices, .jr-said):first-child { margin-block-start: 18px; }
+  .ch-shown { grid-template-columns: 1.35fr 1fr; gap: 40px; align-items: center; }
+  .ch-shown .ch-more { display: grid; gap: 14px; }
+  .ch .ch-shown .jr-said blockquote { font-size: 1.3125rem; }
+  .ch-shown .ch-why { padding-inline-start: 32px; border-inline-start: 1px solid var(--jr-line); }
+  .ch-shown .ch-verdict { text-align: start; }
+  .ch-voices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 24px; border: 0; }
+  .ch-voices li { border: 0; }
+  .jr .ch-voices button { flex-direction: column; align-items: flex-start; justify-content: start; block-size: 100%; border-block-start: 1px solid var(--jr-ink); }
+  .jr .ch-voices button:hover:not(:disabled) { padding-inline-start: 0; }
+  .ch-heard > div { margin-block: 0; padding: 8px 0 0; border-inline-start: 0; border-block-start: 3px solid var(--jr-rust); }
+  .ch-face > .jr-quiet { text-align: center; }
+  .ch-names .ch-choices { display: flex; justify-content: center; gap: 28px; border: 0; }
+  .ch-names .ch-choices li { border: 0; }
+  .jr .ch-names button { min-block-size: 44px; border-block-end: 1px solid currentColor; }
+  .jr .ch-names button:hover:not(:disabled) { padding-inline-start: 0; }
+  .ch-names + .ch-answer { text-align: center; max-inline-size: 640px; justify-self: center; }
+}
+@keyframes ch-rise { from { translate: 0 60px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ch .ch-words, .ch .ch-disc { animation: none; } }
+/* A small laptop: the same, drawn closer together. */
+@media (min-width: 900px) and (min-height: 640px) and (max-height: 799px) {
+  .ch .jr-leaf { grid-template-rows: 92px minmax(0, 1fr) auto; }
+  .ch .ch-words { inline-size: min(460px, 40vw); gap: 8px; }
+  .jr.ch .jr-leaf .jr-title { font-size: 1.4375rem; line-height: 1.2; }
+  .ch-words > .jr-kicker, .ch .ch-words > .jr-quiet { display: none; }
+  .ch .ch-words > .jr-text { font-size: .9375rem; line-height: 1.45; margin-block-end: -8px; }
+  .jr .ch-people button { min-block-size: 50px; padding-block: 3px; }
+  .ch-people .jr-emblem { inline-size: 38px; block-size: 38px; }
+  .jr .ch-words .ch-choices button { min-block-size: 42px; padding-block: 5px; font-size: 1.0625rem; line-height: 1.25; }
+  .ch .ch-face { gap: 8px; padding: 24px 0 16px; }
+  .ch .ch-face .ch-verdict { font-size: 1.125rem; }
+  .ch-face .jr-text { font-size: .9375rem; line-height: 1.5; }
+  .ch .ch-face .jr-said blockquote { font-size: 1.1875rem; line-height: 1.6; }
+  .ch-face .ch-gloss { font-size: .9375rem; line-height: 1.35; }
+  .ch-shown .ch-more { gap: 4px; }
+  .ch .ch-face .jr-row :is(.jr-main) { min-block-size: 44px; }
+}

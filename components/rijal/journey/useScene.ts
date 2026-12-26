@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { Journey, World } from "@/lib/rijal/journey";
 import { lettering } from "./lettering";
 import type { JourneyScene, Placed, SceneEvents } from "./scene";
@@ -81,21 +81,24 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
   }, [data, lang, canvas, names, lead, heard, onReady, builds]);
 
   // The scene centres itself in what the sheet leaves free.
-  useEffect(() => {
+  const fit = useCallback(() => {
     const node = sheet.current;
-    if (!node || drawn !== "yes") return;
-    const tell = () => {
-      const wide = window.matchMedia("(min-width: 900px) and (min-height: 521px)").matches;
-      // A low screen: the words take one half, from top to bottom.
-      if (!wide && window.matchMedia(LOW).matches) scene.current?.setInset(0, node.offsetWidth);
-      else if (first) scene.current?.setInset(wide ? 0 : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? 440 : 0);
-      else scene.current?.setInset(wide ? Math.min(230, window.innerHeight * 0.24) : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? Math.min(420, window.innerWidth * 0.28) : 0);
-    };
-    const observer = new ResizeObserver(tell);
-    observer.observe(node);
-    window.addEventListener("resize", tell);
-    return () => { observer.disconnect(); window.removeEventListener("resize", tell); };
-  }, [drawn, sheet, first]);
+    if (!node) return;
+    const wide = window.matchMedia("(min-width: 900px) and (min-height: 521px)").matches;
+    // A disc that rises as high as what lies on it. Where the words are one leaf it has no height of its own.
+    const raised = Math.min(node.querySelector<HTMLElement>("[data-raised]")?.offsetHeight ?? 0, window.innerHeight * 0.5);
+    // A low screen: the words take one half, from top to bottom.
+    if (!wide && window.matchMedia(LOW).matches) scene.current?.setInset(0, node.offsetWidth);
+    else if (first) scene.current?.setInset(wide ? 0 : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? 440 : 0);
+    else scene.current?.setInset(wide ? raised || Math.min(230, window.innerHeight * 0.24) : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? Math.min(420, window.innerWidth * 0.28) : 0);
+  }, [sheet, first]);
+  useEffect(() => {
+    if (!sheet.current || drawn !== "yes") return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(sheet.current);
+    window.addEventListener("resize", fit);
+    return () => { observer.disconnect(); window.removeEventListener("resize", fit); };
+  }, [drawn, sheet, fit]);
 
-  return { scene, drawn };
+  return { scene, drawn, fit };
 }

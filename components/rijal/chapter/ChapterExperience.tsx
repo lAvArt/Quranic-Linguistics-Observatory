@@ -4,10 +4,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useTranslations } from "next-intl";
 import { chapter, CHAIN, knownOf, landOf, LINKS, OPENING, toCase, type Case, type Choice, type Known, type Quoted } from "@/lib/rijal/chapter";
 import type { Both, World } from "@/lib/rijal/journey";
+import { standing } from "@/lib/rijal/founded";
 import { provinceOf } from "@/lib/rijal/provinces";
 import Emblem from "../journey/Emblem";
 import { journeyFile } from "../journey/files";
 import { BACK } from "../journey/icons";
+import Rim from "../journey/Rim";
 import type { JourneyScene } from "../journey/scene";
 import { useScene, type Heard } from "../journey/useScene";
 import Lives from "./Lives";
@@ -17,6 +19,8 @@ import "./chapter.css";
 
 type Lang = "ar" | "en";
 const SAVE = "rijal-chapter:bukhari";
+/** How much of the height the disc takes at the end: twice --r in chapter.css. */
+const FINALE = 0.76;
 const { people, stops, links, last } = chapter;
 /** A name as it stands in a line of large letters: "al-" is not parted from what follows. */
 const joined = (name: string) => name.replaceAll("-", "-\u2060");
@@ -52,8 +56,8 @@ export default function ChapterExperience({ className, lang }: { className: stri
   const canvas = useRef<HTMLCanvasElement>(null), names = useRef<HTMLDivElement>(null), lead = useRef<SVGSVGElement>(null), sheet = useRef<HTMLElement>(null), body = useRef<HTMLDivElement>(null);
   const heard = useRef<Heard>({ year: () => {}, travel: () => {}, town: () => {} });
   const onReady = useRef<(scene: JourneyScene) => void>(() => {});
-  const { at, phase } = now, before = at < 0;
-  const { scene, drawn } = useScene({ data: land, lang, canvas, names, lead, sheet, first: before, heard, onReady });
+  const { at, phase } = now, before = at < 0, whole = at >= LINKS;
+  const { scene, drawn, fit } = useScene({ data: land, lang, canvas, names, lead, sheet, first: before || whole, heard, onReady });
 
   useEffect(() => {
     let gone = false;
@@ -67,38 +71,39 @@ export default function ChapterExperience({ className, lang }: { className: stri
   const colorOf = (key: string) => { const i = CHAIN.indexOf(key); return i < 0 ? "#6f8f97" : provinceOf(places.get(stops[placeOf[i]].place)?.province).color; };
   const nameOf = (key: string) => people[key][lang];
 
-  const known = knownOf(now), whole = at >= LINKS;
+  const known = knownOf(now);
   /** Shows the land for a moment of the case. */
   const show = (to: Case, onto: JourneyScene | null = scene.current) => {
     if (!onto || to.at < 0) return;
     const link = links[to.at] ?? (to.at === LINKS - 1 ? last : null);
     const thread = [...links.slice(0, link ? to.at : undefined).map((l) => stops[l.stop].place), stops[link?.stop ?? last.stop].place];
-    if (!link) return onto.chain([...thread, stops[last.sealAt].place], true);
+    if (!link) return onto.chain([...thread, stops[last.sealAt].place], FINALE);
     if (to.phase !== "sealed") return onto.goTo(link.stop, false, () => {});
     // Where the source names the town and the year, one is taken to that very year.
     if ("known" in link && link.known.some((k) => k.what === "where" && k.text)) return onto.goTo(link.sealAt, false, () => {});
     onto.chain([...thread, stops[link.sealAt].place]);
   };
+  const moved = useRef(false);
   const go = (to: Case) => {
     setPicked([]); setNow(to); setSaved(null);
     try { localStorage.setItem(SAVE, JSON.stringify(to)); } catch { /* As above. */ }
     // Between the question and its proof one stays where one is.
-    if (!(to.at === at && (to.phase === "proof" || to.phase === "passage"))) show(to);
+    if (!(to.at === at && (to.phase === "proof" || to.phase === "passage"))) moved.current = true;
   };
   useLayoutEffect(() => { onReady.current = (ready) => show(now, ready); });
 
-  const spot = before ? null : phase === "sealed" ? (links[at] ?? last).sealAt : (links[at] ?? last).stop;
-  useEffect(() => {
-    if (!land || drawn !== "yes") return;
-    const here = spot === null || whole ? null : stops[spot].place, seen = new Set(stops.map((s) => s.place));
-    const big = land.world.places.filter((p) => !p.region && !seen.has(p.id)).sort((a, b) => b.people - a.people).slice(0, 36);
-    scene.current?.setLabels([...seen].sort((a, b) => Number(b === here) - Number(a === here)).map((id) => ({ key: id, place: id, rank: 1, far: true })).concat(big.map((p) => ({ key: p.id, place: p.id, rank: 3, far: false }))));
-  }, [land, drawn, scene, spot, whole]);
-  const labels = useMemo(() => {
+  const spot = before || whole ? null : phase === "sealed" ? (links[at] ?? last).sealAt : (links[at] ?? last).stop;
+  /** Towns named round the chapter's own: only those that stood in the year one is in. */
+  const towns = useMemo(() => {
     if (!land) return [];
-    const seen = new Set(stops.map((s) => s.place));
-    return [...land.world.places.filter((p) => seen.has(p.id)), ...land.world.places.filter((p) => !p.region && !seen.has(p.id)).sort((a, b) => b.people - a.people).slice(0, 36)].map((p) => ({ id: p.id, text: p[lang], own: seen.has(p.id) }));
-  }, [land, lang]);
+    const own = new Set(stops.map((s) => s.place)), year = spot === null ? people[CHAIN[0]].died : stops[spot].year;
+    return [...land.world.places.filter((p) => own.has(p.id)).map((p) => ({ ...p, own: true })), ...land.world.places.filter((p) => !p.region && !own.has(p.id) && standing(p.id, year)).sort((a, b) => b.people - a.people).slice(0, 36).map((p) => ({ ...p, own: false }))];
+  }, [land, spot]);
+  useEffect(() => {
+    if (drawn !== "yes") return;
+    const here = spot === null ? null : stops[spot].place;
+    scene.current?.setLabels([...towns].sort((a, b) => Number(b.id === here) - Number(a.id === here)).map((p) => ({ key: p.id, place: p.id, rank: p.own ? 1 : 3, far: p.own })));
+  }, [towns, drawn, scene, spot]);
 
   // Each step brings new words: the keyboard and the reader go on from their heading.
   const first = useRef(true);
@@ -109,8 +114,18 @@ export default function ChapterExperience({ className, lang }: { className: stri
   }, [at, phase]);
   // An answer stands under the question, and on a small screen it would be out of sight.
   const answer = useRef<HTMLDivElement>(null);
+  /** All have been heard: the question is now a new one, at the top. */
+  const judge = useRef<HTMLHeadingElement>(null);
+  const allHeard = asked.length === last.voices.length;
+  useEffect(() => { if (allHeard) { body.current?.scrollTo(0, 0); judge.current?.focus({ preventScroll: true }); } }, [allHeard]);
   const said = picked.length + asked.length;
   useEffect(() => { if (said) answer.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [said]);
+
+  // The land first makes room for what now lies on the disc, and then moves.
+  useLayoutEffect(() => {
+    fit();
+    if (moved.current) { moved.current = false; show(now); }
+  });
 
   const pick = (id: string) => setPicked((old) => [...old.filter((x) => x !== id), id]);
   const latest = picked.at(-1);
@@ -121,28 +136,36 @@ export default function ChapterExperience({ className, lang }: { className: stri
     try { await navigator.clipboard.writeText(`${text} ${url}`); setDared("copied"); } catch { setDared("manual"); }
   };
 
-  /** Statements to choose from, each answered in its own place. */
-  const choices = (items: (Choice & { text: Both; more?: ReactNode })[], right: string) => {
+  /** What is said stands free on the land. What is shown for it lies on the disc that rises from below. */
+  const stage = (words: ReactNode, shown: ReactNode, idle = false) => (
+    <>
+      <div className="ch-words">{words}</div>
+      <div className={idle ? "ch-disc ch-idle" : "ch-disc"} data-raised><div className="ch-face">{shown}</div></div>
+    </>
+  );
+  /** Statements to choose from. Any of them can be read again. */
+  const choices = (items: (Choice & { text: Both })[]) => {
     const done = items.some((i) => i.right && picked.includes(i.id));
     return (
       <ul className="ch-choices">
-        {items.map((item) => {
-          // One answer is open at a time, and any of them can be read again.
-          const open = latest === item.id;
-          return (
-            <li key={item.id} className={picked.includes(item.id) ? (item.right ? "ch-right" : "ch-wrong") : done ? "ch-past" : undefined}>
-              <button onClick={() => pick(item.id)} aria-expanded={open}>{item.text[lang]}</button>
-              {open && (
-                <div className="ch-answer" ref={answer} role="status">
-                  {item.more}
-                  <p className={item.right ? "ch-verdict jr-green" : "ch-verdict"}>{t(item.right ? right : right === "strong" ? "weak" : "notQuite")}</p>
-                  <p className="jr-text">{item.why[lang]}</p>
-                </div>
-              )}
-            </li>
-          );
-        })}
+        {items.map((item) => (
+          <li key={item.id} className={picked.includes(item.id) ? (item.right ? "ch-right" : "ch-wrong") : done ? "ch-past" : undefined}>
+            <button onClick={() => pick(item.id)} aria-pressed={latest === item.id}>{item.text[lang]}</button>
+          </li>
+        ))}
       </ul>
+    );
+  };
+  const answerTo = (items: (Choice & { more?: ReactNode })[], right: string, wrong: string) => {
+    const item = items.find((i) => i.id === latest);
+    return item && (
+      <div className={item.more ? "ch-answer ch-shown" : "ch-answer"} ref={answer} role="status" key={item.id}>
+        {item.more && <div className="ch-more">{item.more}</div>}
+        <div className="ch-why">
+          <p className={item.right ? "ch-verdict jr-green" : "ch-verdict"}>{t(item.right ? right : wrong)}</p>
+          <p className="jr-text">{item.why[lang]}</p>
+        </div>
+      </div>
     );
   };
   const row = (label: string, act: () => void) => <div className="jr-row"><button className="jr-main" onClick={act}>{label}</button></div>;
@@ -165,9 +188,10 @@ export default function ChapterExperience({ className, lang }: { className: stri
 
   const linkFace = () => {
     const link = links[at], younger = people[link.younger], older = people[link.older], names = { younger: joined(younger[lang]), older: joined(older[lang]) };
+    const among = [younger, ...link.among.map((key) => people[key])];
     if (phase === "who") {
       const shown = latest ? people[latest] : null, found = latest === link.older;
-      return (
+      return stage(
         <>
           {kicker}
           <h1 className="jr-title">{t("who", { name: names.younger })}</h1>
@@ -186,38 +210,44 @@ export default function ChapterExperience({ className, lang }: { className: stri
               );
             })}
           </ul>
-          {shown && (
-            <div className="ch-answer" ref={answer} role="status" key={latest}>
-              <Lives lang={lang} lives={[younger, shown]} pair={[younger, shown]} />
-              <p className={found ? "ch-verdict jr-green" : "ch-verdict"}>{found ? t("can", names) : t("cannot", { older: shown[lang], younger: younger[lang], died: shown.died, born: younger.born! })}</p>
-            </div>
-          )}
+        </>,
+        <>
+          <div className="ch-answer" ref={answer} role="status" key={latest}>
+            <Lives lang={lang} lives={shown ? [younger, shown] : [younger]} pair={shown ? [younger, shown] : undefined} among={among} />
+            {shown && <p className={found ? "ch-verdict jr-green" : "ch-verdict"}>{found ? t("can", names) : t("cannot", { older: shown[lang], younger: younger[lang], died: shown.died, born: younger.born! })}</p>}
+          </div>
           {found && row(t("prove"), () => go({ ...now, phase: "proof" }))}
-        </>
+        </>, !shown,
       );
     }
+    const both = <Lives lang={lang} lives={[younger, older]} pair={[younger, older]} among={among} />;
     if (phase === "proof") {
       const proven = link.clues.some((c) => c.proof && picked.includes(c.id));
-      return (
+      return stage(
         <>
           {kicker}
           <h1 className="jr-title">{t("proof", names)}</h1>
           <p className="jr-quiet">{t("proofHelp")}</p>
-          {choices(link.clues.map((c) => ({ ...c, right: c.proof, more: c.quotes.length ? <Said lang={lang} quotes={c.quotes} /> : <Lives lang={lang} lives={[younger, older]} pair={[younger, older]} /> })), "strong")}
+          {choices(link.clues.map((c) => ({ ...c, right: c.proof })))}
+        </>,
+        <>
+          {latest ? answerTo(link.clues.map((c) => ({ id: c.id, why: c.why, right: c.proof, more: c.quotes.length ? <Said lang={lang} quotes={c.quotes} /> : both })), "strong", "weak") : both}
           {proven && row(t("sealed"), () => go({ ...now, phase: "sealed" }))}
-        </>
+        </>, !latest,
       );
     }
     const proof = link.clues.find((c) => c.proof)!;
-    return (
+    return stage(
       <>
         {kicker}
         <div className="ch-pair"><Emblem id={younger.id} color={colorOf(link.younger)} size={64} /><i aria-hidden /><Emblem id={older.id} color={colorOf(link.older)} size={64} /></div>
         <h1 className="jr-title">{t("heardFrom", names)}</h1>
-        <Said lang={lang} quotes={proof.quotes} />
         <Facts lang={lang} known={link.known} />
+      </>,
+      <>
+        <Said lang={lang} quotes={proof.quotes} />
         {row(at + 1 < links.length ? t("next", { name: nameOf(links[at + 1].older) }) : t("toLast"), () => go({ at: at + 1, phase: at + 1 < links.length ? "who" : "voices", begun: true }))}
-      </>
+      </>,
     );
   };
 
@@ -225,12 +255,23 @@ export default function ChapterExperience({ className, lang }: { className: stri
     const { passage } = last;
     if (phase === "voices") {
       const left = last.voices.length - asked.length, judged = last.verdicts.some((v) => v.right && picked.includes(v.id));
-      return (
+      return stage(
+        left > 0 ? (
+          <>
+            {kicker}
+            <h1 className="jr-title">{t("voices")}</h1>
+            <p className="jr-text">{last.scene[lang]}</p>
+            <p className="jr-quiet">{t("voicesHelp")}</p>
+          </>
+        ) : (
+          <>
+            <p className="jr-kicker">{t("voices")}</p>
+            <h1 className="jr-title" ref={judge} tabIndex={-1}>{t("heardAll")}</h1>
+            {choices(last.verdicts)}
+            {answerTo(last.verdicts, "indeed", "notQuite")}
+          </>
+        ),
         <>
-          {kicker}
-          <h1 className="jr-title">{t("voices")}</h1>
-          <p className="jr-text">{last.scene[lang]}</p>
-          <p className="jr-quiet">{t("voicesHelp")}</p>
           <ul className="ch-voices">
             {last.voices.map((v) => (
               <li key={v.id} className={asked.includes(v.id) ? `ch-heard ch-${v.side}` : undefined}>
@@ -240,38 +281,37 @@ export default function ChapterExperience({ className, lang }: { className: stri
               </li>
             ))}
           </ul>
-          {left > 0 ? <p className="jr-quiet">{t("left", { count: left })}</p> : (
-            <>
-              <div ref={picked.length ? undefined : answer}><h2 className="ch-ask">{t("heardAll")}</h2></div>
-              {choices(last.verdicts, "indeed")}
-              {judged && row(t("passage"), () => go({ ...now, phase: "passage" }))}
-            </>
-          )}
-        </>
+          {left > 0 ? <p className="jr-quiet">{t("left", { count: left })}</p> : judged && row(t("passage"), () => go({ ...now, phase: "passage" }))}
+        </>,
       );
     }
     if (phase === "passage") {
       const found = passage.among.some((p) => p.right && picked.includes(p.id));
-      return (
+      return stage(
         <>
           {kicker}
           <h1 className="jr-title">{t("third")}</h1>
           <p className="jr-text">{passage.text[lang]}</p>
+        </>,
+        <>
           <Said lang={lang} quotes={[passage.quote]} />
-          {choices(passage.among.map((p) => ({ ...p, text: { ar: p.ar, en: p.en } })), "indeed")}
+          <div className="ch-names">{choices(passage.among.map((p) => ({ ...p, text: { ar: p.ar, en: p.en } })))}</div>
+          {answerTo(passage.among, "indeed", "notQuite")}
           {found && row(t("closeChain"), () => go({ ...now, phase: "sealed" }))}
-        </>
+        </>,
       );
     }
-    return (
+    return stage(
       <>
         {kicker}
         <div className="ch-pair">{[last.younger, last.through, last.older].map((key, i) => <span key={key} className="ch-of">{i > 0 && <i aria-hidden />}<Emblem id={people[key].id} color={colorOf(key)} size={56} /></span>)}</div>
         <h1 className="jr-title">{t("throughSon")}</h1>
-        <Said lang={lang} quotes={[passage.seal]} />
         <p className="jr-text">{passage.sealText[lang]}</p>
+      </>,
+      <>
+        <Said lang={lang} quotes={[passage.seal]} />
         {row(t("chain"), () => go({ at: LINKS, phase: "sealed", begun: true }))}
-      </>
+      </>,
     );
   };
 
@@ -294,23 +334,27 @@ export default function ChapterExperience({ className, lang }: { className: stri
   );
 
   const other = lang === "ar" ? "en" : "ar", noLand = flat || drawn === "no";
+  /** The world is seen through the disc: before the case, and once the chain is whole. */
+  const round = before || whole;
   const strip = (i: number) => i < known;
   return (
-    <main className={`jr ch ${className}${before ? " jr-before" : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+    <main className={`jr ch ${className}${round ? " jr-before" : ""}${whole ? " ch-end" : ""}${drawn === "yes" ? " jr-rich" : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
       <div className="jr-stage" aria-hidden>
         {!flat && <canvas ref={canvas} tabIndex={-1} />}
         <div className="jr-names" ref={names}>
-          {drawn === "yes" && labels.map((l) => <span key={l.id} data-key={l.id} className={`jr-label ${spot !== null && !whole && stops[spot].place === l.id ? "here" : l.own ? "stop" : "town"}`}>{l.text}</span>)}
+          {drawn === "yes" && towns.map((p) => <span key={p.id} data-key={p.id} className={`jr-label ${spot !== null && stops[spot].place === p.id ? "here" : p.own ? "stop" : "town"}`}>{p[lang]}</span>)}
         </div>
       </div>
-      <div className={before ? "jr-gate" : "jr-gate jr-gate-open"} aria-hidden />
+      <div className={round ? "jr-gate" : "jr-gate jr-gate-open"} aria-hidden>
+        <Rim key={whole ? "all" : "two"} from={30} to={260} rtl={lang === "ar"} marks={[last.older, CHAIN[0]].map((key, i) => (i ? people[key].born! : people[key].died))} lives={(whole ? [...CHAIN].reverse() : [last.older, CHAIN[0]]).map((key) => ({ from: people[key].born ?? people[key].died - 40, to: people[key].died, color: colorOf(key), open: people[key].born === null }))} />
+      </div>
 
       <header className="jr-top">
         <a className="jr-icon jr-back" href={`/${lang}/rijal`} aria-label={t("back")}>{BACK}</a>
-        {!before && (
+        {!round && (
           <ol className="ch-chain" aria-label={t("chain")}>
             {CHAIN.map((key, i) => (
-              <li key={key} className={strip(i) ? (i === known - 1 && !whole ? "ch-lit ch-now" : "ch-lit") : undefined}>
+              <li key={key} className={strip(i) ? (i === known - 1 ? "ch-lit ch-now" : "ch-lit") : undefined}>
                 {strip(i) ? <Emblem id={people[key].id} color={colorOf(key)} size={36} /> : <i aria-hidden />}
                 <small>{strip(i) ? nameOf(key) : lang === "ar" ? "؟" : "?"}</small>
               </li>
@@ -320,8 +364,8 @@ export default function ChapterExperience({ className, lang }: { className: stri
         <nav><a className="jr-lang" href={`/${other}/rijal/chapter`} hrefLang={other} lang={other}>{t("switch")}</a></nav>
       </header>
 
-      <section className={`jr-sheet${before ? " jr-sheet-first" : ""}${noLand ? " jr-flat" : ""}`} ref={sheet}>
-        <div className={`jr-body ${before ? "jr-first" : "jr-leaf"}`} key={`${at}${phase}`} ref={body} tabIndex={-1}>
+      <section className={`jr-sheet${round ? " jr-sheet-first" : ""}${noLand ? " jr-flat" : ""}`} ref={sheet}>
+        <div className={`jr-body ${round ? "jr-first" : "jr-leaf"}`} key={`${at}${phase}`} ref={body} tabIndex={-1}>
           {before ? opening() : whole ? ending() : at < links.length ? linkFace() : lastFace()}
         </div>
       </section>

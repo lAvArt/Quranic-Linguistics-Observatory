@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { chapter, CHAIN, knownOf, landOf, LINKS, OPENING, overlap, toCase, type Case } from "./chapter";
+import { standing } from "./founded";
 import ar from "@/messages/rijal/chapter.ar.json";
 import en from "@/messages/rijal/chapter.en.json";
 
 const { people, links, last } = chapter;
+
+describe("the towns on the map", () => {
+  it("are not named before they were founded", () => {
+    expect(standing("QAHIRA_312E300N_S", 140)).toBe(false);
+    expect(standing("QAHIRA_312E300N_S", 358)).toBe(true);
+    expect(standing("BAGHDAD_443E333N_S", 113)).toBe(false);
+    expect(standing("MAKKA_398E213N_S", 1)).toBe(true);
+  });
+});
 
 describe("the chapter", () => {
   it("offers exactly one person each time whose years allow it", () => {

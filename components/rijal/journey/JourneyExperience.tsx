@@ -8,6 +8,7 @@ import { nextRound, picture, remember, remembers, yearOf, type Hint } from "@/li
 import { loadCities, noteOf, type CityFile } from "@/lib/rijal/cities";
 import { loadEvents, loadRealms, marksFor, type HistoryEvent, type Mark, type Realm } from "@/lib/rijal/history";
 import { ASSUMED_LIFE, datedAbout, dateOf, lastYear, sceneYears, type Both, type Journey, type Met, type Remembered, type StopDate, type Traveller, type World } from "@/lib/rijal/journey";
+import { standing } from "@/lib/rijal/founded";
 import { provinceOf } from "@/lib/rijal/provinces";
 import Challenge, { type ChallengeHandle } from "./Challenge";
 import Chooser from "./Chooser";
@@ -17,6 +18,7 @@ import { BACK, INFO, MINUS, PLUS, REALMS, WHOLE } from "./icons";
 import { AboutPanel, MarkPanel, PersonPanel, RoadPanel, StopPanel, type Person, type Telling } from "./Panels";
 import Passport from "./Passport";
 import PersonBar from "./PersonBar";
+import Rim from "./Rim";
 import PictureMark from "./PictureMark";
 import { moveProgress, useProgress } from "./progress";
 import Reward from "./Reward";
@@ -230,7 +232,7 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
     // A small town's name would lie on the houses of the one he is in.
     const under = (at: [number, number]) => spot !== undefined && Math.hypot(at[0] - spot[0], at[1] - spot[1]) < NEAR;
     const lived = (i: number) => { const span = inhabited.get(i); return !span || (span[0] <= decade + 5 && span[1] >= decade - 5); };
-    for (const p of data.world.places.filter((x, i) => !x.region && !own.has(x.id) && !under(x.at) && lived(i)).sort((a, b) => b.people - a.people).slice(0, TOWNS)) list.push({ key: `c:${p.id}`, place: p.id, rank: 3, text: p[lang], look: "town" });
+    for (const p of data.world.places.filter((x, i) => !x.region && !own.has(x.id) && !under(x.at) && lived(i) && standing(x.id, decade + 5)).sort((a, b) => b.people - a.people).slice(0, TOWNS)) list.push({ key: `c:${p.id}`, place: p.id, rank: 3, text: p[lang], look: "town" });
     const seen = new Set<string>(), of = (l: (typeof list)[number]) => l.place + (l.person?.id ?? l.row ?? "");
     return list.filter((l) => !seen.has(of(l)) && seen.add(of(l)));
   }, [data, lang, panel, metHere, road, passing, stop, townName, diving, inhabited, decade]);
@@ -489,7 +491,9 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
         {drawn === "yes" && panel.kind === "stop" && !road && !diving && <svg className="jr-lead" ref={lead} aria-hidden><path /><circle r="3.5" /></svg>}
       </div>
 
-      <div className={underWay ? "jr-gate jr-gate-open" : "jr-gate"} aria-hidden />
+      <div className={underWay ? "jr-gate jr-gate-open" : "jr-gate"} aria-hidden>
+        {journey.born !== null && <Rim key={who} from={journey.born} to={journey.died} lives={[{ from: journey.born, to: journey.died, color }]} marks={[journey.born, journey.died]} dots={stops.flatMap((s) => { const y = yearOf(journey, s); return y !== null && y >= journey.born! && y <= journey.died ? [y] : []; })} rtl={lang === "ar"} />}
+      </div>
 
       {arrived && !road && !diving && panel.kind === "stop" && (
         <div className="jr-area" key={stop} aria-hidden style={{ "--jr-area": colorOf(now.place) } as CSSProperties} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setArrived(false); }}>

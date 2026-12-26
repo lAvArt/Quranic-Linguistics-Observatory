@@ -23,6 +23,7 @@ test("a chain is found link by link, and kept when one comes back", async ({ pag
   await expect(page.locator(".jr-row .jr-main")).toHaveCount(0);
   await expect(known(page)).toHaveCount(1);
   await page.getByRole("button", { name: /question he himself put/ }).click();
+  await expect(page.locator(".ch-right")).toHaveText(/question he himself put/);
   await onward(page);
   await expect(known(page)).toHaveCount(2);
   await expect(page.locator(".ch-silent")).toHaveCount(2);
@@ -74,5 +75,21 @@ for (const [name, width, height] of [["a phone", 360, 740], ["a phone held sidew
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport();
     expect(await page.evaluate(() => [...document.querySelectorAll(".jr-body, .ch-chain")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className))).toEqual([]);
+  });
+}
+
+for (const [width, height] of [[1440, 860], [1366, 650], [1024, 700]] as const) {
+  test(`question, choices and evidence are all in sight at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/en/rijal/chapter");
+    await page.getByRole("button", { name: "Begin the case" }).click();
+    await page.getByRole("button", { name: /Qutayba/ }).click();
+    await expect(page.locator(".ch-people button").last()).toBeInViewport({ ratio: 1 });
+    await onward(page);
+    await page.getByRole("button", { name: /question he himself put/ }).click();
+    await expect(page.getByText("That is the proof")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".jr-row .jr-main")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".ch-choices button").last()).toBeInViewport({ ratio: 1 });
   });
 }

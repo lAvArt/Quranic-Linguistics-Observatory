@@ -44,11 +44,24 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 .jr-zoom { position: absolute; z-index: 3; inset-inline-end: 16px; inset-block-start: calc(76px + env(safe-area-inset-top)); display: grid; gap: 10px; }
 
 /* Before he sets out the world is seen through one round opening in the plaster. Setting out is coming through it. */
-.jr-gate { --cx: 50vw; --cy: calc(38dvh - 70vw); --r: 66vw; position: absolute; inset: 0; pointer-events: none; transform-origin: var(--cx) var(--cy); transition: transform 1.7s cubic-bezier(.6, 0, .3, 1), opacity .7s ease .9s, visibility 0s 1.7s; }
+.jr-gate { --cx: 50vw; --cy: calc(38dvh - 70vw); --r: 66vw; position: absolute; inset: 0; pointer-events: none; transform-origin: var(--cx) var(--cy); transition: transform 1.7s cubic-bezier(.3, 0, .2, 1), opacity .6s ease; }
 .jr-gate::before { content: ""; position: absolute; inset: 0; background: #e9e7e1; mask-image: radial-gradient(circle at var(--cx) var(--cy), transparent calc(var(--r) - .5px), #000 var(--r)); }
 .jr-rich .jr-gate::before { background: linear-gradient(rgba(235, 233, 228, .86), rgba(235, 233, 228, .86)), var(--paper) 0 0 / 900px; }
 .jr-gate::after { content: ""; position: absolute; left: calc(var(--cx) - var(--r)); top: calc(var(--cy) - var(--r)); inline-size: calc(var(--r) * 2); block-size: calc(var(--r) * 2); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--jr-gold), inset 26px 30px 70px rgba(37, 40, 42, .3), inset -8px -10px 30px rgba(255, 255, 255, .5), 0 0 0 13px rgba(233, 231, 225, .5), 0 0 0 14px rgba(115, 89, 42, .4); }
-.jr-gate-open { transform: scale(2.6); opacity: 0; visibility: hidden; }
+.jr-gate-open { transform: scale(2.6); opacity: 0; visibility: hidden; transition: transform 1.7s cubic-bezier(.6, 0, .3, 1), opacity .7s ease .9s, visibility 0s 1.7s; }
+/* Its rim is a scale of years. */
+.jr-rim { position: absolute; left: calc(var(--cx) - var(--r) * 1.4); top: calc(var(--cy) - var(--r) * 1.4); inline-size: calc(var(--r) * 2.8); block-size: calc(var(--r) * 2.8); direction: ltr; }
+.jr-rim-wide { display: none; }
+.jr-rim svg { display: block; inline-size: 100%; block-size: 100%; overflow: visible; }
+.jr-rim path { fill: none; vector-effect: non-scaling-stroke; }
+.jr-rim svg > path { stroke: rgba(37, 40, 42, .38); }
+.jr-rim svg > .jr-rim-large { stroke: var(--jr-ink); }
+.jr-rim-life { animation: jr-lit 1s ease both; }
+.jr-rim-life path { stroke-width: 4px; }
+.jr-rim circle { fill: var(--jr-panel); stroke: var(--jr-ink); vector-effect: non-scaling-stroke; }
+.jr .jr-rim :is(span, b) { position: absolute; translate: -50% -50%; font-family: var(--jr-figures); font-size: .875rem; line-height: 1; color: var(--jr-soft); font-variant-numeric: lining-nums; }
+.jr .jr-rim b { font-size: 1.625rem; font-weight: 500; color: var(--jr-gold); }
+@keyframes jr-lit { from { opacity: 0; } }
 
 /* Whose life this is: a name on the land, and a slip of paper when it opens. */
 .jr-who { position: relative; flex: 1; min-inline-size: 0; max-inline-size: 420px; margin-inline-end: auto; }
@@ -204,7 +217,9 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 @media (min-width: 900px) and (min-height: 521px) {
   .jr-sheet { display: contents; }
   .jr-sheet-first { display: flex; inset-block: 0; inset-inline: 0 auto; inline-size: 440px; max-block-size: none; justify-content: center; }
-  .jr-gate { --cx: calc(440px + (100vw - 440px) / 2); --cy: 50dvh; --r: min(47dvh, calc((100vw - 520px) / 2)); }
+  .jr-gate { --cx: calc(440px + (100vw - 440px) / 2); --cy: 50dvh; --r: min(40dvh, calc((100vw - 440px) / 2.6)); }
+  .jr-rim-wide { display: block; }
+  .jr-rim-narrow { display: none; }
   .jr[dir="rtl"] .jr-gate { --cx: calc((100vw - 440px) / 2); }
   .jr .tl { position: absolute; z-index: 1; inset-inline: 0; inset-block-end: 0; }
   /* The words stand free beside the town they speak of. */
@@ -266,6 +281,7 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
   .jr .jr-name { font-size: 2.25rem; }
   .jr-gate { --cx: 75vw; --cy: 50dvh; --r: min(47dvh, 24vw); }
   .jr[dir="rtl"] .jr-gate { --cx: 25vw; }
+  .jr-rim { display: none; }
   .jr-top { inset-inline: 0 auto; inline-size: 50%; }
   .jr .jr-who:not(.jr-who-open) .jr-who-name > span { text-shadow: none; }
   .jr-stage[data-hour="night"] ~ .jr-top .jr-who:not(.jr-who-open) { --jr-ink: #25282a; --jr-soft: #565b5b; color: var(--jr-ink); }
@@ -273,4 +289,4 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
   .jr-zoom { grid-auto-flow: column; inset-block: auto 12px; inset-inline-end: 12px; }
 }
 @media (max-width: 359px) { .jr-zoom { gap: 4px; } .jr .jr-zoom .jr-icon:nth-child(-n + 2) { display: none; } }
-@media (prefers-reduced-motion: reduce) { .jr-body, .jr-who-more, .jr-passing, .jr-slip[open], .jr-fresh .jr-emblem { animation: none; } .jr-area { display: none; } .jr-gate { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .jr-body, .jr-who-more, .jr-passing, .jr-slip[open], .jr-fresh .jr-emblem, .jr-rim-life { animation: none; } .jr-area { display: none; } .jr-gate { transition: none; } }

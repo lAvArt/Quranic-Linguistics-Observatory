@@ -159,6 +159,9 @@ export class JourneyScene {
   private flight: Flight | null = null;
   private drift = true;
   private inset = { bottom: 0, side: 0 };
+  /** What the camera has moved over for so far, on its way to `inset`. */
+  private held = { bottom: 0, side: 0 };
+  private easing = 0;
   private frameId = 0;
   private last = 0;
   /** Frames still owed when nothing moves by itself. */
@@ -243,6 +246,7 @@ export class JourneyScene {
     this.gone = true;
     for (const sheet of this.sheets) sheet.map.value.dispose();
     cancelAnimationFrame(this.frameId);
+    cancelAnimationFrame(this.easing);
     this.observer.disconnect();
     this.controls.dispose();
     this.canvas.removeEventListener("pointerdown", this.onDown);
@@ -274,7 +278,21 @@ export class JourneyScene {
   setInset(bottom: number, side: number) {
     if (this.inset.bottom === bottom && this.inset.side === side) return;
     this.inset = { bottom, side };
-    this.resize();
+    cancelAnimationFrame(this.easing);
+    if (!this.setOut || this.options.still) { this.held = this.inset; this.aside(); } else {
+      // The land makes way for what rises over it.
+      const old = { ...this.held }, start = performance.now();
+      const step = () => {
+        if (this.gone) return;
+        const e = ease(Math.min(1, (performance.now() - start) / 700));
+        this.held = { bottom: THREE.MathUtils.lerp(old.bottom, bottom, e), side: THREE.MathUtils.lerp(old.side, side, e) };
+        this.aside();
+        this.wake();
+        if (e < 1) this.easing = requestAnimationFrame(step);
+      };
+      step();
+    }
+    this.wake();
     // Before he sets out the whole world should fit beside the panel, whatever its size.
     if (!this.setOut && !this.flight) this.pose(this.overview());
   }
@@ -475,14 +493,14 @@ export class JourneyScene {
     this.threads.add(this.ribbon(measure(new THREE.QuadraticBezierCurve3(a, top, b).getPoints(60)), "#1f7f88", 1e6));
   }
 
-  /** One thread from place to place. The camera looks at the last of it, or at all of it. */
-  chain(places: string[], whole = false) {
+  /** One thread from place to place. The camera looks at the last of it, or at all of it through a disc of this size. */
+  chain(places: string[], disc = 0) {
     this.leave();
     this.unthread();
     const spots = places.flatMap((id) => this.spots.get(id) ?? []);
     spots.slice(1).forEach((b, i) => { if (spots[i].distanceTo(b) >= 0.4) this.thread(spots[i], b); });
     const [a, b] = spots.slice(-2);
-    if (whole || !b) { const all = this.overview(); return this.fly({ ...all, distance: all.distance * 1.12 }, 2600); }
+    if (disc || !b) return this.fly(this.overview(disc), 2600);
     // Both ends in sight, on a wide screen and on an upright one, with room for their names.
     const { width, height, full } = this.view(), half = Math.tan((this.camera.fov * Math.PI) / 360) * (height / full);
     const distance = Math.max(16, (Math.max((Math.abs(a.x - b.x) * height) / width, Math.abs(a.z - b.z)) / 2 / half) * 1.55);
@@ -1107,19 +1125,20 @@ export class JourneyScene {
     this.controls.maxDistance = 230;
   }
 
-  private overview(): Pose {
+  /** `disc`: the share of the height that the round opening takes, or 0 where the land fills the screen. */
+  private overview(disc = this.setOut ? 0 : 0.84): Pose {
     // Wide enough for every stop, whatever the shape of the screen.
     const box = new THREE.Box3().setFromPoints(this.journey.stops.map((s) => this.spots.get(s.place)!));
     const size = box.getSize(new THREE.Vector3());
     const view = this.view();
     const half = Math.tan((this.camera.fov * Math.PI) / 360) * (view.height / view.full);
     // Before he sets out the map is seen through a round opening, narrower than the screen.
-    const arch = this.inset.side ? Math.min(this.size.w - this.inset.side - 80, this.size.h * 0.94) : this.size.w * 1.2;
-    const [wide, high] = this.setOut ? [view.width, view.height] : [Math.min(view.width, arch) * (this.inset.side ? 0.8 : 0.62), view.height * (this.inset.side ? 0.68 : 0.5)];
+    const arch = this.inset.side ? Math.min(this.size.w - this.inset.side - 80, this.size.h * disc) : this.size.w * 1.2;
+    const [wide, high] = !disc ? [view.width, view.height] : [Math.min(view.width, arch) * (this.inset.side ? 0.8 : 0.62), view.height * (this.inset.side ? disc * 0.72 : 0.5)];
     const distance = Math.max(size.x / 2 / (half * (wide / view.height)), (size.z * 0.95) / 2 / (half * (high / view.height))) * 1.18;
-    const away = THREE.MathUtils.clamp(distance, 16, this.setOut ? 225 : 380), target = box.getCenter(new THREE.Vector3()).setY(0);
+    const away = THREE.MathUtils.clamp(distance, 16, disc ? 380 : 225), target = box.getCenter(new THREE.Vector3()).setY(0);
     // Lower, into the middle of the opening.
-    if (!this.setOut && !this.inset.side) target.z -= away * 2 * half * 0.05;
+    if (disc && !this.inset.side) target.z -= away * 2 * half * 0.05;
     return { target, distance: away, angle: 0, tilt: 0.42 };
   }
 
@@ -1137,10 +1156,16 @@ export class JourneyScene {
     this.renderer.setSize(w, h, false);
     this.picture.setSize(w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
     this.camera.aspect = w / h;
-    // What the panel covers does not count: the middle of the free part is the middle.
-    this.camera.setViewOffset(w, h, (this.options.rtl ? 1 : -1) * (this.inset.side / 2), this.inset.bottom / 2, w, h);
-    this.camera.updateProjectionMatrix();
+    this.aside();
     this.shared.uPixels.value = h * this.renderer.getPixelRatio();
+  }
+
+  private aside() {
+    const { w, h } = this.size;
+    if (!w || !h) return;
+    // What the panel covers does not count: the middle of the free part is the middle.
+    this.camera.setViewOffset(w, h, (this.options.rtl ? 1 : -1) * (this.held.side / 2), this.held.bottom / 2, w, h);
+    this.camera.updateProjectionMatrix();
   }
 
   private now(): Pose {
