@@ -1,9 +1,10 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import type { Mark } from "@/lib/rijal/history";
 import { dateOf, type Journey } from "@/lib/rijal/journey";
+import { drawDial, PLATE, RIM, type Face } from "./dial";
 import "./dive.css";
 
 interface Props {
@@ -20,6 +21,8 @@ interface Props {
   vague: boolean;
   onStop: (i: number) => void;
   onDive: () => void;
+  /** What is done next: it stands on the plate, on the side the road goes. */
+  children?: ReactNode;
   /** What else happened in those years: above the rule, where the stops hang below it. */
   marks?: Mark[];
   onMark?: (mark: Mark) => void;
@@ -29,8 +32,6 @@ interface Props {
 const APART = 48;
 /** So many years without a stop are named as a silence. */
 const SILENCE = 10;
-/** Down from the line: a dated stop, an undated one, and the end of the strip. */
-const TAUT = 29, LOOSE = 38, BELOW = 54;
 /** Away from the middle the rim falls, and what hangs from it hangs lower. */
 const SAG = 44;
 /** Above the line: the ticks and the decades, and then one or two rows of events. */
@@ -101,7 +102,7 @@ interface Placed { mark: Mark; at: number; size: number; row: number | null }
 function setOut(marks: Mark[], rule: Rule, wide: number, rows: number, lang: "ar" | "en"): Placed[] {
   const least = wide >= 1.5 ? 1 : 2;
   const all = marks.filter((m) => (m.met || m.weight >= least) && (m.to ?? m.year) >= rule.from && m.year <= rule.to)
-    .map((mark): Placed => ({ mark, at: Math.round((mark.year - rule.from) * rule.scale), size: Math.min(168, mark.label[lang].length * (lang === "ar" ? 5.6 : 6.7) + 22), row: null }));
+    .map((mark): Placed => ({ mark, at: Math.round((mark.year - rule.from) * rule.scale), size: Math.min(188, mark.label[lang].length * (lang === "ar" ? 6.6 : 6.7) + 24), row: null }));
   const worded = all.filter(({ mark }) => mark.weight === 3 || wide >= (mark.met || mark.weight === 2 ? 0.95 : 2));
   for (const one of worded.sort((a, b) => b.mark.weight - a.mark.weight || Number(b.mark.met ?? false) - Number(a.mark.met ?? false) || a.at - b.at)) {
     for (let row = rows - 1; row >= 0 && one.row === null; row--) {
@@ -115,62 +116,10 @@ function setOut(marks: Mark[], rule: Rule, wide: number, rows: number, lang: "ar
   return all.sort((a, b) => a.at - b.at);
 }
 
-/** A point of the great circle: along its rim, and so far outside it. The rim's highest point is 0, 0. */
-const onRim = (round: number, at: number, out = 0): [number, number] => [(round + out) * Math.sin(at / round), round - (round + out) * Math.cos(at / round)];
 const turnOf = (round: number, at: number) => `${((at / round) * 180) / Math.PI}deg`;
-const arc = (round: number, from: number, to: number, out = 0) => {
-  const [ax, ay] = onRim(round, Math.min(from, to), out), [bx, by] = onRim(round, Math.max(from, to), out);
-  return `M${ax.toFixed(1)} ${ay.toFixed(1)}A${round + out} ${round + out} 0 ${Math.abs(to - from) / round > Math.PI ? 1 : 0} 1 ${bx.toFixed(1)} ${by.toFixed(1)}`;
-};
 
-/** The rule itself. Kept apart so that a passing year does not draw it again: it only slides. */
-const Strip = memo(function Strip({ node, lang, journey, rule, round, line, last, shown }: { node: RefObject<HTMLDivElement | null>; lang: "ar" | "en"; journey: Journey; rule: Rule; round: number; line: number; last: number; shown: number }) {
-  const t = useTranslations("Dive.rule");
-  const { stops, born, died } = journey;
-  const way = lang === "ar" ? -1 : 1, x = (at: number) => way * at;
-  const lines = useMemo(() => {
-    const at = (y: number) => way * (y - rule.from) * rule.scale;
-    const inside = { from: born ?? stops.find((s) => s.year !== null)?.year ?? died, to: died };
-    const draw = { ones: "", fives: "", faint: "" }, tens: number[] = [];
-    const wide = Math.ceil(420 / rule.scale);
-    for (let y = rule.from - wide; y <= rule.to + wide; y++) {
-      if (y < 1) continue;
-      const long = y % 10 === 0 ? 13 : y % 5 === 0 ? 8 : 4.5, [ax, ay] = onRim(round, at(y)), [bx, by] = onRim(round, at(y), long), mark = `M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`;
-      if (y < inside.from || y > inside.to) draw.faint += mark;
-      else if (y % 5) draw.ones += mark;
-      else draw.fives += mark;
-      if (y % 10 === 0) tens.push(y);
-    }
-    return { ...draw, tens, start: at(inside.from), end: at(inside.to), left: at(rule.from - wide), right: at(rule.to + wide), at, inside };
-  }, [born, died, round, rule, stops, way]);
-
-  return (
-    <div className="tl-track" ref={node} style={{ transformOrigin: `0 ${line + round}px` }} aria-hidden>
-      <svg width="1" height={BELOW} style={{ top: line }}>
-        <path className="faint" d={lines.faint + arc(round, lines.left, lines.right)} />
-        <path className="ones" d={lines.ones} />
-        <path className="fives" d={lines.fives + arc(round, lines.start, lines.end)} />
-        {[born, died].map((y, i) => y !== null && <path key={i} className="fives" style={{ transformOrigin: `0 ${round}px`, rotate: turnOf(round, lines.at(y)) }} d="M0 -13v18" />)}
-        {stops.map((s, i) => {
-          const at = 0, tie = x(rule.ties[i]) - x(rule.spots[i]);
-          const look = [s.year === null ? "undated" : "dated", i <= last ? "open" : "shut", i === shown ? "now" : ""].join(" ");
-          return (
-            <g key={i} style={{ transformOrigin: `0 ${round}px`, rotate: turnOf(round, x(rule.spots[i])) }}><g className={look} style={{ transformOrigin: `${tie}px 0px` }}>
-              {s.year === null
-                ? <><path d={`M${at - 11} 0q3 ${LOOSE - 14} 11 ${LOOSE - 5}q8 -5 11 ${5 - LOOSE}`} /><circle cx={at} cy={LOOSE} r="4.5" /></>
-                : <><path d={`M${tie} -17V0L${at} ${TAUT}`} /><circle cx={at} cy={TAUT} r="4.5" /></>}
-            </g></g>
-          );
-        })}
-      </svg>
-      {lines.tens.map((y) => <i key={y} className={y < lines.inside.from || y > lines.inside.to ? "faint" : ""} style={{ top: line - 34, transformOrigin: `50% ${round + 34}px`, rotate: turnOf(round, lines.at(y)) }}>{y}</i>)}
-      {rule.silences.map((s) => <em key={s.at} style={{ top: line + 10, transformOrigin: `50% ${round - 10}px`, rotate: turnOf(round, x(s.at)) }}>{t("silence", { count: s.years })}</em>)}
-    </div>
-  );
-});
-
-/** The world above the rule. */
-const Above = memo(function Above({ node, lang, events, rule, round, line, band, shut, onLook, onLeave, onMark }: { node: RefObject<HTMLDivElement | null>; lang: "ar" | "en"; events: Placed[]; rule: Rule; round: number; line: number; band: number; shut: boolean; onLook: (at: number) => void; onLeave: () => void; onMark: (mark: Mark) => void }) {
+/** The world above the rule, for keys and for those who are read to: what is seen of it is drawn on the dial. */
+const Above = memo(function Above({ node, lang, events, round, line, band, shut, onLook, onLeave, onMark }: { node: RefObject<HTMLDivElement | null>; lang: "ar" | "en"; events: Placed[]; round: number; line: number; band: number; shut: boolean; onLook: (at: number) => void; onLeave: () => void; onMark: (mark: Mark) => void }) {
   const t = useTranslations("Dive.rule");
   const way = lang === "ar" ? -1 : 1, x = (at: number) => way * at;
   const [held, setHeld] = useState(0);
@@ -186,19 +135,6 @@ const Above = memo(function Above({ node, lang, events, rule, round, line, band,
 
   return (
     <div className="tl-above" ref={node} style={{ transformOrigin: `0 ${line + round}px` }} role="group" aria-label={t("events")} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave(); }}>
-      <svg width="1" height={line} aria-hidden>
-        {events.map(({ mark, at, row }) => (
-          <g key={mark.id} className={mark.met ? "met" : ""}>
-            {mark.to !== undefined && mark.to > mark.year && <path className="span" transform={`translate(0 ${line})`} d={arc(round, x(at), x((Math.min(mark.to, rule.to) - rule.from) * rule.scale), 15.5)} />}
-            <g style={{ transformOrigin: `0 ${line + round}px`, rotate: turnOf(round, x(at)) }}>
-            <path d={`M0 ${line}V${row === null ? band : row * ROW + 6}`} />
-            {mark.kind === "born" || mark.kind === "died"
-              ? <circle className={mark.kind} cx={0} cy={row === null ? band : row * ROW + 10} r="2.8" />
-              : <path className="sign" d={`M0 ${(row === null ? band : row * ROW + 10) - 4}l3.4 4l-3.4 4l-3.4 -4z`} />}
-            </g>
-          </g>
-        ))}
-      </svg>
       {events.map(({ mark, at, size, row }, i) => (
         <button
           key={mark.id} type="button" className={`tl-mark${mark.met ? " met" : ""}${row === null ? " bare" : ""}`} tabIndex={i === holds && !shut ? 0 : -1}
@@ -209,13 +145,13 @@ const Above = memo(function Above({ node, lang, events, rule, round, line, band,
           aria-label={`${mark.label[lang]}, ${t("year", { year: mark.year })}`} onKeyDown={(e) => turn(e, i)}
           onFocus={(e) => { setHeld(i); if (e.currentTarget.matches(":focus-visible")) onLook(at); }}
           onClick={(e) => { if (e.detail === 0) onMark(mark); }}
-        >{row !== null && <span dir={lang === "ar" ? "rtl" : "ltr"}>{mark.label[lang]}</span>}</button>
+        />
       ))}
     </div>
   );
 });
 
-export default function Timeline({ lang, journey, stop, reached, year, placeName, title, busy, vague, onStop, onDive, marks = NONE, onMark }: Props) {
+export default function Timeline({ lang, journey, stop, reached, year, placeName, title, busy, vague, onStop, onDive, marks = NONE, onMark, children }: Props) {
   const t = useTranslations("Dive.rule");
   const { stops, died } = journey;
   const way = lang === "ar" ? -1 : 1;
@@ -224,7 +160,7 @@ export default function Timeline({ lang, journey, stop, reached, year, placeName
   const rule = useMemo(() => ruleOf(journey, wide), [journey, wide]);
   const [across, setAcross] = useState(1200);
   // The rim flattens as the years are spread, so that a long life never winds round it twice.
-  const round = Math.max(430, across * 0.95, ((rule.to - rule.from) * rule.scale) / 4);
+  const round = Math.max(430, across * 0.86, ((rule.to - rule.from) * rule.scale) / 4);
   const band = marks.length ? rows * ROW + 4 : 0, line = ABOVE + band;
   const events = useMemo(() => setOut(marks, rule, wide, rows, lang), [marks, rule, wide, rows, lang]);
   const last = Math.max(reached, stop);
@@ -234,7 +170,8 @@ export default function Timeline({ lang, journey, stop, reached, year, placeName
   const [aim, setAim] = useState(stop);
 
   const strip = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLDivElement>(null);
+  const dial = useRef<HTMLCanvasElement>(null);
+  const face = useRef<Face | null>(null);
   const above = useRef<HTMLDivElement>(null);
   const fingers = useRef(new Map<number, number>());
   const pinch = useRef<{ apart: number; wide: number } | null>(null);
@@ -249,11 +186,9 @@ export default function Timeline({ lang, journey, stop, reached, year, placeName
 
   const put = useCallback((at: number, speed = 0) => {
     state.current.at = at;
-    if (!track.current) return;
-    track.current.style.transform = `rotate(${((-way * at) / round).toFixed(5)}rad)`;
-    if (above.current) above.current.style.transform = track.current.style.transform;
+    if (above.current) above.current.style.transform = `rotate(${((-way * at) / round).toFixed(5)}rad)`;
     // What hangs from the line trails a little behind it.
-    track.current.style.setProperty("--lean", `${Math.max(-16, Math.min(16, (way * speed) / 60)).toFixed(2)}deg`);
+    if (dial.current && face.current) drawDial(dial.current, face.current, at, Math.max(-16, Math.min(16, (way * speed) / 60)));
   }, [way, round]);
 
   const read = useCallback((at: number) => {
@@ -303,7 +238,7 @@ export default function Timeline({ lang, journey, stop, reached, year, placeName
   }, [choose, last, nearest]);
 
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 900px) and (min-height: 521px)"), tell = () => setRows(query.matches ? 3 : 2), wideness = new ResizeObserver(([e]) => setAcross(e.contentRect.width));
+    const query = window.matchMedia("(min-width: 900px) and (min-height: 940px)"), tell = () => setRows(query.matches ? 3 : 2), wideness = new ResizeObserver(([e]) => setAcross(e.contentRect.width));
     tell();
     if (strip.current) wideness.observe(strip.current);
     query.addEventListener("change", tell);
@@ -454,45 +389,55 @@ export default function Timeline({ lang, journey, stop, reached, year, placeName
   };
   const shown = moving?.near ?? aim, closed = shown > last;
   const settled = !moving && !busy;
+
+  // The dial is drawn again whenever something on it has changed, and by `put` whenever it turns.
+  useLayoutEffect(() => {
+    const node = dial.current;
+    if (!node) return;
+    const own = getComputedStyle(node), draw = () => { if (face.current) drawDial(node, face.current, state.current.at, 0); };
+    face.current = {
+      way, round, line, band, row: ROW, from: rule.from, to: rule.to, scale: rule.scale, born: journey.born, died,
+      beads: stops.map((s, i) => ({ at: rule.spots[i], tie: rule.ties[i], dated: s.year !== null, open: i <= last })),
+      signs: events.map(({ mark: m, at, row, size }) => ({ at, row, size, kind: m.kind, met: Boolean(m.met), text: m.label[lang], to: m.to !== undefined && m.to > m.year ? (Math.min(m.to, rule.to) - rule.from) * rule.scale : null })),
+      silences: rule.silences.map((s) => ({ at: s.at, text: t("silence", { count: s.years }) })),
+      shown, words: `${lang === "ar" ? 16.5 : 14}px ${own.fontFamily}`, figures: own.getPropertyValue("--jr-latin") || "serif",
+    };
+    draw();
+    document.fonts.ready.then(draw);
+    const watch = new ResizeObserver(draw);
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [band, died, events, journey.born, lang, last, line, round, rule, shown, stops, t, way]);
   return (
-    <div className="tl" data-busy={busy || undefined}>
-      <i className="tl-face" style={{ inlineSize: 2 * (round + line + 16) }} aria-hidden />
+    <div className="tl" data-busy={busy || undefined} style={{ paddingBlockStart: RIM + 1.5 }}>
+      <i className="tl-face" style={{ inlineSize: 2 * (round + line + RIM) + 3 }} aria-hidden />
+      <canvas className="tl-dial" ref={dial} aria-hidden />
       <div
-        className="tl-strip" ref={strip} style={{ blockSize: line + BELOW + SAG, marginBlockEnd: -SAG }}
+        className="tl-strip" ref={strip} style={{ blockSize: line - PLATE + SAG, marginBlockEnd: -SAG }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={(e) => { if (!strip.current?.hasPointerCapture(e.pointerId)) up(e); }}
       >
-        {events.length > 0 && <Above node={above} lang={lang} events={events} rule={rule} round={round} line={line} band={band} shut={shut} onLook={look} onLeave={back} onMark={mark} />}
+        {events.length > 0 && <Above node={above} lang={lang} events={events} round={round} line={line} band={band} shut={shut} onLook={look} onLeave={back} onMark={mark} />}
         <div
           className="tl-hold" role="slider" tabIndex={0} onKeyDown={press}
           aria-label={t("label")} aria-orientation="horizontal" aria-disabled={shut || undefined}
           aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={aim + 1}
           aria-valuetext={`${dateText(aim)}, ${placeName(stops[aim].place)}. ${title(aim)}`}
         />
-        <Strip node={track} lang={lang} journey={journey} rule={rule} round={round} line={line} last={last} shown={shown} />
       </div>
 
-      <div className="tl-now" aria-hidden>
-        <b className={!settled || stops[shown].year !== null ? "" : "loose"}>
-          {settled ? dateText(shown) : busy && vague ? t("noYear") : t(busy ? "about" : "year", { year: busy ? year ?? moving?.year ?? died : moving!.year })}
-        </b>
-        {!busy && <span className={closed ? "closed" : ""}>{closed ? t("closed") : placeName(stops[shown].place)}</span>}
-      </div>
-      <div className="tl-foot">
-        <button type="button" className="tl-scale" onClick={() => widen(1 / 1.5)} disabled={wide <= NARROWEST} aria-label={t("narrow")}><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><path d="M4 10h12" /></svg></button>
+      <div className="tl-plate">
         <button type="button" className="tl-dive" onClick={onDive} disabled={!settled} aria-label={t("diveInto", { place: placeName(stops[aim].place) })}>
-          <svg viewBox="0 0 34 48" width="34" height="48" aria-hidden>
-            <defs>
-              <linearGradient id="tl-light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3d9a4" /><stop offset=".55" stopColor="#fdf0d2" /><stop offset="1" stopColor="#fffaf0" /></linearGradient>
-              <linearGradient id="tl-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff6df" /><stop offset="1" stopColor="#fff6df" stopOpacity="0" /></linearGradient>
-            </defs>
-            <path className="floor" d="M9 41H25L33 48H1Z" />
-            <path className="light" d="M9 41V18C9 11 13 6 17 2C21 6 25 11 25 18V41Z" />
-            <path className="reveal" d="M9 41V18C9 11 13 6 17 2C14.5 7 12.5 12 12.5 18.5V41Z" />
-            <path className="edge" d="M9 41V18C9 11 13 6 17 2C21 6 25 11 25 18V41" />
-          </svg>
+          <svg viewBox="-16 -16 32 32" width="30" height="30" aria-hidden><path d="M0-14L4.1-9.9H9.9V-4.1L14 0L9.9 4.1V9.9H4.1L0 14L-4.1 9.9H-9.9V4.1L-14 0L-9.9-4.1V-9.9H-4.1Z" /><circle r="5.6" /><circle className="eye" r="2.2" /></svg>
           <span>{t("dive")}</span>
         </button>
-        <button type="button" className="tl-scale" onClick={() => widen(1.5)} disabled={wide >= WIDEST} aria-label={t("widen")}><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><path d="M4 10h12M10 4v12" /></svg></button>
+        <div className="tl-now" aria-hidden>
+          <b>
+            {/* The year is what is read from afar; the words about it stand smaller beside it. */}
+            {(settled ? dateText(shown) : busy && vague ? t("noYear") : t(busy ? "about" : "year", { year: busy ? year ?? moving?.year ?? died : moving!.year })).split(/(\d+)/).map((part, i) => (i % 2 ? part : part && <small key={i}>{part}</small>))}
+          </b>
+          <span className={closed ? "closed" : ""}>{busy ? "" : closed ? t("closed") : placeName(stops[shown].place)}</span>
+        </div>
+        <div className="jr-row tl-go">{children}</div>
       </div>
     </div>
   );

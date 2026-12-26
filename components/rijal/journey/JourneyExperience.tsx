@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ofName } from "@/lib/rijal/names";
@@ -24,6 +24,8 @@ import { moveProgress, useProgress } from "./progress";
 import Reward from "./Reward";
 import type { JourneyScene } from "./scene";
 import Slip from "./Slip";
+import Ring from "./Ring";
+import Route from "./Route";
 import Timeline from "./Timeline";
 import { useScene, type Heard } from "./useScene";
 import { useWords, type Books } from "./words";
@@ -111,7 +113,6 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
   const [stop, setStop] = useState(0);
   const [road, setRoad] = useState<{ to: number } | null>(null);
   const [passing, setPassing] = useState<string | null>(null);
-  const [arrived, setArrived] = useState(false);
   const [erasing, setErasing] = useState(false);
   const [offered, setOffered] = useState<number[]>([]);
   const [year, setYear] = useState<number | null>(null);
@@ -129,7 +130,7 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
   const onReady = useRef<(scene: JourneyScene) => void>(() => {});
   const picked = useRef<(label: Name) => void>(() => {});
   const onPick = useCallback((label: Name) => picked.current(label), []);
-  const { scene, drawn } = useScene({ data, lang, canvas, names, lead, sheet, first: panel.kind === "intro", heard, onReady });
+  const { scene, drawn, fit } = useScene({ data, lang, canvas, names, lead, sheet, first: panel.kind === "intro", heard, onReady });
 
   useEffect(() => {
     let gone = false;
@@ -254,7 +255,7 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
   const openAbout = () => { setDiving(null); setPanel({ kind: "about", from: underWay ? "stop" : "intro" }); };
 
   const land = (to: number) => {
-    setRoad(null); setPassing(null); setStop(to); setPanel({ kind: "stop" }); setArrived(true);
+    setRoad(null); setPassing(null); setStop(to); setPanel({ kind: "stop" });
     if (!scene.current) setYear(years[to]);
     // Where only the source speaks, its words are open already.
     save((old) => ({ ...old, reached: Math.max(old.reached, to), read: words.text(stops[to]) || old.read.includes(to) ? old.read : [...old.read, to] }));
@@ -359,6 +360,9 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
     home();
   };
 
+  // What stands at the side and below changes with what is shown.
+  useLayoutEffect(fit, [fit, drawn, panel.kind, diving, road, stop]);
+
   useLayoutEffect(() => {
     picked.current = (l) => { if (l.person) meet(l.person); else setDiving((d) => d && { ...d, open: l.row! }); };
     heard.current.town = (id) => {
@@ -398,6 +402,18 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
   const spot = places.get(now.place)?.at ?? [0, 0];
   const realmsNow = realms && lands && year !== null ? nearestRealms(lands, year, spot).slice(0, REALMS_NAMED) : [];
 
+  /** What is done next stands on the plate of the dial, always in the same place. */
+  const onward = road || panel.kind !== "stop" ? null : next ? (
+    <button className="jr-main" onClick={() => travel(stop + 1)}>
+      {next.place === now.place ? <span>{say("nextSame", { place: townName(next.place) })}</span> : <><span>{say("next", { place: townName(next.place) })}</span><small>{say("km", { km: (next.leg?.km ?? 0).toLocaleString("en") })}</small></>}
+    </button>
+  ) : (
+    <>
+      {drawn === "yes" && <button className="jr-main" onClick={() => scene.current?.showWorld()}>{say("seeAll")}</button>}
+      <button className={drawn === "yes" ? "jr-side" : "jr-main"} onClick={() => setChoosing(true)}>{say("intro.change")}</button>
+    </>
+  );
+
   const face = () => {
     if (road) return <RoadPanel a={telling} leg={road.to === stop + 1 ? stops[road.to].leg : null} to={stops[road.to]} km={kmText} passing={passing} straight={road.to !== stop + 1} meanwhile={meanwhile} onHurry={() => scene.current?.hurry()} />;
     switch (panel.kind) {
@@ -428,18 +444,6 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
         >
           {offer && <div className="jr-offer"><span>{say("challenge.offer")}</span><button className="jr-side" onClick={test}>{say("challenge.start")}</button></div>}
           {!next && <p className="jr-text">{say("end")}</p>}
-          <div className="jr-row">
-            {next ? (
-              <button className="jr-main" onClick={() => travel(stop + 1)}>
-                {next.place === now.place ? <span>{say("nextSame", { place: townName(next.place) })}</span> : <><span>{say("next", { place: townName(next.place) })}</span><small>{say("km", { km: (next.leg?.km ?? 0).toLocaleString("en") })}</small></>}
-              </button>
-            ) : (
-              <>
-                {drawn === "yes" && <button className="jr-main" onClick={() => scene.current?.showWorld()}>{say("seeAll")}</button>}
-                <button className={drawn === "yes" ? "jr-side" : "jr-main"} onClick={() => setChoosing(true)}>{say("intro.change")}</button>
-              </>
-            )}
-          </div>
         </StopPanel>
       );
       case "person": {
@@ -492,14 +496,9 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
       </div>
 
       <div className={underWay ? "jr-gate jr-gate-open" : "jr-gate"} aria-hidden>
+        <Ring />
         {journey.born !== null && <Rim key={who} from={journey.born} to={journey.died} lives={[{ from: journey.born, to: journey.died, color }]} marks={[journey.born, journey.died]} dots={stops.flatMap((s) => { const y = yearOf(journey, s); return y !== null && y >= journey.born! && y <= journey.died ? [y] : []; })} rtl={lang === "ar"} />}
       </div>
-
-      {arrived && !road && !diving && panel.kind === "stop" && (
-        <div className="jr-area" key={stop} aria-hidden style={{ "--jr-area": colorOf(now.place) } as CSSProperties} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setArrived(false); }}>
-          <small>{provinceOf(places.get(now.place)?.province)[lang]}</small><b>{townName(now.place)}</b>
-        </div>
-      )}
 
       <header className="jr-top">
         <a className="jr-icon jr-back" href={`/${lang}/rijal`} aria-label={say("back")}>{BACK}</a>
@@ -514,7 +513,7 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
           </PersonBar>
         )}
         <nav className={underWay ? "jr-wide" : undefined}>
-          <a className="jr-lang" href={switchTo} hrefLang={other} lang={other}>{say("switch")}</a>
+          <a className="jr-icon jr-lang" href={switchTo} hrefLang={other} lang={other} aria-label={say("switch")} title={say("switch")}>{other === "ar" ? "ع" : "En"}</a>
           <button className="jr-icon" onClick={openAbout} disabled={Boolean(road)} aria-label={say("about.open")}>{INFO}</button>
         </nav>
       </header>
@@ -536,20 +535,12 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
         </div>
       )}
 
-      {underWay && !diving && !road && panel.kind === "stop" && (
-        <dl className="jr-facts">
-          {age && <div><dd>{date.kind !== "none" && journey.born !== null ? date.year - journey.born : ""}</dd><dt>{say(date.kind === "by" ? "facts.ageBy" : "facts.age")}</dt></div>}
-          {now.leg !== null && now.leg.km > 0 && <div><dd>{now.leg.km.toLocaleString("en")}</dd><dt>{say(now.leg.guess ? "facts.kmStraight" : "facts.km", { place: townName(stops[stop - 1].place) })}</dt></div>}
-          {everyone.length > 0 && <div><dd>{progress.met.length}</dd><dt>{say("facts.met", { all: everyone.length })}</dt></div>}
-        </dl>
-      )}
-
       <section className={`jr-sheet${underWay ? "" : " jr-sheet-first"}${(panel.kind === "stop" || panel.kind === "mark" || road) && !diving ? " jr-ruled" : ""}${road ? " jr-moving" : ""}${drawn === "no" ? " jr-flat" : ""}`} ref={sheet}>
         {(panel.kind === "stop" || panel.kind === "mark" || road) && !diving && (
           <Timeline
             lang={lang} journey={journey} stop={stop} reached={Math.max(progress.reached, stop)} year={year} placeName={townName} title={(i) => words.title(stops[i])}
             busy={Boolean(road)} vague={road !== null && !(sure[stop] && sure[road.to])} onStop={travel} onDive={() => dive(now.place)} marks={marks} onMark={openMark}
-          />
+          >{onward}</Timeline>
         )}
         {diving ? (
           <Dive
@@ -560,6 +551,16 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
           <div className={`jr-body ${road ? "jr-open" : panel.kind === "stop" ? "jr-open jr-at" : panel.kind === "intro" ? "jr-first" : "jr-leaf"}`} key={road ? "road" : panel.kind + stop} ref={body} tabIndex={-1}>
             {drawn === "no" && !road && <p className="jr-quiet">{say("noScene")}</p>}
             {face()}
+            {(panel.kind === "stop" || road) && (
+              <Route journey={journey} places={places} stop={stop} reached={Math.max(progress.reached, stop)} label={say("route")} note={say("bar.stop", { at: stop + 1, of: stops.length })} name={(i) => townName(stops[i].place)} onStop={travel} />
+            )}
+            {panel.kind === "stop" && !road && (
+              <dl className="jr-facts">
+              {age && <div><dd>{date.kind !== "none" && journey.born !== null ? date.year - journey.born : ""}</dd><dt>{say(date.kind === "by" ? "facts.ageBy" : "facts.age")}</dt></div>}
+              {now.leg !== null && now.leg.km > 0 && <div><dd>{now.leg.km.toLocaleString("en")}</dd><dt>{say(now.leg.guess ? "facts.kmStraight" : "facts.km", { place: townName(stops[stop - 1].place) })}</dt></div>}
+              {everyone.length > 0 && <div><dd>{progress.met.length}</dd><dt>{say("facts.met", { all: everyone.length })}</dt></div>}
+            </dl>
+            )}
           </div>
         )}
       </section>

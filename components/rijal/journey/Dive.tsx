@@ -68,21 +68,6 @@ function town(people: Remembered[], year: number) {
   return { from, to, years, line: `M${top}`, area: `M0 ${HIGH}L${top}L${to - from} ${HIGH}Z` };
 }
 
-/** One steps from shade through a plain arch into the light of the period. Gone in a moment. */
-const Gate = () => (
-  <svg className="dv-gate" viewBox="-50 -50 100 100" aria-hidden>
-    <defs>
-      <radialGradient id="dv-shade" gradientUnits="userSpaceOnUse" cx="0" cy="10" r="95"><stop offset=".2" stopColor="#6d4f39" /><stop offset="1" stopColor="#35241a" /></radialGradient>
-      <linearGradient id="dv-light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f0d49c" /><stop offset="1" stopColor="#fffaf0" /></linearGradient>
-      <linearGradient id="dv-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff1d0" stopOpacity=".6" /><stop offset="1" stopColor="#fff1d0" stopOpacity="0" /></linearGradient>
-    </defs>
-    <path className="shade" fillRule="evenodd" d="M-900 -900H900V900H-900ZM-17 40V-6C-17 -22 -8 -32 0 -40C8 -32 17 -22 17 -6V40Z" />
-    <path className="floor" d="M-17 40H17L34 62H-34Z" />
-    <path className="reveal" d="M-17 40V-6C-17 -22 -8 -32 0 -40C-6 -30 -12.5 -20 -12.5 -5V40Z" />
-    <path className="glow" d="M-17 40V-6C-17 -22 -8 -32 0 -40C8 -32 17 -22 17 -6V40Z" />
-  </svg>
-);
-
 export default function Dive({ lang, place, placeName, people, year, born, died, travellerId, met, meets, unsure = false, open: asked = null, onYear, onShown, onTravel, onClose, marks = NONE, onMark }: Props) {
   const t = useTranslations("Dive.town");
   const id = useId();
@@ -207,8 +192,6 @@ export default function Dive({ lang, place, placeName, people, year, born, died,
   };
 
   return (
-    <>
-    <Gate />
     <section className="dv" aria-labelledby={`${id}-title`} aria-busy={!people}>
       <header>
         <h1 id={`${id}-title`}>{t("kicker", { place: placeName })}</h1>
@@ -268,6 +251,5 @@ export default function Dive({ lang, place, placeName, people, year, born, died,
         </>
       )}
     </section>
-    </>
   );
 }

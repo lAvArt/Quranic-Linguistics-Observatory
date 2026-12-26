@@ -10,22 +10,16 @@ const LOW = "(max-height: 520px) and (min-width: 560px)";
 export type Drawn = "waiting" | "yes" | "no";
 export type Heard = Omit<SceneEvents, "frame" | "tooSlow">;
 
+/** The hand of the dial points at the town it speaks of, wherever the land is turned. */
 function drawLead(svg: SVGSVGElement | null, spot: Placed | undefined) {
   if (!svg) return;
-  const title = document.querySelector<HTMLElement>(".jr-at .jr-title"), [path, dot] = svg.children;
-  svg.style.visibility = spot && title && title.offsetParent ? "visible" : "hidden";
-  if (!spot || !title) return;
-  // The words keep still while the camera moves, so they are measured only when they are new.
-  if (svg.dataset.of !== title.textContent) {
-    const box = title.getBoundingClientRect();
-    svg.dataset.of = title.textContent ?? "";
-    svg.dataset.y = String(Math.round(box.bottom) - 7);
-    svg.dataset.x = String(Math.round(getComputedStyle(title).direction === "rtl" ? box.left : box.right));
-  }
-  const x = Number(svg.dataset.x), y = Number(svg.dataset.y), left = Math.round(spot.left), top = Math.round(spot.top);
-  path.setAttribute("d", `M${x} ${y}H${left}V${Math.max(y, top - 5)}`);
-  dot.setAttribute("cx", String(left));
-  dot.setAttribute("cy", String(top));
+  const dial = document.querySelector<HTMLElement>(".jr .tl"), [path, dot] = svg.children;
+  const from = dial?.offsetParent && { x: dial.offsetLeft + dial.offsetWidth / 2, y: dial.offsetTop };
+  svg.style.visibility = spot && from && spot.top < from.y - 24 ? "visible" : "hidden";
+  if (!spot || !from) return;
+  path.setAttribute("d", `M${from.x} ${from.y}L${spot.left.toFixed(1)} ${(spot.top + 6).toFixed(1)}`);
+  dot.setAttribute("cx", spot.left.toFixed(1));
+  dot.setAttribute("cy", spot.top.toFixed(1));
 }
 
 /** The 3D library and the land load after the words, and the page works without them. */
@@ -90,7 +84,11 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
     // A low screen: the words take one half, from top to bottom.
     if (!wide && window.matchMedia(LOW).matches) scene.current?.setInset(0, node.offsetWidth);
     else if (first) scene.current?.setInset(wide ? 0 : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? 440 : 0);
-    else scene.current?.setInset(wide ? raised || Math.min(230, window.innerHeight * 0.24) : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? Math.min(420, window.innerWidth * 0.28) : 0);
+    else {
+      // The leaf at the side, and the dial or the disc below: the land is seen in what they leave.
+      const leaf = node.querySelector<HTMLElement>(".jr-body, .dv")?.offsetWidth ?? 0;
+      scene.current?.setInset(wide ? raised || (node.querySelector<HTMLElement>(".tl")?.offsetHeight ?? 0) : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide && leaf < window.innerWidth / 2 ? leaf : 0);
+    }
   }, [sheet, first]);
   useEffect(() => {
     if (!sheet.current || drawn !== "yes") return;

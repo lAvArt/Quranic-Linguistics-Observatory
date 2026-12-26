@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { MapControls } from "three/examples/jsm/controls/MapControls.js";
-import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { ASSUMED_LIFE, sceneYears, type Journey, type Look, type World } from "@/lib/rijal/journey";
-import { AIR, dice, Falling, Ground, Hour, NOISE, Realms, Shaft, weatherAlong, type Realm, type Weather } from "./atmosphere";
+import { AIR, dice, Falling, Ground, Hour, NOISE, Realms, Flock, weatherAlong, type Realm, type Weather } from "./atmosphere";
 import { CITIES, phaseOf } from "./cityplans";
+import { Painting } from "./painting";
 import { buildTown, clearTown, dress, loadPictures, readKit, type Pictures, type Kit, type Roofs } from "./towns";
 
 export interface Lettering { text: string; at: [number, number]; size: number; sea: boolean; bend?: number; turn?: number }
@@ -111,10 +111,10 @@ export class JourneyScene {
   private pictures: Pictures | "coming" | null = null;
   private dressed = new Set<THREE.Group>();
   private recalling = false;
-  /** Shaft, dust, birds and materials. */
+  /** Birds and materials. */
   private fine = true;
   private slowed = false;
-  private readonly shaft: Shaft;
+  private readonly flock: Flock;
   /** Where he is, whatever is being looked at. */
   private readonly lamp = new THREE.Vector3();
   /** The size of the stage, measured only when it changes. */
@@ -131,30 +131,10 @@ export class JourneyScene {
   private readonly sheets = [0, 1].map(() => ({ name: "", map: { value: blank() as THREE.Texture }, box: { value: new THREE.Vector4(0, 0, 1, 1) }, on: { value: 0 }, want: 0 }));
   private readonly letters = new THREE.Group();
   private readonly rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly picture = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
-  private readonly copy = new FullScreenQuad(new THREE.ShaderMaterial({
-    uniforms: { uPicture: { value: this.picture.texture }, uSoft: { value: 0 }, uMiddle: { value: 0.5 }, uAspect: { value: 1 } }, depthTest: false, depthWrite: false,
-    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    // Sharp across the middle and soft beyond, as a model looks through a lens held close to it.
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uPicture; uniform float uSoft, uMiddle, uAspect; varying vec2 vUv;
-      void main() {
-        float away = abs(vUv.y - uMiddle);
-        float r = uSoft * smoothstep(0.2, 0.55, away) * 0.008;
-        vec3 c = texture2D(uPicture, vUv).rgb;
-        if (r > 0.0004) {
-          float sum = 1.0;
-          for (int i = 1; i < 20; i++) {
-            float k = float(i), a = k * 2.39996, d = sqrt(k / 19.0) * r;
-            c += texture2D(uPicture, vUv + vec2(cos(a) / uAspect, sin(a)) * d).rgb; sum += 1.0;
-          }
-          c /= sum;
-        }
-        float corner = length((vUv - 0.5) * vec2(0.9, 1.0));
-        gl_FragColor = vec4(c * (1.0 - 0.20 * smoothstep(0.45, 0.85, corner)), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  }));
+  private readonly picture = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
+  private readonly drawing: Painting;
+  /** How much of the sheet has its colour. It is washed off and laid on again where the page goes from a map to a town. */
+  private wet = { now: 0, want: 1, back: 0 };
   private labels: Label[] = [];
   private flight: Flight | null = null;
   private drift = true;
@@ -186,6 +166,8 @@ export class JourneyScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.sharpness = Math.min(window.devicePixelRatio, options.small ? 1.75 : 2);
     this.renderer.setPixelRatio(this.sharpness);
+    this.drawing = new Painting(this.picture, options.small, this.wake);
+    if (options.still) this.wet.now = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
@@ -207,8 +189,8 @@ export class JourneyScene {
     this.lines = journey.stops.map((stop) => (stop.leg && stop.leg.line.length > 3 ? this.drape(stop.leg.line) : null));
     this.trail = this.lines.map((line, i) => (line ? this.ribbon(line, "#cf4326", 0, journey.stops[i].leg!.how === "sea" ? "sea" : journey.stops[i].leg!.guess ? "guess" : "road") : null));
     this.falling = new Falling(this.shared, options.small);
-    this.shaft = new Shaft(this.shared, options.small);
-    this.scene.add(this.falling.group, this.shaft.group);
+    this.flock = new Flock(this.shared);
+    this.scene.add(this.falling.group, this.flock.birds);
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.setScalar(options.small ? 1024 : 2048);
@@ -266,8 +248,8 @@ export class JourneyScene {
       for (const m of [mesh.material ?? []].flat()) { (m as THREE.MeshBasicMaterial).map?.dispose(); (m as THREE.ShaderMaterial).uniforms?.uMap?.value.dispose(); m.dispose(); }
     });
     this.picture.dispose();
-    (this.copy.material as THREE.Material).dispose();
-    this.copy.dispose();
+    this.picture.depthTexture?.dispose();
+    this.drawing.dispose();
     this.renderer.dispose();
     // The picture's memory goes now, and not whenever the browser tidies up.
     this.canvas.width = this.canvas.height = 1;
@@ -398,10 +380,11 @@ export class JourneyScene {
     const from = this.now(), { width, height } = this.view();
     const distance = (look === "village" ? 0.72 : look === "makka" ? 1.75 : 1.35) * Math.max(1, Math.min(1.45, 0.95 / (width / height)));
     this.controls.minDistance = 0.55;
+    this.wash(from.distance > 12 ? 2500 : 1700);
     this.fly({ target: at.clone().setY(at.y + 0.05), distance, angle: from.angle + 0.95, tilt: look === "makka" ? 1.0 : 1.13 }, from.distance > 12 ? 4200 : 3400, () => {
       this.controls.maxDistance = Math.max(3.2, distance * 1.4);
       this.drift = !this.options.still;
-      if (!this.options.still) this.shaft.release(at, look === "village" ? 0.4 : 0.62, `${this.journey.id}:${place}`, 0.6);
+      if (!this.options.still) this.flock.release(at, look === "village" ? 0.4 : 0.62, `${this.journey.id}:${place}`, 0.6);
       done();
     });
   }
@@ -465,11 +448,19 @@ export class JourneyScene {
     dived.order = some.map((pin) => pin.id);
   }
 
+  /** The colour is washed off the sheet, and laid on again this much later. */
+  private wash(after: number) {
+    if (this.options.still) return;
+    this.wet.want = 0;
+    this.wet.back = performance.now() + after;
+  }
+
   /** Back up to the whole town. */
   surface(done: () => void = () => {}) {
     if (!this.dived) return done();
     const { place, year } = this.dived, at = this.spots.get(place)!, from = this.now();
     this.leave();
+    this.wash(1100);
     this.fly({ target: at.clone(), distance: this.close(this.lookOf(place)), angle: from.angle - 0.5, tilt: 1.02 }, 2200, () => { this.drift = !this.options.still; done(); }, { years: [this.shared.uYear.value, year] });
   }
 
@@ -1066,7 +1057,7 @@ export class JourneyScene {
     this.build(place, look, this.years[stop]);
     this.shine(place);
     this.lamp.copy(this.spots.get(place)!);
-    if (turning && !this.options.still) this.shaft.release(this.lamp, look === "village" ? 0.7 : 1.25, `${this.journey.id}:${stop}`, 0.5);
+    if (turning && !this.options.still) this.flock.release(this.lamp, look === "village" ? 0.7 : 1.25, `${this.journey.id}:${stop}`, 0.5);
     this.trail.forEach((ribbon, i) => { if (ribbon) ribbon.material.uniforms.uHead.value = i <= stop ? 1e6 : 0; });
     this.drift = turning && !this.options.still;
   }
@@ -1249,15 +1240,15 @@ export class JourneyScene {
     this.rest += step;
     if (this.options.still) this.hour = this.dived ? 16.8 : FAIR + 1;
     else if (!this.flight?.hours) {
-      // In a town the morning wears on and turns back again; down among the houses it is towards evening, when lamps are lit.
-      const wanted = this.dived ? 16.9 : FAIR + 3.2 - 3.2 * Math.cos(this.rest / 40);
+      // In a town the morning wears on and turns back again; down among the houses it is afternoon.
+      const wanted = this.dived ? 15 : FAIR + 3.2 - 3.2 * Math.cos(this.rest / 40);
       this.hour += (wanted - this.hour) * (1 - Math.exp(-step * 0.9));
     }
     this.air.set(this.hour);
     const { uLight: { value: light }, uShade: { value: shade } } = u, top = Math.max(light.x, light.y, light.z), low = Math.max(shade.x, shade.y, shade.z);
-    this.sun.intensity = this.air.sun;
+    this.sun.intensity = this.air.sun * 0.74;
     this.sun.color.setRGB(light.x / top, (light.y / top) * 0.95, (light.z / top) * 0.86);
-    this.fill.intensity = this.air.fill;
+    this.fill.intensity = this.air.fill * 1.28;
     this.fill.color.setRGB(shade.x / low, shade.y / low, shade.z / low);
     this.sun.position.copy(this.sun.target.position).addScaledVector(u.uSun.value, 3.3);
     if (Math.abs(this.hour - this.shaded) > (this.flight ? 0.12 : 0.03) && away < 14 || Number.isNaN(this.shaded)) { this.shaded = this.hour; this.renderer.shadowMap.needsUpdate = true; }
@@ -1273,7 +1264,7 @@ export class JourneyScene {
     u.uPool.value = away * 0.062;
     // From the open road, through the shade, into a sunlit court.
     const slow = this.options.still ? 1 : 1 - Math.exp(-step * 2), look = this.dived && this.lookOf(this.dived.place);
-    const veil = elsewhere ? 0 : look ? 0.45 : !this.setOut || this.recalling ? 0 : road ? 0.6 : 0.16 * (1 - THREE.MathUtils.smoothstep(away, 9, 20));
+    const veil = elsewhere ? 0 : look ? 0.22 : !this.setOut || this.recalling ? 0 : road ? 0.6 : 0.16 * (1 - THREE.MathUtils.smoothstep(away, 9, 20));
     u.uVeil.value += (veil - u.uVeil.value) * slow;
     const beam = look ? (look === "village" ? 0.17 : 0.40) : road ? away * 0.165 : Math.max(away * 0.20, 0.5);
     u.uBeam.value += (beam - u.uBeam.value) * slow;
@@ -1285,7 +1276,7 @@ export class JourneyScene {
       this.wake();
     }
     for (const town of this.dressed) for (const child of town.children) if (child.userData.leaves) child.visible = this.shared.uLeaves.value > 0.01;
-    this.shaft.tend(step, this.fine && !this.options.still, u.uVeil.value);
+    this.flock.tend(step, this.fine && !this.options.still);
     this.shared.uDived.value += ((this.dived ? 1 : 0) - this.shared.uDived.value) * soft;
     this.falling.show(this.weathers && road ? (this.shared.uWeather.value.toArray() as Weather) : null);
     const parent = this.canvas.parentElement!, name = this.air.name;
@@ -1320,6 +1311,12 @@ export class JourneyScene {
       if (this.shared.uYear.value === this.yearWanted) this.yearWanted = null;
     }
     this.breathe(step, away);
+    const { wet } = this;
+    if (wet.back && clock >= wet.back) { wet.back = 0; wet.want = 1; }
+    if (wet.back || wet.now !== wet.want) {
+      wet.now = this.options.still ? wet.want : wet.now < wet.want ? Math.min(wet.want, wet.now + step * 0.62) : Math.max(wet.want, wet.now - step * 2.4);
+      this.wake();
+    }
     this.tend(step);
     this.tendLands(step);
     for (const sheet of this.sheets) if (sheet.on.value !== sheet.want) {
@@ -1346,14 +1343,11 @@ export class JourneyScene {
       }
       if (town.visible !== shown) { town.visible = shown; this.shaded = NaN; }
     }
-    const lens = (this.copy.material as THREE.ShaderMaterial).uniforms, view = this.view();
-    lens.uSoft.value = 0.75 - 0.3 * this.shared.uDived.value - 0.7 * THREE.MathUtils.smoothstep(away, 10, 40);
-    lens.uMiddle.value = 1 - view.height / view.full / 2;
-    lens.uAspect.value = this.camera.aspect;
     this.renderer.setRenderTarget(this.picture);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
-    this.copy.render(this.renderer);
+    const view = this.view(), { w, h } = this.size, side = (this.options.rtl ? -1 : 1) * this.held.side;
+    this.drawing.show(this.renderer, this.size, { x: 0.5 + side / 2 / w, y: 0.5 + this.held.bottom / 2 / h }, view, this.air.uniforms.uNight.value, this.wet.now, this.setOut ? 0 : 1);
     this.events.frame(this.place());
   };
 
@@ -1370,7 +1364,7 @@ export class JourneyScene {
     const each = crawling ? pace.lost / pace.long : pace.spent / pace.frames;
     this.pace = { frames: 0, spent: 0, long: 0, lost: 0 };
     if (each < 34) { this.slowed = false; return true; }
-    // The shaft and its birds go first, then the weather, then sharpness.
+    // The birds and the materials go first, then the weather, then sharpness.
     if (this.fine) {
       // One slow moment may be a town being built or another program at work.
       if (each < 60 && !this.slowed) { this.slowed = true; return true; }

@@ -4,7 +4,7 @@ export interface RimLife { from: number; to: number; color: string; /** The firs
 
 /** The way round: on a wide screen nearly the whole circle, on a narrow one only what is seen of it, along the bottom. */
 const WAYS = { wide: (f: number) => -138 + 276 * f, narrow: (f: number) => 210 - 60 * f };
-const FIRST = 107, APART = 4.2;
+const FIRST = 116, APART = 4.2;
 
 /** Years round the great disc: lives as arcs, and a scale outside them. The page says the same in words. */
 export default function Rim({ from, to, lives, marks = [], dots = [], rtl }: {

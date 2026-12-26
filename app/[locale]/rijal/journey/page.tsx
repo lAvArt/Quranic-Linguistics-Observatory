@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { Metadata } from "next";
-import { Bodoni_Moda, Markazi_Text } from "next/font/google";
+import { Bodoni_Moda, Markazi_Text, Newsreader } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -17,6 +17,7 @@ import gameEn from "@/messages/rijal/journey-game.en.json";
 
 // Tall figures and letters for the latin side, a narrow clear hand for the Arabic.
 const latin = Bodoni_Moda({ subsets: ["latin", "latin-ext"], variable: "--jr-latin", display: "swap", adjustFontFallback: false });
+const text = Newsreader({ subsets: ["latin", "latin-ext"], variable: "--jr-text", display: "swap", adjustFontFallback: false });
 const arabic = Markazi_Text({ subsets: ["arabic"], variable: "--jr-arabic", display: "swap", adjustFontFallback: false });
 
 /** A narrator's life as a journey over the land he crossed. Gated and unlisted exactly as /rijal is. */
@@ -57,7 +58,7 @@ export default async function JourneyPage({ params, searchParams }: { params: Pr
   return (
     <NextIntlClientProvider locale={lang} messages={lang === "ar" ? { Journey: ar, Dive: diveAr, Game: gameAr } : { Journey: en, Dive: diveEn, Game: gameEn }}>
       <JourneyExperience
-        className={`${latin.variable} ${arabic.variable}`} lang={lang} person={missing ? first : who} missing={missing} invented={mode === "fixture"} books={mode === "export" ? await bookNames(lang) : {}}
+        className={`${latin.variable} ${text.variable} ${arabic.variable}`} lang={lang} person={missing ? first : who} missing={missing} invented={mode === "fixture"} books={mode === "export" ? await bookNames(lang) : {}}
         at={typeof at === "string" && /^\d{1,3}$/.test(at) ? Number(at) : null} choosing={missing || choose !== undefined}
       />
     </NextIntlClientProvider>

@@ -40,7 +40,7 @@ export const AIR = /* glsl */ `
     vec2 foot = at.xz - uLamp.xz - uSun.xz / max(uSun.y, 0.2) * (at.y - uLamp.y);
     float sunny = smoothstep(-0.014, 0.014, dot(foot, vec2(0.80, 0.60)) - uEdge);
     open = mix(open, sunny * mix(0.68, 1.0, open) + (1.0 - sunny) * open * 0.12, uDived);
-    c *= mix(vec3(1.0), mix(vec3(0.56, 0.485, 0.435), vec3(1.10, 1.05, 0.95) * (1.0 + 0.14 * uDived), open), veil);
+    c *= mix(vec3(1.0), mix(vec3(0.76, 0.715, 0.67), vec3(1.05, 1.02, 0.96), open), veil);
     float k = pool(at), wide = uGlow * exp(-dot(at - uLamp, at - uLamp) / (uPool * uPool * 9.0));
     c *= mix(vec3(1.0), vec3(1.12, 0.88, 0.54), k * (1.0 - uNight) * 0.75);
     return c + paint * vec3(1.25, 0.72, 0.30) * (k * 0.95 + wide * 0.16) * uNight;
@@ -296,55 +296,12 @@ export class Realms {
   dispose() { for (const { map } of this.sheets) map.dispose(); }
 }
 
-/** The shaft of sun that stands on the pool, with dust turning in it, and now and then a flock of birds. The first things a slow device goes without. */
-export class Shaft {
-  readonly group = new THREE.Group();
-  private readonly birds: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+/** Now and then a flock of birds, two strokes of the pen each. The first thing a slow device goes without. */
+export class Flock {
+  readonly birds: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly flight = { uFrom: { value: new THREE.Vector3() }, uFlown: { value: 1 }, uSpan: { value: 1 }, uTurn: { value: 0 } };
-  constructor(uniforms: Uniforms, small: boolean) {
-    const roll = dice("shaft"), way = /* glsl */ `
-      uniform vec3 uSun, uLamp; uniform float uBeam, uVeil, uNight, uAway, uTime;
-      /* Never so low that it would lie along the ground. */
-      vec3 upward() { return normalize(vec3(uSun.x, max(uSun.y, 0.62) + 0.35, uSun.z)); }`;
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 8, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({
-      uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: /* glsl */ `
-        varying float vUp, vEdge, vWay; ${way}
-        void main() {
-          vec3 up = upward(), at = uLamp + vec3(position.x, 0.0, position.z) * uBeam * mix(0.86, 0.60, position.y) + up * position.y * uAway * 0.62;
-          vec3 n = normalize(vec3(position.x, 0.0, position.z)), eye = normalize(cameraPosition - at);
-          vec3 flatEye = normalize(eye - up * dot(eye, up));
-          vEdge = abs(dot(normalize(n - up * dot(n, up)), flatEye)); vUp = position.y; vWay = atan(position.z, position.x);
-          gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        varying float vUp, vEdge, vWay; uniform float uVeil, uNight, uTime; ${NOISE}
-        void main() {
-          float rays = 0.55 + 1.5 * noise(vec2(vWay * 5.0, uTime * 0.10)) * noise(vec2(vWay * 8.0 + 4.0, uTime * 0.07 + 9.0));
-          float a = pow(clamp(vEdge, 0.0, 1.0), 2.2) * smoothstep(0.0, 0.10, vUp) * pow(clamp(1.0 - vUp, 0.0, 1.0), 1.25) * rays * uVeil * (1.0 - uNight);
-          gl_FragColor = vec4(vec3(1.0, 0.86, 0.62) * a * 0.085, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    }));
-    const seed = new Float32Array((small ? 60 : 150) * 3).map(() => roll());
-    const motes = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(seed, 3)), new THREE.ShaderMaterial({
-      uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: /* glsl */ `
-        uniform float uPixels; varying float vOn; ${way}
-        void main() {
-          float t = fract(position.y + uTime * 0.012 * (0.5 + position.x)), a = position.x * 6.2832 + uTime * 0.05, r = sqrt(position.z) * uBeam * 0.8;
-          vec3 at = uLamp + vec3(cos(a) * r, 0.0, sin(a) * r) + upward() * t * uAway * 0.30;
-          vOn = uVeil * (1.0 - uNight) * smoothstep(0.0, 0.15, t) * (1.0 - t) * (0.55 + 0.45 * sin(uTime * (0.6 + position.z) + position.x * 50.0));
-          gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
-          gl_PointSize = uPixels * (0.0022 + 0.0030 * position.z);
-        }`,
-      fragmentShader: /* glsl */ `
-        varying float vOn;
-        void main() {
-          gl_FragColor = vec4(vec3(1.0, 0.86, 0.60) * vOn * (1.0 - smoothstep(0.1, 1.0, length(gl_PointCoord - 0.5) * 2.0)) * 0.55, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    }));
+  constructor(uniforms: Uniforms) {
+    const roll = dice("shaft");
     // A bird is two strokes that open and close.
     const flock = 34, at = new Float32Array(flock * 18), own = new Float32Array(flock * 18);
     for (let i = 0; i < flock; i++) {
@@ -371,14 +328,14 @@ export class Shaft {
           gl_Position = projectionMatrix * near;
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uLight; varying float vOn;
+        uniform float uNight; varying float vOn;
         void main() {
-          gl_FragColor = vec4(vec3(1.0, 0.97, 0.90) * uLight, vOn * 0.92);
+          gl_FragColor = vec4(mix(vec3(0.05, 0.04, 0.035), vec3(0.8, 0.78, 0.7), uNight), vOn * 0.85);
           #include <colorspace_fragment>
         }`,
     }));
-    this.birds.renderOrder = 8; beam.renderOrder = 6; motes.renderOrder = 7;
-    for (const mesh of [beam, motes, this.birds]) { mesh.frustumCulled = false; this.group.add(mesh); }
+    this.birds.renderOrder = 8;
+    this.birds.frustumCulled = false;
   }
 
   /** A flock, if the dice allow one here. */
@@ -391,9 +348,8 @@ export class Shaft {
     this.flight.uFlown.value = 0;
   }
 
-  tend(step: number, on: boolean, veil: number) {
+  tend(step: number, on: boolean) {
     this.flight.uFlown.value = Math.min(1, this.flight.uFlown.value + step / 11);
-    this.birds.visible = this.flight.uFlown.value < 1;
-    this.group.visible = on && (veil > 0.01 || this.birds.visible);
+    this.birds.visible = on && this.flight.uFlown.value < 1;
   }
 }

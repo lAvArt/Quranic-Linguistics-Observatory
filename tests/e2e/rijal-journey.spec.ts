@@ -120,8 +120,9 @@ test("starting over asks first", async ({ page }) => {
 test("events stand over their own years before anything is moved", async ({ page }) => {
   await page.goto("/en/rijal/journey?at=1");
   await expect(page.locator(".tl-mark").first()).toBeAttached({ timeout: 20_000 });
-  const turns = () => page.evaluate(() => [".tl-track", ".tl-above"].map((s) => document.querySelector<HTMLElement>(s)!.style.transform));
-  await expect.poll(async () => { const [rule, events] = await turns(); return rule !== "" && rule !== "rotate(0.00000rad)" && rule === events; }).toBe(true);
+  // The dial is one drawing; the buttons over it, for keys and readers, must be turned to the same year.
+  const turns = () => page.evaluate(() => [document.querySelector<HTMLElement>(".tl-dial")!.dataset.turn ?? "", document.querySelector<HTMLElement>(".tl-above")!.style.transform]);
+  await expect.poll(async () => { const [dial, events] = await turns(); return dial !== "" && Number(dial) !== 0 && events === `rotate(${dial}rad)`; }).toBe(true);
 });
 
 test("the page stays out of search engines", async ({ page }) => {

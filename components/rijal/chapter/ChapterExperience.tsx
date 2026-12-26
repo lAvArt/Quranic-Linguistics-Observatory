@@ -10,6 +10,7 @@ import Emblem from "../journey/Emblem";
 import { journeyFile } from "../journey/files";
 import { BACK } from "../journey/icons";
 import Rim from "../journey/Rim";
+import Ring from "../journey/Ring";
 import type { JourneyScene } from "../journey/scene";
 import { useScene, type Heard } from "../journey/useScene";
 import Lives from "./Lives";
@@ -140,7 +141,7 @@ export default function ChapterExperience({ className, lang }: { className: stri
   const stage = (words: ReactNode, shown: ReactNode, idle = false) => (
     <>
       <div className="ch-words">{words}</div>
-      <div className={idle ? "ch-disc ch-idle" : "ch-disc"} data-raised><div className="ch-face">{shown}</div></div>
+      <div className={idle ? "ch-disc ch-idle" : "ch-disc"} data-raised><Ring cap /><div className="ch-face">{shown}</div></div>
     </>
   );
   /** Statements to choose from. Any of them can be read again. */
@@ -346,6 +347,7 @@ export default function ChapterExperience({ className, lang }: { className: stri
         </div>
       </div>
       <div className={round ? "jr-gate" : "jr-gate jr-gate-open"} aria-hidden>
+        <Ring />
         <Rim key={whole ? "all" : "two"} from={30} to={260} rtl={lang === "ar"} marks={[last.older, CHAIN[0]].map((key, i) => (i ? people[key].born! : people[key].died))} lives={(whole ? [...CHAIN].reverse() : [last.older, CHAIN[0]]).map((key) => ({ from: people[key].born ?? people[key].died - 40, to: people[key].died, color: colorOf(key), open: people[key].born === null }))} />
       </div>
 
@@ -361,7 +363,7 @@ export default function ChapterExperience({ className, lang }: { className: stri
             ))}
           </ol>
         )}
-        <nav><a className="jr-lang" href={`/${other}/rijal/chapter`} hrefLang={other} lang={other}>{t("switch")}</a></nav>
+        <nav><a className="jr-icon jr-lang" href={`/${other}/rijal/chapter`} hrefLang={other} lang={other} aria-label={t("switch")} title={t("switch")}>{other === "ar" ? "ع" : "En"}</a></nav>
       </header>
 
       <section className={`jr-sheet${round ? " jr-sheet-first" : ""}${noLand ? " jr-flat" : ""}`} ref={sheet}>

@@ -3,10 +3,10 @@ import { sectors, type Part, type Progress, type Silence } from "@/lib/rijal/gam
 import Emblem from "./Emblem";
 
 /**
- * A life as a disc of plaster. Smooth at first; every thing learned is cut into
+ * A life as a round of paper. Empty at first; every thing learned is drawn into
  * it. Read around, it is the road, one sector a stop; read inwards, it is the
  * stop itself: reached, read, dated, met, remembered. Where the books are
- * silent the plaster is worn, not blank.
+ * silent the paper is worn, not blank.
  */
 
 const spot = (c: number, r: number, turn: number) => `${(c + Math.cos(turn) * r).toFixed(2)} ${(c + Math.sin(turn) * r).toFixed(2)}`;
@@ -50,22 +50,10 @@ export function Plate({ journey, progress, parts, silent, share, next, color, rt
 }) {
   const all = sectors(journey, progress), way = rtl ? -1 : 1, wide = (Math.PI * 2) / all.length, gap = Math.min(0.06, wide * 0.12);
   const people = parts.some((p) => p.key === "people"), middle = people ? 84 : 138;
-  // One shaft of light falls across the disc from the upper left, and widens as more is known.
-  const open = share * 150;
   const placeless = new Set(silent.flatMap((s) => (s.kind === "place" ? [s.person.id] : [])));
   return (
     <svg className="jg-plate" viewBox="0 0 320 320" role="img" aria-label={label}>
-      <defs>
-        <radialGradient id="jg-plaster" cx="36%" cy="28%" r="82%"><stop offset="0" stopColor="#fbf4e6" /><stop offset=".65" stopColor="#ebdfca" /><stop offset="1" stopColor="#d0bfa3" /></radialGradient>
-        <linearGradient id="jg-shade" x1="0" y1="0" x2=".9" y2="1"><stop offset=".12" stopColor="#4b3020" stopOpacity=".04" /><stop offset=".55" stopColor="#4b3020" stopOpacity=".3" /><stop offset="1" stopColor="#3a2417" stopOpacity=".5" /></linearGradient>
-        <radialGradient id="jg-sun"><stop offset=".6" stopColor="#ffdf9e" stopOpacity=".75" /><stop offset="1" stopColor="#ffdf9e" stopOpacity="0" /></radialGradient>
-        <filter id="jg-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9" /></filter>
-        <clipPath id="jg-round"><circle cx={C} cy={C} r="150" /></clipPath>
-        <mask id="jg-gloom"><rect width="320" height="320" fill="#fff" /><path d={`M${-60} ${-20} L${70 + open} ${-60} L${330 + open} 340 L${200 - open} 380 L${-60 - open} 60 Z`} fill="#000" filter="url(#jg-soft)" /></mask>
-      </defs>
-      {share === 1 && <circle className="jg-halo" cx={C} cy={C} r="186" fill="url(#jg-sun)" />}
-      <circle className="jg-disc" cx={C} cy={C} r="150" fill="url(#jg-plaster)" />
-      {share < 1 && <g clipPath="url(#jg-round)"><rect width="320" height="320" fill="url(#jg-shade)" mask="url(#jg-gloom)" /></g>}
+      <circle className="jg-disc" cx={C} cy={C} r="150" />
       <g className="jg-guides">
         <circle cx={C} cy={C} r="147" /><circle cx={C} cy={C} r="133" /><circle cx={C} cy={C} r="112" />{people && <><circle cx={C} cy={C} r="95" /><circle cx={C} cy={C} r="48" /></>}
       </g>
