@@ -56,12 +56,16 @@ spelling of the name in `en`.
 - **Years are Hijri integers**, written out in the texts in words. Several opinions:
   the first or preferred in `year`, the rest in `alt: [..]`. `approx: true` for
   قبل / بعد / نحو / بضع / في حدود. No year but a reign: `era: "خلافة عثمان"`.
+  "Past ninety" is `age: 90` with `approx: true`; "alive until the reign of …" is not a death: leave it to `notes`.
+  `cause` only if the text says he died of it. Mind who heard from whom in "سمع منه".
 - **places.rel**: `born | grew_up | lived | settled | visited | studied | taught | ruled | judged | fought | imprisoned | died | buried`.
   Place as written. **A nisba is not a place**: `الكوفي` alone gives none; `نزل الكوفة`,
   `من أهل الكوفة`, `قدم بغداد` do (`lived` for من أهل). At most 8, the clearest.
+  Seen, heard or reciting verse in a town is `visited`, not `lived`.
 - **kin.rel**: `father | mother | son | daughter | brother | sister | grandfather | uncle | nephew | cousin | wife | husband | client_of | other`.
   Only people named and set apart in the text (not the fathers inside his own name).
 - **met.how**: `accompanied | met | saw | corresponded | fought_with | fought_against | served | taught_reading`; not plain narrators.
+  `أدرك فلانا` alone (lived in his time) is no meeting; nor is being paired as brothers (آخى).
 - **events**: at most 4, dated or plainly placed (battle, embassy, trial, journey, appointment).
 - **works**: at most 5. `hedged: true` on any fact reported as doubtful (قيل، يقال، زعم).
 - A digression about someone else (father, namesake, "وفيها مات …") is not this

@@ -462,11 +462,34 @@ text; none had to be dropped so far. `attach_lives.py` writes `map-lives.jsonl`.
 
 State on 2026-12-25: 35,872 people have a life, each with an English name and a card:
 47,312 places, 10,307 offices, 24,591 kin, 15,361 meetings, 22,676 events, 7,368 works. Death
-years are within one year of the scripts' in 96.9 % of 12,821. Eight random lives read
-against their sources held no wrong fact. Everyone in two books or
+years are within one year of the scripts' in 96.9 % of 12,821. How right the
+lives are was measured on a random hundred, see below. Everyone in two books or
 more whose books tell enough has now been read. Unread are the people of one book
 (m0643–m1569). Only the first hundred of those batches (m0643–m0742) are worth much: 2,578
 of their 3,731 people have three relations or more, against about 270 in all the later ones.
+
+**The check of 100 lives (2026-12-28).** `audit_lives.py` drew 100 of the 35,872 lives at random
+and numbered their 992 statements; fresh readers (Opus 5.6, `AUDIT_SPEC.md`) held each one against
+the text the first reader had. Then everything serious they objected to was read once more, and
+16 lives they had passed (nothing new found).
+
+| | right |
+| --- | --- |
+| statements that are not wrong | 991 of 992 (99.9 %; 95 % range 99.4–100) |
+| statements exact in every detail | 971 of 992 (97.9 %; 96.8–98.6) |
+| lives without a wrong statement | 99 of 100 (94.6–99.8) |
+| lives exact in every detail | 83 of 100 |
+
+The one error turned round who heard the Maqamat from whom (corrected). The 20 inexact ones: a role a
+little too strong (5), a death with its "about" or "past" lost or a cause read into it (4), "lived" where he was only
+seen (3), a meeting made of "lived in his time" or "paired as brothers" (3), wording of names, cards and one event (5). `LIFE_SPEC.md`
+now names these cases for the batches still to be read. 24 further lives carried a planted error (year,
+town, kin, role, relation, a death left out): 23 were caught, and the 24th was planted badly, the
+year still stood in the card.
+
+What this does not show: it is a model checking a model, no scholar has looked; planted errors are
+cruder than real ones; texts were cut at a length, so a fact may be missing because neither reader
+saw it; and whether an entry belongs to this person at all is measured elsewhere (joins, 99.65 %).
 
 The reader also noticed 258 people whose texts tell of two men, mostly an entry that
 runs on into the next one. Their lives carry `mixed` with the reason, and
