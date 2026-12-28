@@ -378,7 +378,7 @@ relations could not have happened, 3.0 % where a year came only by joining: thes
 carry `dates: false`. `attach_lives.py` judges all relations once more with every year known, births
 included: a teacher who died before his student was born is impossible (`false`), or
 unknown (`null`) if it is only by a year or two, which is how far books differ. That makes
-1,075 impossible, 132,999 possible and 141,293 unknown. 659 pairs point both ways (`mutual`): peers did hear from each other, but some
+1,164 impossible, 134,281 possible and 139,922 unknown. 659 pairs point both ways (`mutual`): peers did hear from each other, but some
 are wrong names, so treat them as open. A direction that rests on one name in one book is
 dropped if the opposite stands in two books, in a chain of the isnads, or is the only one
 the death years allow easily (1,363 dropped; about 50 of 55 read were wrong).
@@ -397,15 +397,15 @@ books behind the entry ids, from the OpenITI headers and catalogue.
 
 ### Years
 
-A time line needs both ends of a life. 15,143 people have a birth year, 47,222 a death
-year, 11,567 both. Where a year does not come from the backbone, `born_from` or `died_from`
+A time line needs both ends of a life. 15,184 people have a birth year, 47,507 a death
+year, 11,634 both. Where a year does not come from the backbone, `born_from` or `died_from`
 says what it rests on:
 
 | Source | Script | Checked against years known from elsewhere |
 | --- | --- | --- |
 | "ولد سنة …" in the books | `births.py` | 94 % the same year as the backbone (3,929), 94 % the same as the reader (4,788); 98 % and 99 % where two books agree |
 | killed on a dated day ("قتل يوم أحد") | `battle_deaths.py` | 89 % within a year (228); 94 % and more with two books |
-| the reader of the lives | `attach_lives.py` | death years 97.0 % within a year of the scripts' (12,821) |
+| the reader of the lives | `attach_lives.py` | death years 96.9 % within a year of the scripts' (13,696) |
 
 A book that writes only "سنة سبع وستين" leaves out the century; the death year decides it
 (`century`). The years of the battles are entered by hand in `battle_deaths.py`, some as a
@@ -460,15 +460,20 @@ Siyar already have facts, so they only got names and cards (`CARD_SPEC.md`,
 `make_card_batches.py`). `validate_life.py` drops every fact whose quote is not in the
 text; none had to be dropped so far. `attach_lives.py` writes `map-lives.jsonl`.
 
-State on 2026-12-25: 35,872 people have a life, each with an English name and a card:
-47,312 places, 10,307 offices, 24,591 kin, 15,361 meetings, 22,676 events, 7,368 works. Death
-years are within one year of the scripts' in 96.9 % of 12,821. How right the
-lives are was measured on a random hundred, see below. Everyone in two books or
-more whose books tell enough has now been read. Unread are the people of one book
-(m0643–m1569). Only the first hundred of those batches (m0643–m0742) are worth much: 2,578
-of their 3,731 people have three relations or more, against about 270 in all the later ones.
+State on 2026-12-29: 38,837 people have a life, each with an English name and a card:
+52,108 places, 10,861 offices, 26,070 kin, 16,437 meetings, 24,077 events, 7,873 works. Death
+years are within one year of the scripts' in 96.9 % of 13,696. How right the
+lives are was measured on a random hundred, see below. Read are everyone in two books or
+more whose books tell enough, and of the people of one book the first hundred batches
+(m0643–m0742, 3,731 people, 2,578 of them with three relations or more). Unread are
+m0743–m1569, where only about 270 people have that many.
 
-**The check of 100 lives (2026-12-28).** `audit_lives.py` drew 100 of the 35,872 lives at random
+2,039 people were read twice, mostly because joining brought two records together after the
+batches were made. Their facts are pooled: a town counts once per relation (settled in Mecca
+and died in Mecca are two facts), an office once per town, and a birth or death with a year goes before one
+without. Up to 2026-12-28 the second of two facts about one town was dropped.
+
+**The check of 100 lives (2026-12-28).** `audit_lives.py` drew 100 of the then 35,872 lives at random
 and numbered their 992 statements; fresh readers (Opus 5.6, `AUDIT_SPEC.md`) held each one against
 the text the first reader had. Then everything serious they objected to was read once more, and
 16 lives they had passed (nothing new found).
@@ -483,7 +488,7 @@ the text the first reader had. Then everything serious they objected to was read
 The one error turned round who heard the Maqamat from whom (corrected). The 20 inexact ones: a role a
 little too strong (5), a death with its "about" or "past" lost or a cause read into it (4), "lived" where he was only
 seen (3), a meeting made of "lived in his time" or "paired as brothers" (3), wording of names, cards and one event (5). `LIFE_SPEC.md`
-now names these cases for the batches still to be read. 24 further lives carried a planted error (year,
+now names these cases; m0663–m0742 were read with them in it. 24 further lives carried a planted error (year,
 town, kin, role, relation, a death left out): 23 were caught, and the 24th was planted badly, the
 year still stood in the card.
 
@@ -491,9 +496,10 @@ What this does not show: it is a model checking a model, no scholar has looked; 
 cruder than real ones; texts were cut at a length, so a fact may be missing because neither reader
 saw it; and whether an entry belongs to this person at all is measured elsewhere (joins, 99.65 %).
 
-The reader also noticed 258 people whose texts tell of two men, mostly an entry that
+The reader also noticed 304 people whose texts tell of two men, mostly an entry that
 runs on into the next one. Their lives carry `mixed` with the reason, and
-`review-people.tsv` lists them with the death years that disagree: the first material for
+`review-people.tsv` lists them with the death years that disagree and 14 lives of an impossible
+span (born 105, died 250, as the book has it): the first material for
 the public correction tool.
 
 The work is ordered by how many books know a person: batches m0001–m0642 hold the
@@ -684,8 +690,8 @@ Goal: anyone can flag an error; nobody can write to the canonical data.
 - A backbone for the later scholars of Tarikh al-Islam who are in neither
   Tahdhib al-Kamal nor Siyar. The Companions now have theirs (`companions.jsonl`);
   the third of ب entries still unlinked needs spelling variants.
-- Lives still unread: people of one book. Read m0643–m0742 in small portions; the rest only
-  if there is a use for it.
+- Lives still unread: m0743–m1569, people of one book with little to tell. Only if there is a
+  use for it.
 - Jabal coverage: ب–ش come from the born-digital vol. 1 (2019, بوب → شهق),
   ص–هـ and أوي from scan vols 3–4. Scan vols 1–2 (also ب–ش) are optional: read
   them only to cross-check vol. 1, keeping entries where the editions agree.

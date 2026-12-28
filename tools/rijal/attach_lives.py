@@ -10,7 +10,7 @@ Output, .rijal-sources/derived/:
                     offices, kin, met, events, works, places, reader, from, mixed?}
                    each fact with `ev` (its words) and `src` (the entry)
 
-  review-people.tsv  two men in one, and death years that disagree: for a human
+  review-people.tsv  two men in one, impossible spans, and death years that disagree: for a human
   map-people.jsonl   gains the birth and death years that only the reader found
   map-relations.jsonl  `dates` judged again, with those years and the birth years
 
@@ -42,6 +42,18 @@ LISTS = ("places", "offices", "kin", "met", "events", "works")
 def load(name: str) -> list[dict]:
     with (D / name).open(encoding="utf-8") as fh:
         return [json.loads(l) for l in fh]
+
+
+def same_fact(k: str, a: dict, b: dict) -> bool:
+    """Two readings of one person say the same thing: one town can be where he settled and
+    where he died, and a man can be judge in two towns, so those are two facts."""
+    f = lambda x, w: fold(str(x.get(w) or ""))  # noqa: E731
+    if k == "places":
+        return f(a, "place") == f(b, "place") and a.get("rel") == b.get("rel")
+    if k == "offices":
+        return f(a, "office") == f(b, "office") and (f(a, "where") == f(b, "where") or not f(a, "where") or not f(b, "where"))
+    w = {"works": "title", "events": "what"}.get(k, "n")
+    return f(a, w) == f(b, w)
 
 
 def main() -> None:
@@ -97,11 +109,14 @@ def main() -> None:
                 n["read twice"] += 1
                 head = old if old["reader"] == "siyar" else new
                 rest = new if head is old else old
-                for k in ("known", "en", "card_ar", "card_en", "madhhab", "birth", "death"):
+                for k in ("known", "en", "card_ar", "card_en", "madhhab"):
                     head[k] = head[k] or rest[k]
+                for k in ("birth", "death"):
+                    # one with a year goes before one without
+                    if not head[k] or rest[k] and isinstance(rest[k].get("year"), int) and not isinstance(head[k].get("year"), int):
+                        head[k] = rest[k]
                 for k in LISTS:
-                    have = {fold(str(x.get("place") or x.get("n") or x.get("office") or x.get("title") or x.get("what"))) for x in head[k]}
-                    head[k] = head[k] + [x for x in rest[k] if fold(str(x.get("place") or x.get("n") or x.get("office") or x.get("title") or x.get("what"))) not in have]
+                    head[k] = head[k] + [x for x in rest[k] if not any(same_fact(k, x, y) for y in head[k])]
                 head["roles"] = list(dict.fromkeys(head["roles"] + rest["roles"]))[:5]
                 head["from"] = head["from"] + rest["from"]
                 new = head
@@ -135,6 +150,10 @@ def main() -> None:
         fh.write("person\tname\twhat\tnote\n")
         for p, why in sorted(mixed.items()):
             fh.write(f"{p}\t{at[p]['name']}\ttwo men in one\t{' '.join(why.split())}\n")
+        for p, r in sorted(lives.items()):
+            b, d = ((r[k] or {}).get("year") for k in ("birth", "death"))
+            if isinstance(b, int) and isinstance(d, int) and not 0 <= d - b <= 115:
+                fh.write(f"{p}\t{at[p]['name']}\tborn {b}, died {d}\t{' '.join(str(r['birth']['ev']).split())}\n")
         for p, y, have, ev in off:
             fh.write(f"{p}\t{at[p]['name']}\tdied {y} or {have[0]}\t{' '.join(ev if isinstance(ev, list) else [str(ev)])}\n")
 
