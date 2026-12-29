@@ -665,8 +665,10 @@ for the people of the map. Two things keep it closed:
 - `correction_settings.open` in the database, `false` until someone changes it. Only
   maintainers can submit while it is closed, which lets them try the tool.
 
-Migration 008 has **not been run** on the live project, which other apps share. Until then
-the screens say that the service cannot be reached.
+Migration 008 was run on the live project on 2026-12-29. Do not use `supabase db push` there:
+the project is shared, its migration history belongs to another app, and that app has its own 0008.
+Run one file at a time, `supabase db query --linked -f <file>`, wrapped in `BEGIN; … COMMIT;`,
+after a trial that rolls back. The history table does not list our files.
 
 **From a fact to the map**
 
