@@ -6,7 +6,7 @@ import type { FactValue } from "./types";
  * and the entry it rests on, which stays the same as long as the fact does.
  *
  * FNV-1a, 64 bits, over UTF-8. tools/rijal/corrections.py computes the same: the
- * two are held together by the examples in factId.test.ts and test_corrections.py.
+ * two are held together by the examples in validate.test.ts and test_corrections.py.
  */
 export function factId(field: string, value: FactValue, source = ""): string {
     const record = value as Record<string, unknown>;
