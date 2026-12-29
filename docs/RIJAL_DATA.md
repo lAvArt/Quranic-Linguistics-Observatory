@@ -510,7 +510,7 @@ numbers would no longer match the files.
 Run order: `parse_tahdhib_kamal` → `resolve_tahdhib_links` → `split_works`, `books/*` →
 `link_works` → (`link_by_company`, `link_companions`, `link_shelf`) → `resolve_names` →
 `join_people` → `read_lists`, `extract_verdicts` → `resolve_lists` → `connect_people` →
-`attach_places` → `attach_lives`. From `join_people` on it takes about 5 minutes.
+`attach_places` → `attach_lives` → `corrections apply`. From `join_people` on it takes about 5 minutes.
 
 ### The three Companion dictionaries → each other
 
@@ -654,30 +654,72 @@ Conflicts are shown, not resolved silently: if Siyar says d. 36 and hadith-kg
 says d. 35, both appear with their sources. `hedged` facts (`قيل`) are labelled
 as reported opinions.
 
-## 4. Public validation & corrections (design)
+## 4. Public corrections
 
-Goal: anyone can flag an error; nobody can write to the canonical data.
+Anyone signed in can propose a correction; nobody can write to the data. Built on 2026-12-29
+for the people of the map. Two things keep it closed:
 
-- **Proposals table, separate from canonical data.** A correction is a row:
-  target fact id, proposed change, and a citation (source, volume, page, quote).
-  Row-level security allows insert/read of one's own proposals only; canonical
-  tables have no public write path at all. (Shared Supabase project: every auth
-  flow must pass an explicit `redirectTo`.)
-- **Automatic check first.** If the cited source is one we hold (Siyar, the
-  OpenITI texts), the quote is verified with the same folded match as
-  `validate_extraction.py`; a proposal whose quote is not in the source is
-  marked so before any human sees it.
-- **Reviewer trust score.** Per user, from the history of their proposals and
-  reviews (accepted vs rejected, Beta-prior so new users start low and one
-  lucky acceptance doesn't make anyone trusted). Votes are weighted by score.
-- **Promotion rule.** A proposal becomes canonical only after a maintainer
-  approves it, or when trusted reviewers' weighted agreement passes a
-  threshold *and* the automatic check passed. Promotion is a new versioned
-  release of the data, with the proposal id in its changelog.
-- **Full audit trail.** Nothing is overwritten: every canonical value keeps its
-  history (source, tier, the proposal that changed it, who approved it).
-- **Abuse limits.** Rate limits per account, no anonymous submissions, and
-  BotID on the submit endpoint.
+- `lib/corrections/access.ts`: the routes answer 404 and the page shows "not found" (with
+  status 200, because the loading screen is sent first) whenever `VERCEL_ENV` is
+  `production`, whatever else is set. Other builds need `CORRECTIONS_ENABLED=1`.
+- `correction_settings.open` in the database, `false` until someone changes it. Only
+  maintainers can submit while it is closed, which lets them try the tool.
+
+Migration 008 has **not been run** on the live project, which other apps share. Until then
+the screens say that the service cannot be reached.
+
+**From a fact to the map**
+
+1. The pencil beside a fact (`components/corrections/SuggestCorrection.tsx`) or a link
+   (`correctionHref`) opens the form with the person, field, value and source filled in.
+   To change or add a value one must quote a book. To remove one, or to say that a record
+   mixes two people, an argument is enough, since "he was not his teacher" is seldom written.
+2. The proposal becomes a row of `correction_proposals`. Facts have no id of their own, so it
+   points at person + field + a hash of value and entry (`factId.ts`), which survives a rebuild.
+   A person's id may change when records are joined; old ids resolve through `entries` and `also`.
+3. `corrections.py check` looks the quote up in the 94 books. This runs locally: the
+   books are not on the server. It says where the quote stands, and whether that is an entry of
+   this very person, because a short quote ("مات سنة مائة") is in hundreds of lives. In a trial
+   it found all of 138 real quotes from eight books and none of 28 with an invented word.
+4. A maintainer accepts or rejects. Rejecting needs a reason, which the author sees, and so
+   does accepting what the check did not confirm. A decision can be taken back.
+5. `corrections.py release` writes everything accepted to `corrections.jsonl` and puts it on the
+   map files. The person then carries `corrected`: value before and after, source, quote,
+   proposal id. What could not be applied is listed in `corrections-open.tsv`.
+
+After a rebuild run `corrections.py apply` after `attach_lives` and before `export_map`.
+To take back a released correction, reopen it, rebuild from `connect_people` on, and release again.
+
+**Who may do what** is decided in the database (`supabase/migrations/008_corrections.sql`),
+because the browser can reach it past our routes:
+
+| | |
+| --- | --- |
+| user | inserts own proposals, reads own, withdraws open ones; 30 a day, 100 open |
+| trusted reviewer (trust 0.60) | also sees the open proposals of others and votes; votes only sort the queue |
+| maintainer | also decides; sees votes and trust, never who the author is |
+
+Trust is computed when asked and stored nowhere. It is the mean of a Beta distribution that starts
+at 1 to 4, so 0.20; one acceptance makes 0.33, five without a rejection 0.60. A vote that the
+decision bore out counts half. What someone decided on his own proposal never counts.
+Maintainers may decide their own proposals; the log marks these. The log (`correction_decisions`)
+only grows, for the service role too.
+
+**Splitting** moves the named entries and everything that cites them (life facts, places,
+relations, verdicts) to a new person. The entry the record is named after stays. It does not help
+where one single entry tells of two men, which is so in many of the 291 cases: there only the
+wrong facts can be removed.
+
+`corrections.py seed --write` loads the 532 doubtful cases of `review-people.tsv` (291 mixed
+records, 241 disputed years) as a separate list for maintainers.
+
+**Before it opens:** the licences; the migration, with the first maintainer entered by hand
+(`INSERT INTO correction_maintainers …`); BotID on the submit route; the pencil on the map; more
+fields by adding rows to `correction_targets` and a case in `validate.ts` and `corrections.py`.
+
+Tests: `lib/corrections/database.test.ts` and `app/api/corrections/routes.test.ts` run the
+migration in an in-memory Postgres (PGlite) with Supabase's default grants;
+`tools/rijal/test_corrections.py`; `tests/e2e/corrections.spec.ts`.
 
 ## 5. Open items
 

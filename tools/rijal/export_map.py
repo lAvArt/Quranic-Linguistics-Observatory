@@ -29,7 +29,7 @@ D = Path(__file__).resolve().parents[2] / ".rijal-sources" / "derived"
 OUT = D / "export"
 CHUNKS = 2048
 CORE = ("id", "name", "known", "en", "born", "died", "home", "home_kind", "female", "books", "teachers", "students", "critics")
-MORE = ("also", "kunyas", "nisbas", "trades", "bynames", "titles", "years", "born_from", "died_from", "entries")
+MORE = ("also", "kunyas", "nisbas", "trades", "bynames", "titles", "years", "born_from", "died_from", "entries", "corrected", "split_from")
 
 
 def load(name: str):

@@ -1,0 +1,87 @@
+/* The correction tool: form, own proposals, queue. Built on the ui-* classes of
+   globals.css; only what they lack is here. Logical properties throughout.
+
+   Text colours are written with two classes on purpose: the themes colour every
+   span, p and label, and a single class loses to that. Good and bad do not use
+   --accent, which is teal in the light theme and orange in the dark one. */
+.corr-form, .corr-card, .corr-dialog {
+  --corr-good: color-mix(in srgb, var(--viz-cat-makki) 80%, var(--ink));
+  --corr-bad: color-mix(in srgb, #dc2626 78%, var(--ink));
+}
+[data-theme="dark"] :is(.corr-form, .corr-card, .corr-dialog) { --corr-bad: color-mix(in srgb, #f87171 85%, var(--ink)); }
+
+.corr-form { display: grid; gap: 0.9rem; max-width: 640px; }
+.corr-form .ui-input, .corr-decide .ui-input { padding: 0.6rem 0.8rem; border-radius: 10px; font-weight: 400; }
+.corr-form textarea, .corr-decide textarea { resize: vertical; line-height: 1.7; }
+.corr-form select { width: 100%; min-height: 42px; }
+.corr-quote-input:dir(rtl), .corr-quote blockquote:dir(rtl) { font-family: var(--font-arabic, "Amiri"), "Amiri", serif; font-size: 1.1rem; }
+
+.corr-facts { display: grid; gap: 0.35rem; margin: 0; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.corr-facts > div { display: flex; gap: 0.75rem; align-items: baseline; }
+.corr-facts dt { flex: 0 0 6.5rem; color: var(--ink-secondary); font-size: 0.82rem; }
+.corr-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+.corr-choice { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.3rem; border: 1px solid var(--line); border-radius: 14px; width: fit-content; max-width: 100%; }
+.corr-choice .ui-tab { padding: 0.45rem 0.95rem; font-size: 0.86rem; }
+.corr-choice .ui-tab:focus-visible, .corr-form .ui-btn:focus-visible, .corr-card .ui-btn:focus-visible, .corr-suggest:focus-visible, .corr-close:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.corr-tabs, .corr-views { margin-block-end: 1rem; }
+
+.corr-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.corr-check { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; cursor: pointer; }
+.corr-entries { display: grid; gap: 0.5rem; margin: 0; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 12px; max-height: 240px; overflow: auto; }
+.corr-entries legend { padding-inline: 0.4rem; color: var(--ink-secondary); font-size: 0.85rem; font-weight: 600; }
+
+:is(.corr-form, .ui-page-panel) .corr-hint { margin: 0; color: var(--ink-secondary); font-size: 0.8rem; font-weight: 400; line-height: 1.6; }
+.corr-form .corr-error { color: var(--corr-bad); font-size: 0.84rem; margin-block-start: -0.5rem; }
+.corr-form [aria-invalid="true"] { border-color: var(--corr-bad); }
+.corr-empty { color: var(--ink-secondary); padding-block: 1.5rem; line-height: 1.7; }
+.corr-link { color: var(--accent); }
+.corr-link-button { display: inline-block; margin-block-start: 0.75rem; text-decoration: none; }
+
+.corr-list { display: grid; gap: 0.9rem; }
+.corr-card { display: grid; gap: 0.8rem; padding: 1rem 1.1rem; }
+.corr-card p { margin: 0; }
+.corr-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.corr-card-head h3 { margin: 0 0 0.2rem; font-size: 1.05rem; line-height: 1.5; text-align: start; overflow-wrap: anywhere; }
+.corr-card .corr-meta { display: block; color: var(--ink-secondary); font-size: 0.8rem; line-height: 1.7; }
+.corr-card .corr-checkline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.corr-id { font-family: ui-monospace, monospace; font-size: 0.74rem; }
+.corr-pill { white-space: nowrap; }
+[lang="ar"] .corr-pill { letter-spacing: 0; }
+.corr-card .corr-pill { color: var(--ink-secondary); background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.corr-card .corr-pill-good { color: var(--corr-good); background: color-mix(in srgb, var(--viz-cat-makki) 16%, transparent); }
+.corr-card .corr-pill-bad { color: var(--corr-bad); background: color-mix(in srgb, #dc2626 13%, transparent); }
+.corr-card .corr-warn { color: var(--ink); font-weight: 700; }
+
+.corr-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.corr-compare > div { padding: 0.7rem 0.9rem; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.corr-compare p { font-size: 1.05rem; text-align: start; overflow-wrap: anywhere; line-height: 1.7; }
+.corr-card .corr-label { color: var(--ink-secondary); font-size: 0.76rem; }
+.corr-card .corr-old { color: var(--ink-secondary); text-decoration: line-through; text-decoration-color: var(--corr-bad); }
+.corr-new { font-weight: 700; }
+
+.corr-quote { margin: 0; padding-inline-start: 0.9rem; border-inline-start: 3px solid var(--accent); }
+.corr-quote blockquote { margin: 0; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.corr-quote figcaption { margin-block-start: 0.3rem; color: var(--ink-secondary); font-size: 0.8rem; }
+.corr-reason { line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.corr-answer { padding: 0.7rem 0.9rem; border-radius: 10px; background: var(--ui-surface-muted); line-height: 1.7; }
+.corr-decide { display: grid; gap: 0.7rem; padding-block-start: 0.8rem; border-block-start: 1px solid var(--line); }
+.corr-card .ui-btn-danger { color: var(--corr-bad); }
+.corr-card .ui-btn, .corr-pages .ui-btn { padding: 0.5rem 1rem; font-size: 0.86rem; }
+.corr-pages { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-block-start: 1rem; color: var(--ink-secondary); font-size: 0.84rem; }
+
+.corr-suggest { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem; border: 0; border-radius: 6px; background: transparent; color: var(--ink-secondary); font: inherit; font-size: 0.78rem; cursor: pointer; }
+.corr-suggest:hover { color: var(--accent); }
+.corr-dialog { text-align: start; }
+.corr-dialog-head { display: flex; justify-content: space-between; align-items: center; margin-block-end: 1rem; }
+.corr-dialog-head h2 { margin: 0; font-size: 1.25rem; }
+.corr-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-secondary); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.corr-close:hover { color: var(--ink); }
+
+@media (max-width: 640px) {
+  .corr-compare { grid-template-columns: 1fr; }
+  .corr-facts dt { flex-basis: 5rem; }
+  .corr-choice .ui-tab { min-height: 40px; }
+}

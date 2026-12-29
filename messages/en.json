@@ -1909,5 +1909,183 @@
             "p1": "Quizzes are generated from the corpus itself rather than drawn from a fixed question bank. Each one is built from the roots and morphology of real Quranic text, so the words you are asked about are words that genuinely occur, in the forms they genuinely take.",
             "p2": "You can work across the whole corpus or narrow to a single root you are studying. Results feed back into the Study Hub, so the roots you keep getting wrong come round again."
         }
+    },
+    "Corrections": {
+        "title": "Corrections",
+        "kicker": "People of the hadith chains",
+        "description": "Found a mistake? Propose the right value with its source. Nothing you send changes the data by itself: a maintainer reads every proposal first.",
+        "loading": "Loading…",
+        "close": "Close",
+        "signIn": "Sign in",
+        "signInFirst": "Sign in to propose a correction. Each proposal belongs to an account, so that you can follow what became of it.",
+        "suggest": "Suggest a correction",
+        "send": "Send proposal",
+        "sending": "Sending…",
+        "sent": "Thank you. Your proposal is in the queue.",
+        "promise": "Your name is not shown to the people who review it.",
+        "tabs": {
+            "new": "New correction",
+            "mine": "My corrections",
+            "queue": "Queue"
+        },
+        "views": {
+            "open": "To decide",
+            "cases": "Doubtful cases",
+            "accepted": "Accepted",
+            "rejected": "Rejected"
+        },
+        "maintainer": "Maintainer",
+        "trust": "Trust {trust}",
+        "person": "Person",
+        "field": "What",
+        "shown": "Shown now",
+        "proposed": "Proposed",
+        "nothing": "Nothing",
+        "removed": "To be removed",
+        "what": "What is wrong",
+        "actions": {
+            "change": "Wrong value",
+            "add": "Missing",
+            "remove": "Does not belong here",
+            "split": "Two people in one",
+            "flag": "Doubtful case"
+        },
+        "fields": {
+            "name": "Full name",
+            "known": "Known as",
+            "name_en": "English name",
+            "kunya": "Kunya",
+            "nisba": "Nisba",
+            "born": "Year of birth",
+            "died": "Year of death",
+            "place": "Place",
+            "teacher": "Teacher",
+            "student": "Student",
+            "person": "The record itself"
+        },
+        "relations": {
+            "born": "born there",
+            "grew_up": "grew up there",
+            "from": "came from there",
+            "lived": "lived there",
+            "settled": "settled there",
+            "studied": "studied there",
+            "taught": "taught there",
+            "visited": "visited",
+            "judged": "was judge there",
+            "ruled": "governed there",
+            "fought": "fought there",
+            "imprisoned": "was imprisoned there",
+            "died": "died there",
+            "buried": "buried there"
+        },
+        "correct": "The right value",
+        "yearLabel": "The right year (Hijri)",
+        "placeLabel": "The right place",
+        "relation": "What happened there",
+        "beforeHijra": "Before the Hijra",
+        "year": "{year} AH",
+        "yearBefore": "{year} before the Hijra",
+        "splitEntries": "Which entries tell of the other person?",
+        "splitName": "Name of the other person",
+        "source": "Source",
+        "chooseSource": "Choose a book",
+        "otherSource": "Another book",
+        "sourceTitle": "Title and edition",
+        "volume": "Volume",
+        "page": "Page",
+        "vol": "vol. {volume}",
+        "pg": "p. {page}",
+        "quote": "Quote",
+        "quoteHint": "Copy the words of the book exactly. If we hold the book, the quote is looked up in it.",
+        "reason": "Why (optional if you quote)",
+        "errors": {
+            "value": {
+                "value": "Enter the right value.",
+                "year": "Enter a Hijri year between 1 and 1500.",
+                "split": "Choose the entries and enter a name.",
+                "same": "This is the value shown now.",
+                "ownEntry": "The record is named after one of these entries. Name the entries of the other person."
+            },
+            "source": {
+                "needed": "Name the book.",
+                "invalid": "Choose a book from the list.",
+                "tooLong": "The title is too long."
+            },
+            "volume": {
+                "tooLong": "Too long."
+            },
+            "page": {
+                "needed": "We do not hold this book, so the page is needed.",
+                "tooLong": "Too long."
+            },
+            "quote": {
+                "needed": "Quote the words this rests on.",
+                "tooLong": "The quote is too long. The sentence itself is enough."
+            },
+            "reason": {
+                "quoteOrReason": "Give a quote or say why.",
+                "tooLong": "The text is too long."
+            }
+        },
+        "failure": {
+            "signIn": "Please sign in again.",
+            "forbidden": "You are not allowed to do this.",
+            "notFound": "This could not be found.",
+            "invalid": "Something in this proposal is not valid.",
+            "tooMany": "That was a lot at once. Please try again later.",
+            "alreadySent": "You have already sent this proposal.",
+            "alreadyDecided": "This was decided in the meantime.",
+            "noteNeeded": "Please write a short note first.",
+            "closed": "Corrections are not open yet.",
+            "unavailable": "The service cannot be reached right now. Nothing was saved."
+        },
+        "status": {
+            "open": "Open",
+            "accepted": "Accepted",
+            "rejected": "Rejected",
+            "duplicate": "Duplicate",
+            "closed": "Closed",
+            "withdrawn": "Withdrawn"
+        },
+        "check": {
+            "pending": "Quote not checked yet",
+            "found": "Quote found",
+            "not_found": "Quote not in the book",
+            "not_held": "Book not held",
+            "no_quote": "No quote",
+            "no_record": "Person unknown"
+        },
+        "inEntry": "in an entry of this person",
+        "notInEntry": "not in an entry of this person",
+        "foundAt": "at {where}",
+        "foundElsewhere": "but at {where}",
+        "stale": "The value shown has changed since",
+        "releasedIn": "In the data since {release}",
+        "answer": "Answer:",
+        "withdraw": "Withdraw",
+        "mineEmpty": "You have not proposed anything yet. Open a person on the map and use the pencil beside the fact that is wrong.",
+        "queueEmpty": "Nothing is waiting here.",
+        "reviewerHint": "Your judgement helps to sort the queue. A maintainer decides.",
+        "ownProposal": "Your own proposal",
+        "authorTrust": "Author's trust {trust}",
+        "authorGone": "Account deleted",
+        "votes": "{yes} agree, {no} disagree",
+        "note": "Note",
+        "noteNeeded": "Note (needed here)",
+        "noteToRefuse": "Note (needed to reject)",
+        "decide": {
+            "accepted": "Accept",
+            "rejected": "Reject",
+            "closed": "Nothing to correct",
+            "reopened": "Open again"
+        },
+        "writeCorrection": "Write a correction",
+        "agree": "Looks right",
+        "disagree": "Looks wrong",
+        "pages": "Pages",
+        "previous": "Previous",
+        "next": "Next",
+        "range": "{from}–{to} of {total}"
     }
 }
