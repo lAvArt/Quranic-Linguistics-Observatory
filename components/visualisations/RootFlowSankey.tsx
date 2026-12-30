@@ -295,7 +295,9 @@ export default function RootFlowSankey({
           ) : (
             <svg
               ref={svgRef}
-              viewBox={`0 0 ${area.boxWidth || 1} ${area.boxHeight || 1}`}
+              // Not shown until measured: a stand-in size would blow the first frame up.
+              viewBox={area.boxWidth ? `0 0 ${area.boxWidth} ${area.boxHeight || 1}` : undefined}
+              visibility={area.boxWidth ? undefined : "hidden"}
               className="viz-canvas root-forms-svg"
               data-testid="root-forms"
             >

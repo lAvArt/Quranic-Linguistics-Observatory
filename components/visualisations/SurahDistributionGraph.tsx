@@ -246,7 +246,9 @@ export default function SurahDistributionGraph({
                 </p>
                 <svg
                     ref={svgRef}
-                    viewBox={`0 0 ${area.boxWidth || 1} ${area.boxHeight || 1}`}
+                    // Not shown until measured: a stand-in size would blow the first frame up.
+                    viewBox={area.boxWidth ? `0 0 ${area.boxWidth} ${area.boxHeight || 1}` : undefined}
+                    visibility={area.boxWidth ? undefined : "hidden"}
                     className="surah-distribution-graph viz-canvas"
                     style={{ width: "100%", height: "100%", cursor: hovered ? "pointer" : "grab" }}
                     onPointerMove={(event) => {

@@ -13,10 +13,11 @@ test.describe("accessibility smoke", () => {
     await page.goto(OBSERVATORY);
 
     const modeNav = page.getByRole("navigation", { name: en.JourneyRail.label });
-    const exploreLink = page.getByTestId("app-mode-link-explore");
+    const exploreLink = page.getByTestId("app-mode-link-explore").filter({ visible: true });
 
     await expect(modeNav).toBeVisible();
-    await expect(page.locator("main[data-tour-id='main-viewport']")).toBeVisible();
+    // Only what is shown: while a page streams in, Next keeps a second, hidden copy for a moment.
+    await expect(page.locator("main[data-tour-id='main-viewport']").filter({ visible: true })).toHaveCount(1);
     await exploreLink.focus();
     await expect(exploreLink).toBeFocused();
   });
@@ -26,8 +27,9 @@ test.describe("accessibility smoke", () => {
 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /search roots, words, meanings/i }).first()).toBeVisible();
-    await expect(page.getByTestId("app-mode-nav")).toBeVisible();
-    await expect(page.getByTestId("app-mode-nav")).toHaveAttribute("aria-label", en.JourneyRail.label);
+    const modeNav = page.getByTestId("app-mode-nav").filter({ visible: true });
+    await expect(modeNav).toHaveCount(1);
+    await expect(modeNav).toHaveAttribute("aria-label", en.JourneyRail.label);
   });
 
   test("auth login exposes labeled inputs and tabbed auth navigation", async ({ page }) => {
