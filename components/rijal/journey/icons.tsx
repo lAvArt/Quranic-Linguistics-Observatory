@@ -1,0 +1,10 @@
+const icon = (d: string) => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+export const BACK = icon("M15 5l-7 7 7 7");
+export const INFO = icon("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v5M12 8h.01");
+export const PLUS = icon("M12 6v12M6 12h12");
+export const MINUS = icon("M6 12h12");
+export const WHOLE = icon("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
+export const DOWN = icon("M7 10l5 5 5-5");
+export const CLOSE = icon("M6 6l12 12M18 6L6 18");
+export const SEARCH = icon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l4 4");
+export const REALMS = icon("M4 7l5-3 6 3 5-3v13l-5 3-6-3-5 3zM9 4v13M15 7v13");

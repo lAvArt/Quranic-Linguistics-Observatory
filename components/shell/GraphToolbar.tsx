@@ -1,164 +1,68 @@
 "use client";
 
-import VisualizationSwitcher from "@/components/ui/VisualizationSwitcher";
-import DisplaySettingsPanel from "@/components/ui/DisplaySettingsPanel";
+import type { ComponentProps, RefObject } from "react";
+import { useTranslations } from "next-intl";
 import LexicalColorSwitch from "@/components/shell/LexicalColorSwitch";
+import DisplaySettingsPanel from "@/components/ui/DisplaySettingsPanel";
+import Icon from "@/components/ui/Icon";
 import VizExportMenu from "@/components/ui/VizExportMenu";
-import type { ExperienceLevel } from "@/lib/schema/experience";
 import type { VisualizationMode } from "@/lib/schema/visualizationTypes";
-import type { CustomColorTheme, CustomColorThemePalette, ColorThemeId } from "@/lib/theme/colorThemes";
 import type { LexicalColorMode } from "@/lib/theme/lexicalColoring";
+import { hasVizTable } from "@/lib/viz/tableModel";
 
-interface GraphToolbarProps {
-  theme: "light" | "dark";
-  setTheme: (theme: "light" | "dark") => void;
-  colorThemeId: ColorThemeId;
-  setColorThemeId: (id: ColorThemeId) => void;
+export interface VizControlsProps {
   lexicalColorMode: LexicalColorMode;
   setLexicalColorMode: (mode: LexicalColorMode) => void;
-  customColorTheme: CustomColorTheme;
-  handleCustomColorThemeChange: (appearance: "light" | "dark", field: keyof CustomColorThemePalette, value: string) => void;
-  handleResetCustomColorTheme: (appearance: "light" | "dark") => void;
-  experienceLevel: ExperienceLevel;
-  handleExperienceLevelChange: (level: ExperienceLevel) => void;
-  handleReplayExperience: () => void;
-  mainVizRef: React.RefObject<HTMLElement | null>;
+  mainVizRef: RefObject<HTMLElement | null>;
   vizMode: VisualizationMode;
   selectedSurahId: number;
-  showAdvancedModes: boolean;
-  setShowAdvancedModes: (show: boolean) => void;
-  handleVizModeChange: (mode: VisualizationMode) => void;
+  showTable: boolean;
+  onToggleTable: () => void;
 }
 
-/** Floating toolbar below the graph — colour switch (left) · graph selector (center) · settings + export (right) */
+function TableToggle({ showTable, onToggleTable }: Pick<VizControlsProps, "showTable" | "onToggleTable">) {
+  const t = useTranslations("VizTable");
+  return (
+    <button type="button" className="ui-control viz-table-toggle" aria-pressed={showTable} onClick={onToggleTable}>
+      <Icon name="table" size={18} />
+      {t("toggle")}
+    </button>
+  );
+}
+
+/** What can be done with any view, in the phone's controls sheet. */
+export function SheetVizControls({ lexicalColorMode, setLexicalColorMode, mainVizRef, vizMode, selectedSurahId, ...table }: VizControlsProps) {
+  return (
+    <div className="sheet-tools mobile-only">
+      <LexicalColorSwitch mode={lexicalColorMode} onChange={setLexicalColorMode} />
+      <VizExportMenu targetRef={mainVizRef} vizMode={vizMode} selectedSurahId={selectedSurahId} />
+      {hasVizTable(vizMode) && <TableToggle {...table} />}
+    </div>
+  );
+}
+
+/**
+ * The same under the view on a desktop, with the settings. It stands before
+ * the view in the document and the table button is last, so a keyboard reader
+ * who turns the table on is next to it.
+ */
 export default function GraphToolbar({
-  theme,
-  setTheme,
-  colorThemeId,
-  setColorThemeId,
   lexicalColorMode,
   setLexicalColorMode,
-  customColorTheme,
-  handleCustomColorThemeChange,
-  handleResetCustomColorTheme,
-  experienceLevel,
-  handleExperienceLevelChange,
-  handleReplayExperience,
   mainVizRef,
   vizMode,
   selectedSurahId,
-  showAdvancedModes,
-  setShowAdvancedModes,
-  handleVizModeChange,
-}: GraphToolbarProps) {
-
+  settings,
+  ...table
+}: VizControlsProps & { settings: ComponentProps<typeof DisplaySettingsPanel> }) {
   return (
-    <div className="graph-toolbar" data-tour-id="graph-toolbar">
+    <div className="graph-toolbar desktop-only" data-tour-id="graph-toolbar">
       <div className="graph-toolbar-inner">
-        {/* Left: colour encoding · Center: graph selector · Right: settings + export.
-            The tools open/close moved to the right screen edge (the drawer handle). */}
-        <div className="graph-toolbar-left">
-          <LexicalColorSwitch mode={lexicalColorMode} onChange={setLexicalColorMode} />
-        </div>
-
-        <div className="graph-toolbar-center" data-tour-id="viz-switcher">
-          <VisualizationSwitcher
-            currentMode={vizMode}
-            onModeChange={handleVizModeChange}
-            experienceLevel={experienceLevel}
-            showAdvancedModes={showAdvancedModes}
-            onToggleAdvancedModes={setShowAdvancedModes}
-            theme={theme}
-            onThemeChange={setTheme}
-          />
-        </div>
-
-        <div className="graph-toolbar-right">
-          <div data-tour-id="display-settings">
-            <DisplaySettingsPanel
-              theme={theme}
-              onThemeChange={setTheme}
-              colorTheme={colorThemeId}
-              onColorThemeChange={setColorThemeId}
-              lexicalColorMode={lexicalColorMode}
-              onLexicalColorModeChange={setLexicalColorMode}
-              customColorTheme={customColorTheme}
-              onCustomColorThemeChange={handleCustomColorThemeChange}
-              onResetCustomColorTheme={handleResetCustomColorTheme}
-              experienceLevel={experienceLevel}
-              onExperienceLevelChange={handleExperienceLevelChange}
-              onReplayExperience={handleReplayExperience}
-              exportTargetRef={mainVizRef}
-              vizMode={vizMode}
-              selectedSurahId={selectedSurahId}
-            />
-          </div>
-
-          <VizExportMenu targetRef={mainVizRef} vizMode={vizMode} selectedSurahId={selectedSurahId} />
-        </div>
+        <LexicalColorSwitch mode={lexicalColorMode} onChange={setLexicalColorMode} />
+        <VizExportMenu targetRef={mainVizRef} vizMode={vizMode} selectedSurahId={selectedSurahId} />
+        <DisplaySettingsPanel {...settings} />
+        {hasVizTable(vizMode) && <TableToggle {...table} />}
       </div>
-
-      <style jsx>{`
-        .graph-toolbar {
-          position: fixed;
-          bottom: calc(var(--footer-height) + 12px);
-          left: 50%;
-          transform: translateX(-50%);
-          z-index: 45;
-          pointer-events: none;
-          max-width: min(820px, 94vw);
-          width: 100%;
-        }
-
-        .graph-toolbar-inner {
-          pointer-events: auto;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 6px 10px;
-          background: var(--panel);
-          border: 1px solid var(--line);
-          border-radius: 16px;
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-        }
-
-        :global([data-theme="dark"]) .graph-toolbar-inner {
-          background: rgba(22, 33, 39, 0.9);
-          border-color: rgba(255, 255, 255, 0.1);
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-        }
-
-        /* Left: colour switch · Center: graph selector (fills) · Right: settings + export */
-        .graph-toolbar-left {
-          display: flex;
-          align-items: center;
-          flex-shrink: 0;
-        }
-
-        .graph-toolbar-center {
-          flex: 1 1 auto;
-          min-width: 0;
-        }
-
-        .graph-toolbar-right {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          flex-shrink: 0;
-        }
-
-        /* The mobile viz screen consolidates this toolbar's contents (mode
-           switcher, colour switch, settings, export) into one floating pill
-           — see components/ui/MobileVizBar.tsx, rendered by AppShell in its
-           place. Desktop (>980px) is unaffected. */
-        @media (max-width: 980px) {
-          .graph-toolbar {
-            display: none;
-          }
-        }
-      `}</style>
     </div>
   );
 }

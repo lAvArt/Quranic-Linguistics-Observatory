@@ -49,24 +49,16 @@ const DRAWER_SELECTOR = ".context-drawer";
  *  inline edge. */
 const STATUS_BAR_SELECTOR = ".status-bar";
 
-/** The "How to read this view" chip (components/ui/VizIntroCard.tsx), which
- *  hangs just under the status pill until the reader dismisses it. A leaving
- *  chip still has a box while it fades, so the `.is-leaving` one is skipped. */
-const INTRO_CHIP_SELECTOR = ".viz-intro-chip:not(.is-leaving)";
-
 /** Class name of the floating graph mode/colour toolbar (see
  *  components/shell/GraphToolbar.tsx, `.graph-toolbar`) — always centred at
  *  the BOTTOM of the canvas, the mirror image of the status pill above.
- *  Hidden entirely below 980px (see MOBILE_VIZ_BAR_SELECTOR below). */
+ *  Hidden entirely below 980px (see TAB_BAR_SELECTOR below). */
 const GRAPH_TOOLBAR_SELECTOR = ".graph-toolbar";
 
-/** Class name of the floating mobile viz bar (see
- *  components/ui/MobileVizBar.tsx, `.mobile-viz-bar`) — the bottom-centred
- *  pill that replaces the graph toolbar below 980px. Never mounted at the
- *  same time as a visible `.graph-toolbar` (one hides exactly where the
- *  other shows), so their bottom occlusion is combined with `Math.max`
- *  rather than summed. */
-const MOBILE_VIZ_BAR_SELECTOR = ".mobile-viz-bar";
+/** The site's tab bar on phones (components/shell/BottomTabBar.tsx), shown
+ *  exactly where the graph toolbar is hidden, so the two are combined with
+ *  `Math.max` rather than summed. */
+const TAB_BAR_SELECTOR = ".bottom-tab-bar";
 
 /** Horizontal inline occlusion (dock + drawer combined, see
  *  `getInlineOcclusionInset`) never eats more than this fraction of the
@@ -119,14 +111,14 @@ function getElementOverlap(el: HTMLElement | null, svgRect: DOMRect): ElementOve
  *  centre rather than `dir`/locale — side-agnostic on purpose, since a panel
  *  can dock via `inset-inline-start` OR `inset-inline-end`, either of which
  *  flips visual side under RTL. Shared by every inline (left/right) occluder
- *  below. */
-function sideInsetFromOverlap(overlap: ElementOverlap, pxToUser: number): { start: number; end: number } {
-  const overlapUser = overlap.overlapX * pxToUser;
+ *  below. Measured to the panel's inner edge: panels float a few pixels off
+ *  the canvas edge, and their width alone would leave that gap uncounted. */
+function sideInsetFromOverlap(overlap: ElementOverlap, svgRect: DOMRect, pxToUser: number): { start: number; end: number } {
   const viewportCenter = window.innerWidth / 2;
   const panelCenter = overlap.rect.left + overlap.rect.width / 2;
   return panelCenter < viewportCenter
-    ? { start: overlapUser, end: 0 } // occluder sits on the screen-left edge
-    : { start: 0, end: overlapUser }; // occluder sits on the screen-right edge (RTL)
+    ? { start: (overlap.rect.right - svgRect.left) * pxToUser, end: 0 } // occluder sits on the screen-left edge
+    : { start: 0, end: (svgRect.right - overlap.rect.left) * pxToUser }; // occluder sits on the screen-right edge (RTL)
 }
 
 /**
@@ -169,13 +161,13 @@ function getInlineOcclusionInset(svg: Element, vw: number): { start: number; end
   // unmounts without a transition, the graph could stay squeezed after it closed.
   const dockInset =
     dockOverlap && dockOverlap.overlapX / svgRect.width < 0.6
-      ? sideInsetFromOverlap(dockOverlap, pxToUser)
+      ? sideInsetFromOverlap(dockOverlap, svgRect, pxToUser)
       : { start: 0, end: 0 };
 
   const drawerOverlap = getElementOverlap(getOccludingElement(DRAWER_SELECTOR), svgRect);
   const drawerInset =
     drawerOverlap && drawerOverlap.overlapX / svgRect.width < drawerOverlap.overlapY / svgRect.height
-      ? sideInsetFromOverlap(drawerOverlap, pxToUser) // taller than wide → a side column
+      ? sideInsetFromOverlap(drawerOverlap, svgRect, pxToUser) // taller than wide → a side column
       : { start: 0, end: 0 }; // wider than tall → the mobile bottom sheet, not a side column
 
   return { start: dockInset.start + drawerInset.start, end: dockInset.end + drawerInset.end };
@@ -196,28 +188,18 @@ function getVerticalOcclusionInset(svg: Element, vh: number): { top: number; bot
   if (svgRect.width <= 0 || svgRect.height <= 0) return { top: 0, bottom: 0 };
   const pxToUser = vh / svgRect.height;
 
-  // The status pill, and the intro chip that hangs under it until dismissed —
-  // both sit over the canvas, and a fit that ignored the chip seated every
-  // graph's top edge under it (on a phone, over the rings' 12 o'clock marker).
-  let topEdge = 0;
-  for (const selector of [STATUS_BAR_SELECTOR, INTRO_CHIP_SELECTOR]) {
-    const overlap = getElementOverlap(getOccludingElement(selector), svgRect);
-    if (overlap) topEdge = Math.max(topEdge, overlap.rect.bottom - svgRect.top);
-  }
-  const top = topEdge * pxToUser;
+  const statusOverlap = getElementOverlap(getOccludingElement(STATUS_BAR_SELECTOR), svgRect);
+  const top = statusOverlap ? Math.max(0, statusOverlap.rect.bottom - svgRect.top) * pxToUser : 0;
 
   const toolbarOverlap = getElementOverlap(getOccludingElement(GRAPH_TOOLBAR_SELECTOR), svgRect);
   const toolbarBottom = toolbarOverlap ? Math.max(0, svgRect.bottom - toolbarOverlap.rect.top) * pxToUser : 0;
 
-  // The mobile viz bar occupies the same edge the graph toolbar would on
-  // desktop — the two never coexist, so Math.max (not a sum) gives the
-  // correct combined inset regardless of which one is actually on screen.
-  const mobileVizBarOverlap = getElementOverlap(getOccludingElement(MOBILE_VIZ_BAR_SELECTOR), svgRect);
-  const mobileVizBarBottom = mobileVizBarOverlap
-    ? Math.max(0, svgRect.bottom - mobileVizBarOverlap.rect.top) * pxToUser
+  const tabBarOverlap = getElementOverlap(getOccludingElement(TAB_BAR_SELECTOR), svgRect);
+  const tabBarBottom = tabBarOverlap
+    ? Math.max(0, svgRect.bottom - tabBarOverlap.rect.top) * pxToUser
     : 0;
 
-  const bottom = Math.max(toolbarBottom, mobileVizBarBottom);
+  const bottom = Math.max(toolbarBottom, tabBarBottom);
 
   return { top, bottom };
 }

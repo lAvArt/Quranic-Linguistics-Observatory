@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AppShell from "@/components/shell/AppShell";
 import MinimalHome from "@/components/home/MinimalHome";
+import { todaysRootCandidates } from "@/components/home/todaysRoot";
 import { PageAbout } from "@/components/seo/PageAbout";
 import { SiteNavMap } from "@/components/seo/SiteNavMap";
 import { buildExploreOverviewPayload } from "@/lib/corpus/overviewData";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 type SearchParams = Record<string, string | string[] | undefined>;
 
 // The minimal, search-first home is the default landing. Entering the full
-// Observatory is signalled by a deep-link param (the home's CTAs / "skip" push
+// Observatory is signalled by a deep-link param (the home's links push
 // ?viz=&root=…, and AppShell hydrates the selection from those params).
 export default async function HomePage({
   params,
@@ -42,8 +43,13 @@ export default async function HomePage({
     // by deep-link params and is not a crawl target — MinimalHome rendered 37
     // words of server HTML, which is what the landing page was worth to a
     // crawler before this.
+    const days = todaysRootCandidates(Date.now());
     return (
-      <MinimalHome initialQuery={typeof sp.q === "string" ? sp.q : ""}>
+      <MinimalHome
+        initialQuery={typeof sp.q === "string" ? sp.q : ""}
+        days={days}
+        serverDay={days[1].epochDay}
+      >
         <PageAbout page="home" locale={locale} />
         <SiteNavMap locale={locale} />
       </MinimalHome>

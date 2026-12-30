@@ -18,12 +18,11 @@ export interface VizExplainer {
   /** Why this view is useful (i18n key) */
   purposeKey: string;
   /**
-   * One-line "claim" — what this view lets you discover. Powers the
-   * first-open intro card (`VizIntroCard`), distinct from the persistent
-   * "What am I seeing?" panel above.
+   * One-line "claim" — what this view lets you discover. Opens the
+   * Explain tab.
    */
   claimKey: string;
-  /** Exactly 3 short "how to read it" steps for the intro card (i18n keys). */
+  /** Exactly 3 short "how to read it" steps for the Explain tab (i18n keys). */
   howToReadKeys: readonly [string, string, string];
   /**
    * Optional notes on reading the picture itself — its geometry, scale and
@@ -58,7 +57,7 @@ export const VIZ_EXPLAINERS: Record<VisualizationMode, VizExplainer> = {
     legend: [
       { color: "var(--viz-cat-makki)", shape: "arc", labelKey: "surah-distribution.legend.makki" },
       { color: "var(--viz-cat-madani)", shape: "arc", labelKey: "surah-distribution.legend.madani" },
-      { color: CATEGORY_COLORS.pronoun, shape: "circle", labelKey: "surah-distribution.legend.rootFrequency" },
+      { color: "var(--selection)", shape: "circle", labelKey: "surah-distribution.legend.rootFrequency" },
     ],
     hintKeys: [
       "surah-distribution.hint.hover",
@@ -101,7 +100,7 @@ export const VIZ_EXPLAINERS: Record<VisualizationMode, VizExplainer> = {
       { color: CATEGORY_COLORS.noun, shape: "circle", labelKey: "radial-sura.legend.noun" },
       { color: CATEGORY_COLORS.verb, shape: "circle", labelKey: "radial-sura.legend.verb" },
       { color: CATEGORY_COLORS.adjective, shape: "circle", labelKey: "radial-sura.legend.adjective" },
-      { color: CATEGORY_COLORS.preposition, shape: "circle", labelKey: "radial-sura.legend.preposition" },
+      { color: CATEGORY_COLORS.preposition, shape: "circle", labelKey: "radial-sura.legend.particle" },
       { color: NEUTRAL, shape: "line", labelKey: "radial-sura.legend.ayahBoundary" },
     ],
     hintKeys: [
@@ -119,23 +118,24 @@ export const VIZ_EXPLAINERS: Record<VisualizationMode, VizExplainer> = {
     ],
   },
 
-  // Tokens coloured by getNodeColor(pos); edges use var(--accent).
+  // Words coloured by getNodeColor(pos); the selected root's words are outlined.
   "dependency-tree": {
     summaryKey: "dependency-tree.summary",
     legend: [
-      { color: CATEGORY_COLORS.noun, shape: "circle", labelKey: "dependency-tree.legend.token" },
-      { color: "var(--accent)", shape: "line", labelKey: "dependency-tree.legend.edge" },
+      { color: CATEGORY_COLORS.noun, shape: "circle", labelKey: "dependency-tree.legend.word" },
+      { color: "var(--accent)", shape: "rect", labelKey: "dependency-tree.legend.root" },
     ],
     hintKeys: [
       "dependency-tree.hint.hover",
       "dependency-tree.hint.click",
+      "dependency-tree.hint.step",
     ],
     purposeKey: "dependency-tree.purpose",
     claimKey: "dependency-tree.claim",
     howToReadKeys: [
       "dependency-tree.hint.hover",
       "dependency-tree.hint.click",
-      "dependency-tree.hint.zoom",
+      "dependency-tree.hint.step",
     ],
   },
 

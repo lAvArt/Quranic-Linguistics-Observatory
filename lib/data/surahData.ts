@@ -123,3 +123,10 @@ export const SURAH_NAMES: Record<number, { name: string; arabic: string; meaning
     113: { name: "Al-Falaq", arabic: "الفلق", meaning: "The Daybreak", verses: 5, revelationPlace: "makkah" },
     114: { name: "An-Nas", arabic: "الناس", meaning: "Mankind", verses: 6, revelationPlace: "makkah" }
 };
+
+/** The surah's name in the interface language, without the word "surah". */
+export function surahDisplayName(id: number, locale: string): string {
+    const surah = SURAH_NAMES[id];
+    if (locale === "ar") return surah?.arabic ?? `سورة ${id}`;
+    return surah?.name ?? `Surah ${id}`;
+}

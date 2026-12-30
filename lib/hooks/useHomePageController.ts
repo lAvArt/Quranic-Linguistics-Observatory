@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, startTransition } fr
 import { useCorpusData } from "@/lib/hooks/useCorpusData";
 import type { CorpusOverviewData } from "@/lib/corpus/overviewData";
 import {
-  trackBreadcrumbUsed,
   trackPerformanceMetric,
   trackVizChanged,
 } from "@/lib/analytics/events";
@@ -28,16 +27,13 @@ import {
   type ThemePreferenceState,
 } from "@/lib/theme/themePreferences";
 import { useSelectionState } from "@/lib/hooks/useSelectionState";
-import {
-  useVizModeState,
-  VIEW_CONTEXT_CAPABILITIES,
-  BEGINNER_PRIMARY_MODES,
-  describeContextTransform,
-} from "@/lib/hooks/useVizModeState";
+import { isRenderableVizMode, useVizModeState } from "@/lib/hooks/useVizModeState";
 import { useOnboardingState } from "@/lib/hooks/useOnboardingState";
 import { useSearchTracking } from "@/lib/hooks/useSearchTracking";
 import { getMissionByIntent, type MissionIntent } from "@/lib/config/missions";
 import type { VisualizationMode } from "@/lib/schema/visualizationTypes";
+import { SURAH_NAMES } from "@/lib/data/surahData";
+import { ayahFocusId, parseAyahFocusId } from "@/lib/viz/focusId";
 import type { SearchResultItem } from "@/lib/search/searchTypes";
 
 const STORAGE_KEY = "quran-corpus-viz-state";
@@ -45,21 +41,15 @@ const STORAGE_KEY = "quran-corpus-viz-state";
 /**
  * Resolve the focused-token id for a search-result / deep-link selection.
  *
- * `selection.tokenId` wins when present. Otherwise, a bare `selection.ayah`
- * (e.g. `?surah=2&ayah=255` with no `token=`, as produced by the AppShell
- * deep-link hydration effect) is turned into a synthetic "first word of the
- * ayah" token id: token ids are deterministic `"{sura}:{ayah}:{word}"`
- * strings and word numbering starts at 1 (see `wordToToken` in
- * lib/corpus/corpusLoader.ts), so `${surah}:${ayah}:1` always names a real
- * token once that ayah's tokens exist. `selection.surahId` is preferred over
- * the currently-selected surah so an explicit deep link always wins.
+ * `selection.tokenId` wins when present. A bare `selection.ayah` (e.g.
+ * `?surah=2&ayah=255` with no `token=`) becomes that ayah's focus id, which
+ * names no particular word, so a root in the same link stays the one shown.
+ * `selection.surahId` is preferred over the currently-selected surah so an
+ * explicit deep link always wins.
  *
- * The synthesized id may not resolve to a token immediately if that ayah
- * hasn't streamed into `allTokens` yet — that's fine and needs no extra data-
- * race handling: `focusedToken` (useSelectionState) is a
- * `tokenById.get(focusedTokenId)` lookup recomputed from `allTokens` on every
- * render, so it resolves reactively the instant the token streams in, the
- * same way a real deep-linked `tokenId` already does today.
+ * The ayah may not be in `allTokens` yet. That needs no handling here:
+ * `focusedToken` (useSelectionState) is recomputed whenever `allTokens`
+ * changes, so it resolves as soon as the corpus arrives.
  */
 export function resolveFocusedTokenIdForSelection(
   selection: SearchResultItem["actionTarget"]["selection"] | undefined,
@@ -67,8 +57,66 @@ export function resolveFocusedTokenIdForSelection(
 ): string | null {
   const sel = selection ?? {};
   if (sel.tokenId) return sel.tokenId;
-  if (sel.ayah) return `${sel.surahId ?? currentSurahId}:${sel.ayah}:1`;
+  if (sel.ayah) return ayahFocusId(sel.surahId ?? currentSurahId, sel.ayah);
   return null;
+}
+
+/** A surah number from a link or from storage, or undefined when no surah has it. */
+export function validSurahId(value: unknown): number | undefined {
+  const id = Number(value);
+  return Number.isInteger(id) && SURAH_NAMES[id] ? id : undefined;
+}
+
+/** The ayah a focus id lies in, whether it names a word or the whole ayah. */
+export function focusIdAyah(focusId: string | null): { sura: number; ayah: number } | null {
+  const match = focusId?.match(/^(\d+):(\d+):\d+$/);
+  return match ? { sura: Number(match[1]), ayah: Number(match[2]) } : null;
+}
+
+export interface UrlSelection {
+  vizMode: VisualizationMode;
+  surahId: number;
+  ayah: number | null;
+  root: string | null;
+  lemma: string | null;
+  focusedTokenId: string | null;
+}
+
+/** A change to one of these is a step the reader would expect Back to undo. */
+const HISTORY_PARAMS = ["viz", "surah", "root"] as const;
+
+/**
+ * What the address bar should say for this selection, and whether getting
+ * there is a new history entry. Null when it already says it.
+ *
+ * Ayah and lemma are details of the current view, so stepping through them
+ * edits the entry in place. Params the observatory does not own are kept.
+ */
+export function planUrlSync(
+  currentSearch: string,
+  selection: UrlSelection,
+  isFirstSync: boolean
+): { query: string; method: "push" | "replace" } | null {
+  const current = new URLSearchParams(currentSearch);
+  const next = new URLSearchParams(currentSearch);
+  const setOrDelete = (key: string, value: string | number | null) => {
+    if (value === null || value === "") next.delete(key);
+    else next.set(key, String(value));
+  };
+
+  setOrDelete("viz", selection.vizMode);
+  setOrDelete("surah", selection.surahId);
+  setOrDelete("ayah", selection.ayah);
+  setOrDelete("root", selection.root);
+  setOrDelete("lemma", selection.lemma);
+  // A link may name a word. It outranks `ayah` on read, so once the reader
+  // moves on it has to go or a reload would jump back to that word.
+  if (next.get("token") !== selection.focusedTokenId) next.delete("token");
+
+  const query = next.toString();
+  if (query === current.toString()) return null;
+  const isStep = HISTORY_PARAMS.some((key) => next.get(key) !== current.get(key));
+  return { query, method: isStep && !isFirstSync ? "push" : "replace" };
 }
 
 export function useHomePageController(
@@ -82,7 +130,9 @@ export function useHomePageController(
   // Lets the URL-sync effect below tell AppShell's `lastAppliedParamsRef`
   // "this is a URL *I* just wrote" — see the effect for why that's required
   // to avoid a feedback loop, not just a nicety.
-  onUrlSynced?: (search: string) => void
+  onUrlSynced?: (search: string) => void,
+  // False when the page was opened by a link to something specific.
+  autoOpenOnboarding: boolean = true
 ) {
   // ---------------------------------------------------------------------------
   // Layout (from VizControlContext)
@@ -105,7 +155,7 @@ export function useHomePageController(
     overviewSource,
     loadingProgress,
     isLoadingCorpus,
-    requestSurahContext,
+    retry: retryCorpus,
   } = useCorpusData(initialCorpusData);
   const flows = useMemo(() => buildRootWordFlows(allTokens), [allTokens]);
   const roots = useMemo(() => uniqueRoots(allTokens), [allTokens]);
@@ -133,12 +183,15 @@ export function useHomePageController(
     tokenById,
   } = useSelectionState(allTokens);
 
-  // Context-first loading: prioritise building the open surah from the QAC
-  // morphology so it renders fully (POS bars + roots/arcs) without waiting for
-  // the entire corpus to stream in behind it.
-  useEffect(() => {
-    requestSurahContext(selectedSurahId);
-  }, [selectedSurahId, requestSurahContext]);
+  // The selected ayah as the reader sees it named (chip, URL). Read from the
+  // id because `selectedAyahInSurah` needs the ayah's words, which arrive
+  // seconds after a deep link does: waiting for them would drop `ayah` from the
+  // URL meanwhile. Once the whole text is here, an id that matches nothing
+  // (?ayah=999) names no ayah at all.
+  const focusedAyah = useMemo(
+    () => (focusedToken || !readiness.deepDataReady ? focusIdAyah(focusedTokenId) : null),
+    [focusedToken, focusedTokenId, readiness.deepDataReady]
+  );
 
   // ---------------------------------------------------------------------------
   // Domain: Visualization mode
@@ -148,19 +201,10 @@ export function useHomePageController(
     setVizMode,
     experienceLevel,
     setExperienceLevel,
-    showAdvancedModes,
-    setShowAdvancedModes,
-    visibleVizModes: _,
-    isHierarchicalMode,
-    contextTransformNotice,
-    setContextTransformNotice,
-    focusRecoveryTarget,
-    setFocusRecoveryTarget,
     vizSuggestion,
     setVizSuggestion,
     handleExperienceLevelChange,
     handleDismissVizSuggestion,
-    handleDismissContextTransformNotice,
     suggestVisualization,
   } = useVizModeState();
 
@@ -179,7 +223,7 @@ export function useHomePageController(
     handleOnboardingStartupChange,
     handleReplayExperience,
     markExperienceCompleted,
-  } = useOnboardingState(isMobileViewport);
+  } = useOnboardingState(isMobileViewport, { autoOpen: autoOpenOnboarding });
 
   // ---------------------------------------------------------------------------
   // Domain: Search tracking
@@ -214,12 +258,9 @@ export function useHomePageController(
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const saved = JSON.parse(stored);
-        if (saved.vizMode) setVizMode(saved.vizMode);
+        if (isRenderableVizMode(saved.vizMode)) setVizMode(saved.vizMode);
         if (saved.experienceLevel === "beginner" || saved.experienceLevel === "advanced") {
           setExperienceLevel(saved.experienceLevel);
-        }
-        if (typeof saved.showAdvancedModes === "boolean") {
-          setShowAdvancedModes(saved.showAdvancedModes);
         }
         if (saved.theme) setTheme(saved.theme);
         if (isValidColorThemeId(saved.colorThemeId)) setColorThemeId(saved.colorThemeId);
@@ -227,7 +268,8 @@ export function useHomePageController(
           setLexicalColorMode(saved.lexicalColorMode);
         if (isValidCustomColorTheme(saved.customColorTheme))
           setCustomColorTheme(saved.customColorTheme);
-        if (saved.selectedSurahId) setSelectedSurahId(saved.selectedSurahId);
+        const savedSurah = validSurahId(saved.selectedSurahId);
+        if (savedSurah) setSelectedSurahId(savedSurah);
         if (saved.selectedRoot !== undefined) setSelectedRoot(saved.selectedRoot);
         if (saved.selectedLemma !== undefined) setSelectedLemma(saved.selectedLemma);
       }
@@ -254,7 +296,6 @@ export function useHomePageController(
         JSON.stringify({
           vizMode,
           experienceLevel,
-          showAdvancedModes,
           theme,
           colorThemeId,
           lexicalColorMode,
@@ -275,7 +316,6 @@ export function useHomePageController(
   }, [
     vizMode,
     experienceLevel,
-    showAdvancedModes,
     theme,
     colorThemeId,
     lexicalColorMode,
@@ -341,76 +381,87 @@ export function useHomePageController(
 
   // ---------------------------------------------------------------------------
   // URL sync (state -> URL): keep the address bar honest so the current
-  // view/selection can always be copied, bookmarked, or reloaded verbatim.
-  // Mirrors the exact param names AppShell's deep-link reader expects
-  // (viz/surah/ayah/root/lemma) — deliberately never `token`, which is only
-  // ever synthesized FROM `ayah` on read (see resolveFocusedTokenIdForSelection
-  // above), not carried in the URL itself. Debounced ~300ms (the existing
-  // window.setTimeout/clearTimeout pattern also used in useVizModeState's
-  // context-transform-notice auto-dismiss) so a burst of changes (e.g.
-  // stepping through surahs) doesn't spam history writes. Uses
-  // `window.history.replaceState` directly rather than next/navigation's
-  // router — this is a passive mirror, not a navigation, and a router call
-  // would trigger a re-render for no reason. Gated on `isDeepLinkHydrated`
-  // (see the parameter above) so this can't fire on the very first render
-  // with default state and clobber an incoming deep link's params before
-  // they're actually applied.
+  // view/selection can always be copied, bookmarked, or reloaded verbatim, and
+  // so Back and Forward walk through the views, surahs and roots the reader
+  // chose (planUrlSync decides what earns a history entry). Debounced ~300ms so
+  // a burst of changes (e.g. stepping through surahs) is one step, not ten.
+  // Uses `window.history` directly rather than next/navigation's router: this
+  // mirrors state already on screen, and a router call would ask the server to
+  // render the page again. Gated on `isDeepLinkHydrated` (see the parameter
+  // above) so it can't fire on the very first render with default state and
+  // clobber an incoming deep link's params before they're actually applied.
   //
-  // Loop guard: Next's App Router patches `history.replaceState` globally to
-  // keep its own `useSearchParams()` in sync with WHATEVER changes the URL —
-  // including this call, even though it isn't a "navigation". Without
-  // `onUrlSynced`, that means AppShell's `useSearchParams()` sees this write
-  // as if a brand new deep link had arrived, re-stages it, and re-APPLIES it
-  // (AppShell.tsx's stage/apply effects) — which re-runs
-  // `handleSearchResultNavigate` and re-runs `setSearchLockedRoot`/
-  // `setSelectedLemma`/`setFocusedTokenId` from whatever we just echoed,
-  // clobbering any local edits made in between (confirmed live before this
-  // guard existed: a second `onRootSelect` call landing between the echo and
-  // its re-apply got silently discarded by the re-apply's own
-  // `setSelectedRoot`/`setSearchLockedRoot` overwriting it). This is
-  // independent of `handleRootSelect`'s own search-lock handling below — a
-  // pure echo/re-render hazard, not a lock semantics one. Calling
-  // `onUrlSynced(query)` writes the same string into AppShell's
-  // `lastAppliedParamsRef` *before* the echo arrives, so its dedupe check
-  // (`lastAppliedParamsRef.current === pendingDeepLink`) recognizes the echo
-  // as already-applied and skips reprocessing — a genuinely different
-  // incoming URL (real back/forward navigation, a hand-edited address bar)
-  // still won't match and will still hydrate normally.
+  // Loop guard: Next's App Router patches both history methods to keep its own
+  // `useSearchParams()` in sync with whatever changes the URL, including these
+  // calls. Without `onUrlSynced`, AppShell would take the echo for a brand new
+  // deep link and apply it again, discarding any selection made in between.
+  // Announcing the string BEFORE the write lets it recognise the echo; a
+  // different URL (Back, a hand-edited address bar) still hydrates normally.
   // ---------------------------------------------------------------------------
+  const hasSyncedUrlRef = useRef(false);
   useEffect(() => {
     if (!isDeepLinkHydrated || typeof window === "undefined") return;
 
     const timeoutId = window.setTimeout(() => {
-      const params = new URLSearchParams(window.location.search);
-      const setOrDelete = (key: string, value: string | number | null | undefined) => {
-        if (value === null || value === undefined || value === "") {
-          params.delete(key);
-        } else {
-          params.set(key, String(value));
-        }
-      };
+      // The first sync only completes the URL the page was opened with, so it
+      // must not leave an entry Back would have to step over.
+      const isFirstSync = !hasSyncedUrlRef.current;
+      hasSyncedUrlRef.current = true;
 
-      setOrDelete("viz", vizMode);
-      setOrDelete("surah", selectedSurahId);
-      setOrDelete("ayah", selectedAyahInSurah);
-      setOrDelete("root", selectedRoot);
-      setOrDelete("lemma", selectedLemma);
+      const plan = planUrlSync(
+        window.location.search,
+        {
+          vizMode,
+          surahId: selectedSurahId,
+          ayah: focusedAyah?.sura === selectedSurahId ? focusedAyah.ayah : null,
+          root: selectedRoot,
+          lemma: selectedLemma,
+          focusedTokenId,
+        },
+        isFirstSync
+      );
+      if (!plan) return;
 
-      const query = params.toString();
-      const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
-      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      if (nextUrl !== currentUrl) {
-        onUrlSynced?.(query);
-        window.history.replaceState(null, "", nextUrl);
-      }
+      const nextUrl = `${window.location.pathname}?${plan.query}${window.location.hash}`;
+      onUrlSynced?.(plan.query);
+      if (plan.method === "push") window.history.pushState(null, "", nextUrl);
+      else window.history.replaceState(null, "", nextUrl);
     }, 300);
 
     return () => window.clearTimeout(timeoutId);
-  }, [isDeepLinkHydrated, vizMode, selectedSurahId, selectedAyahInSurah, selectedRoot, selectedLemma, onUrlSynced]);
+  }, [isDeepLinkHydrated, vizMode, selectedSurahId, focusedAyah, focusedTokenId, selectedRoot, selectedLemma, onUrlSynced]);
 
   // ---------------------------------------------------------------------------
   // Cross-cutting handlers (touch multiple domain hooks)
   // ---------------------------------------------------------------------------
+
+  /** Go to a surah. An ayah belongs to its surah, so one from another surah
+   *  does not come along; the root does. */
+  const selectSurah = useCallback(
+    (surahId: number) => {
+      setSelectedSurahId(surahId);
+      if (focusedAyah && focusedAyah.sura !== surahId) setFocusedTokenId(null);
+    },
+    [focusedAyah, setSelectedSurahId, setFocusedTokenId]
+  );
+
+  const clearAyahFocus = useCallback(() => setFocusedTokenId(null), [setFocusedTokenId]);
+
+  /** A lemma is a branch of its root, so it goes with it. */
+  const clearRoot = useCallback(() => {
+    setSelectedRoot(null);
+    setSelectedLemma(null);
+    setSearchLockedRoot(null);
+  }, [setSelectedRoot, setSelectedLemma, setSearchLockedRoot]);
+
+  /** A word or ayah picked in the graph itself: the panels stay as they are. */
+  const handleGraphFocus = useCallback(
+    (tokenId: string | null) => {
+      setFocusedTokenId(tokenId);
+      if (tokenId && firstRunState === "mission-active") handleMissionTaskComplete("select-token");
+    },
+    [setFocusedTokenId, firstRunState, handleMissionTaskComplete]
+  );
 
   const handleTokenSelect = useCallback(
     (tokenId: string) => {
@@ -421,6 +472,10 @@ export function useHomePageController(
         setSelectedRoot(token.root || null);
         setSelectedLemma(token.lemma || null);
         setSearchLockedRoot(null);
+      } else {
+        // A whole ayah: go to it and leave the chosen root alone.
+        const ayah = parseAyahFocusId(tokenId);
+        if (ayah) setSelectedSurahId(ayah.sura);
       }
       if (!isMobileViewport) {
         setIsSidebarOpen(true);
@@ -440,42 +495,21 @@ export function useHomePageController(
       if (newMode !== vizMode) {
         trackVizChanged(vizMode, newMode, experienceLevel);
       }
-      const nextCapabilities = VIEW_CONTEXT_CAPABILITIES[newMode];
-      const nextNotice = describeContextTransform(newMode, {
-        surahId: selectedSurahId,
-        ayah: selectedAyahInSurah,
-        root: selectedRootValue,
-        lemma: selectedLemmaValue,
-      });
-      if (focusedTokenId && selectedAyahInSurah && !nextCapabilities.ayah) {
-        setFocusRecoveryTarget({ tokenId: focusedTokenId, mode: "radial-sura" });
-        if (nextNotice) {
-          nextNotice.recoveryLabel = "Restore focused ayah";
-        }
-      } else {
-        setFocusRecoveryTarget(null);
-      }
+      // Only the preview goes: the selection is the reader's, and every view
+      // shows as much of it as it can.
       setVizMode(newMode);
-      setFocusedTokenId(null);
       setHoverTokenId(null);
-      setContextTransformNotice(nextNotice);
+      setVizSuggestion(null);
       if (firstRunState === "mission-active") {
         handleMissionTaskComplete("switch-viz");
       }
     },
     [
       experienceLevel,
-      focusedTokenId,
-      selectedAyahInSurah,
-      selectedLemmaValue,
-      selectedRootValue,
-      selectedSurahId,
       vizMode,
       setVizMode,
-      setFocusedTokenId,
       setHoverTokenId,
-      setContextTransformNotice,
-      setFocusRecoveryTarget,
+      setVizSuggestion,
       firstRunState,
       handleMissionTaskComplete,
     ]
@@ -495,13 +529,13 @@ export function useHomePageController(
       // Large surahs re-render thousands of SVG elements — mark the switch as a
       // transition so the click responds instantly instead of freezing the UI.
       startTransition(() => {
-        setSelectedSurahId(suraId);
+        selectSurah(suraId);
         if (preferredView) {
           setVizMode(preferredView);
         }
       });
     },
-    [setSelectedSurahId, setVizMode]
+    [selectSurah, setVizMode]
   );
 
   const handleRootSelect = useCallback(
@@ -517,7 +551,7 @@ export function useHomePageController(
       // root-bearing deep link had locked the session, which contradicted
       // "a selected root follows the user everywhere". searchLockedRoot has
       // no consumer outside this guard (verified: never exposed to a
-      // component prop; LiveScanner only ever selects tokens, not roots) —
+      // component prop) —
       // its only real job is "what root did the user most recently,
       // deliberately land on", so repointing it here keeps that meaning
       // intact and matches handleSearchRootSelect's own re-lock-on-select
@@ -566,105 +600,19 @@ export function useHomePageController(
       const mission = getMissionByIntent(intent);
       if (mission) {
         handleVizModeChange(mission.vizMode);
-        if (mission.preset?.surahId) {
-          setSelectedSurahId(mission.preset.surahId);
-        }
-        if (mission.preset?.rootValue) {
-          setSelectedRoot(mission.preset.rootValue);
+        // A preset is a fresh start: what was selected before a replay would
+        // leave the panel describing another word than the mission's.
+        if (mission.preset) {
+          setFocusedTokenId(null);
+          setSelectedLemma(null);
+          setSelectedRoot(mission.preset.rootValue ?? null);
           setSearchLockedRoot(null);
+          if (mission.preset.surahId) setSelectedSurahId(mission.preset.surahId);
         }
       }
     },
-    [handleSelectIntent, handleVizModeChange, setSelectedSurahId, setSelectedRoot, setSearchLockedRoot],
+    [handleSelectIntent, handleVizModeChange, setSelectedSurahId, setSelectedRoot, setSelectedLemma, setFocusedTokenId, setSearchLockedRoot],
   );
-
-  const handleMissionEnd = useCallback(() => {
-    handleVizModeChange("radial-sura");
-    markExperienceCompleted();
-  }, [handleVizModeChange, markExperienceCompleted]);
-
-  const handleBreadcrumbNavigate = useCallback(
-    (level: "quran" | "surah" | "ayah" | "root") => {
-      trackBreadcrumbUsed(level);
-      if (level === "quran") {
-        setSelectedSurahId(1);
-        setFocusedTokenId(null);
-        setSelectedRoot(null);
-        setSelectedLemma(null);
-        setSearchLockedRoot(null);
-        return;
-      }
-
-      if (level === "surah") {
-        setFocusedTokenId(null);
-        setSelectedRoot(null);
-        setSelectedLemma(null);
-        setSearchLockedRoot(null);
-        return;
-      }
-
-      if (level === "ayah") {
-        if (selectedAyahInSurah) {
-          const ayahToken = allTokens.find(
-            (token) => token.sura === selectedSurahId && token.ayah === selectedAyahInSurah
-          );
-          if (ayahToken) {
-            setFocusedTokenId(ayahToken.id);
-          }
-        }
-        setSelectedRoot(null);
-        setSelectedLemma(null);
-        setSearchLockedRoot(null);
-        return;
-      }
-
-      if (selectedRootValue) {
-        setFocusedTokenId(null);
-        setSelectedRoot(selectedRootValue);
-        setSelectedLemma(null);
-        setSearchLockedRoot(selectedRootValue);
-      }
-    },
-    [
-      selectedAyahInSurah,
-      allTokens,
-      selectedSurahId,
-      selectedRootValue,
-      setSelectedSurahId,
-      setFocusedTokenId,
-      setSelectedRoot,
-      setSelectedLemma,
-      setSearchLockedRoot,
-    ]
-  );
-
-  const handleRestoreFocusedContext = useCallback(() => {
-    if (!focusRecoveryTarget) return;
-    const token = tokenById.get(focusRecoveryTarget.tokenId);
-    setVizMode(focusRecoveryTarget.mode);
-    if (token) {
-      setSelectedSurahId(token.sura);
-      setSelectedRoot(token.root || null);
-      setSelectedLemma(token.lemma || null);
-      setFocusedTokenId(token.id);
-      setSearchLockedRoot(null);
-    }
-    setHoverTokenId(null);
-    setContextTransformNotice(null);
-    setFocusRecoveryTarget(null);
-  }, [
-    focusRecoveryTarget,
-    tokenById,
-    setVizMode,
-    setSelectedSurahId,
-    setSelectedRoot,
-    setSelectedLemma,
-    setFocusedTokenId,
-    setSearchLockedRoot,
-    setHoverTokenId,
-    setContextTransformNotice,
-    setFocusRecoveryTarget,
-  ]);
 
   // ---------------------------------------------------------------------------
   // Mission progress tracking (automatically mark tasks done)
@@ -690,23 +638,15 @@ export function useHomePageController(
   // the user on the right view with the right thing selected.
   // ---------------------------------------------------------------------------
   const handleSearchResultNavigate = useCallback(
-    (result: SearchResultItem) => {
+    (result: SearchResultItem, { keepPanels = false }: { keepPanels?: boolean } = {}) => {
       const { visualizationMode, selection } = result.actionTarget;
       if (visualizationMode) {
-        // Explicit navigation (URL deep link, search result) can target an
-        // advanced mode while the session still shows the default beginner
-        // set. Unlock the advanced set first — via the same setter the
-        // settings toggle uses, so it persists identically — otherwise the
-        // visibility clamp in useVizModeState silently snaps the requested
-        // mode back to radial-sura. The intent here is explicit, so it wins;
-        // organic switcher defaults are unaffected.
-        if (!BEGINNER_PRIMARY_MODES.includes(visualizationMode)) {
-          setShowAdvancedModes(true);
-        }
         setVizMode(visualizationMode);
       }
       const sel = selection ?? {};
-      if (sel.surahId) setSelectedSurahId(sel.surahId);
+      // A link may name only a word; the word knows its surah.
+      const surahId = focusIdAyah(sel.tokenId ?? null)?.sura ?? sel.surahId;
+      if (surahId) setSelectedSurahId(surahId);
       if (sel.root) {
         setSelectedRoot(sel.root);
         setSearchLockedRoot(sel.root);
@@ -725,10 +665,9 @@ export function useHomePageController(
       // to (e.g. `?viz=radial-sura&surah=1`), not something to inspect, so
       // a bare-surah navigation must leave the drawer exactly as it was.
       const hasSelection = Boolean(sel.root || sel.lemma || sel.tokenId || sel.ayah);
-      // Calm entry (home → graph first contact) keeps the drawer closed so
-      // the focused canvas is the whole first impression; it opens on the
-      // user's own first selection as usual.
-      if (!isMobileViewport && hasSelection && !result.actionTarget.calmEntry) {
+      // Calm entry (home → graph first contact) leaves the panels to AppShell.
+      // `keepPanels` is for Back and Forward, which restore a selection too.
+      if (!keepPanels && !isMobileViewport && hasSelection && !result.actionTarget.calmEntry) {
         setIsSidebarOpen(true);
       }
       if (firstRunState === "mission-active") handleMissionTaskComplete("search");
@@ -736,7 +675,6 @@ export function useHomePageController(
     [
       selectedSurahId,
       setVizMode,
-      setShowAdvancedModes,
       setSelectedSurahId,
       setSelectedRoot,
       setSearchLockedRoot,
@@ -751,7 +689,7 @@ export function useHomePageController(
   );
 
   // ---------------------------------------------------------------------------
-  // Return (backward-compatible 77-property interface)
+  // Return
   // ---------------------------------------------------------------------------
   return {
     mainVizRef,
@@ -761,7 +699,6 @@ export function useHomePageController(
     tokenById,
     vizMode,
     experienceLevel,
-    showAdvancedModes,
     theme,
     colorThemeId,
     lexicalColorMode,
@@ -775,7 +712,6 @@ export function useHomePageController(
     readiness,
     overview,
     searchStatus,
-    contextTransformNotice,
     showFirstTaskFeedbackPrompt,
     isSidebarOpen,
     isLeftSidebarOpen,
@@ -784,24 +720,23 @@ export function useHomePageController(
     selectedLemma,
     focusedToken,
     selectedAyahInSurah,
+    focusedAyah,
     selectedRootValue,
     selectedLemmaValue,
     inspectorTokenFinal,
     inspectorModeFinal,
-    isHierarchicalMode,
     loadingProgress,
     isLoadingCorpus,
+    retryCorpus,
     setTheme,
     setColorThemeId,
     setLexicalColorMode,
-    setShowAdvancedModes,
     setIsSidebarOpen,
     setHoverTokenId,
     setFocusedTokenId,
-    setSelectedSurahId,
-    setSelectedRoot,
-    setSelectedLemma,
-    setSearchLockedRoot,
+    selectSurah,
+    clearAyahFocus,
+    clearRoot,
     handleCustomColorThemeChange,
     handleResetCustomColorTheme,
     handleOnboardingStartupChange,
@@ -810,24 +745,21 @@ export function useHomePageController(
     handleSelectMissionIntent,
     handleMissionTaskComplete,
     handleMissionComplete,
-    handleMissionEnd,
+    handleMissionEnd: markExperienceCompleted,
     handleExperienceLevelChange,
     handleTokenSelect,
+    handleGraphFocus,
     handleVizModeChange,
     handleSurahSelect,
     handleRootSelect,
     handleSearchRootSelect,
     handleLemmaSelect,
-    handleBreadcrumbNavigate,
     handleSearchOpened,
     handleSearchQuerySubmitted,
     handleSearchResultSelected: handleSearchResultSelectedWrapped,
     handleSearchResultNavigate,
     handleFirstTaskFeedback,
     handleDismissFirstTaskFeedback,
-    handleDismissContextTransformNotice,
-    handleRestoreFocusedContext,
-    setContextTransformNotice,
     vizSuggestion,
     handleAcceptVizSuggestion,
     handleDismissVizSuggestion,

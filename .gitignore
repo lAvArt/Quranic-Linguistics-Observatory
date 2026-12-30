@@ -55,3 +55,6 @@ next-env.d.ts
 
 # Downloaded rijal / prosopography sources (large, third-party, regenerable)
 .rijal-sources/
+
+# Narrator datasets stay on the machine until their licence and source are confirmed.
+data/rijal/local/

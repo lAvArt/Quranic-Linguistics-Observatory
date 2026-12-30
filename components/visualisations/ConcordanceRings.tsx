@@ -11,6 +11,7 @@ import {
   MAX_ROOTS,
   type ConcordancePayload,
   type ConcordanceRoot,
+  type ConcordanceSelection,
   type ConcordanceText,
   type MeetIn,
   type RingOrder,
@@ -138,6 +139,8 @@ interface ConcordanceRingsProps {
   /** Seeds the first root slot when the user arrives with a root selected. */
   highlightRoot?: string | null;
   onRootSelect?: (root: string) => void;
+  /** Hands up what the rings show, so a table can list the same surahs. */
+  onSelectionChange?: (selection: ConcordanceSelection | null) => void;
 }
 
 function readDeepLink() {
@@ -155,7 +158,7 @@ function readDeepLink() {
   };
 }
 
-export default function ConcordanceRings({ theme = "dark", highlightRoot, onRootSelect }: ConcordanceRingsProps) {
+export default function ConcordanceRings({ theme = "dark", highlightRoot, onRootSelect, onSelectionChange }: ConcordanceRingsProps) {
   const t = useTranslations("Visualizations.ConcordanceRings");
   const locale = useLocale();
   const { setRightSidebarOpen } = useVizControl();
@@ -271,7 +274,7 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
     // transitions are what tell us the visible area moved.
     const onTransition = (e: TransitionEvent) => {
       const t = e.target as Element | null;
-      if (t?.closest?.(".viz-dock, .context-drawer, .graph-toolbar, .status-bar, .viz-intro-chip")) measure();
+      if (t?.closest?.(".viz-dock, .context-drawer, .graph-toolbar, .status-bar")) measure();
     };
     document.addEventListener("transitionend", onTransition);
     window.addEventListener("resize", measure);
@@ -317,6 +320,7 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
     () => (payload ? selectConcordance(payload, rootIndices, meetIn) : null),
     [payload, rootIndices, meetIn],
   );
+  useEffect(() => onSelectionChange?.(selection), [selection, onSelectionChange]);
   const frame = useMemo(
     () => frameFor(size.w, size.h, area.width > 0 ? area : undefined),
     [size, area],
@@ -860,6 +864,9 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
           selectRing(cur.surah);
           return;
         case "Escape":
+          if (selected === null && focus === null) return;
+          // Handled here: the shell must not also clear the selection.
+          e.preventDefault();
           setSelected(null);
           setFocus(null);
           return;
@@ -870,7 +877,7 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
       wantText();
       setFocus(next);
     },
-    [ayahCounts, focus, layout, selectRing, view, wantText],
+    [ayahCounts, focus, layout, selected, selectRing, view, wantText],
   );
 
   // + and − zoom about the centre of the view, 0 returns to the fit. Handled
@@ -922,6 +929,9 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
       if (i < 0) return;
       setRootIndices((prev) => (prev.includes(i) || prev.length >= MAX_ROOTS ? prev : [...prev, i]));
       onRootSelect?.(r.bare);
+      // Choosing a root turns the drawer to Inspect, which hides the meetings
+      // this root just changed. Ask for them back once that has happened.
+      setTimeout(() => window.dispatchEvent(new CustomEvent("viz:context-request")), 0);
     },
     [payload, onRootSelect],
   );

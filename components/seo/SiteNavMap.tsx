@@ -16,7 +16,7 @@ import { PRIMARY_NAV, GALLERY_NAV, navHref } from "@/lib/seo/siteNav";
  * a link a reader may also click is not worth the trade here.
  *
  * Rendered by `app/[locale]/layout.tsx` outside `.site-footer`, deliberately:
- * `.mhome-active .site-footer { display: none }` hides the footer on the
+ * `.locale-shell:has(.mhome) .site-footer { display: none }` hides the footer on the
  * immersive home, which is precisely the page whose links matter most.
  */
 export async function SiteNavMap({ locale }: { locale: string }) {

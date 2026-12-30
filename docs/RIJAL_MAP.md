@@ -1,0 +1,218 @@
+# Narrator data (علم الرجال)
+
+The narrator map at `/{locale}/rijal` is built and tested on invented data. It is switched off, unlisted and never indexed. This page says how to bring in a real dataset.
+
+## Rules the code keeps
+
+- Every fact keeps the source's own wording and where it came from.
+- Narrators are never merged, and links are never resolved, by name.
+- Nothing computes, colours or orders by a grade.
+- A path found through teacher and student links is labelled as that, never as an isnad.
+
+## Modes
+
+`RIJAL_DATA_MODE` is read on every request:
+
+| Value | Reads |
+|---|---|
+| unset, or anything else | nothing: the page and the API answer "not found" |
+| `fixture` | `tests/fixtures/rijal/bundle.json` (invented) |
+| `static` | `data/rijal/local/bundle.json` (ignored by git) |
+| `export` | `data/rijal/local/export/` (ignored by git), the narrator pipeline's own files, read by `lib/rijal/exportRepository.ts` |
+
+All are forced off when `VERCEL_ENV` is `production`. The page is a soft 404 (HTTP 200 with `noindex`), like every other missing page under `[locale]`; the API returns a real 404.
+
+The bundle is read once per process, so restart the server after a new import.
+
+```bash
+RIJAL_DATA_MODE=fixture npm run dev
+RIJAL_DATA_MODE=fixture npx playwright test tests/e2e/rijal.spec.ts --project=chromium
+```
+
+Without the variable, that spec checks only that the feature stays hidden.
+
+## The pipeline's export
+
+The real data comes from a separate pipeline that reads the books. Its export is `graph.json`, `places.json`, `index.json` and 2,048 detail files, too large for one bundle, so `export` mode reads it directly and nothing below about mapping applies. Copy `export/` and `review-people.tsv` into `data/rijal/local/`, replace all files together, and restart. `export/sources.json` gives the books their names; without it the codes are shown.
+
+- The pipeline joined mentions to people by name. The page says so, and marks the records the pipeline doubts.
+- A link is ordered by the number of books that state it. It is drawn dashed when one book states it and `how` shows the person was matched by name alone (`name`, `fuller`, `usual`, `fame`).
+- A link the years rule out is listed last with a warning, and no path uses it.
+- The pipeline's own ordering of verdicts (`step`) is not read.
+- The licences are not settled. `next.config.ts` keeps this folder out of every build; do not commit, deploy or publish any of it.
+
+## The day the data arrives
+
+1. Put the files in `data/rijal/local/`. They must be UTF-8; the importer refuses anything else. Export a database to CSV or NDJSON first. Do not commit any of it.
+2. Look at each file. Nothing is written:
+   ```bash
+   npm run data:rijal -- --inspect data/rijal/local/narrators.csv
+   ```
+   For a list inside a JSON file add `--records-path data.rows`.
+3. Answer from what you see:
+   - Which column is the id? It must be unique.
+   - Which values mean "missing"? «غير معروف» may be a critic's own statement, so check before treating it as blank.
+   - Do the teacher and student columns hold ids or names? Names cannot be used; every one would be reported as `dangling-link`.
+   - Which book does each opinion come from? Is there a critic, a volume and a page?
+   - Are there chains taken from hadith texts, or only teacher and student lists?
+   - In a chain, who is written first?
+4. Find the licence of every source. Leave it `null` if none is stated.
+5. Write `mapping.json`. Start from `tests/fixtures/rijal/source/mapping.json`.
+6. Check each line of the mapping against the source, then set `"confirmed": true` by hand.
+7. Import:
+   ```bash
+   npm run data:rijal -- --mapping data/rijal/local/mapping.json --out data/rijal/local/bundle.json
+   ```
+8. Read the report, also saved as `bundle.report.json`. Explain every excluded row before going on.
+9. Run `RIJAL_DATA_MODE=static npm run dev` and compare at least 20 narrators with the source.
+10. Before any release, a specialist in hadith should review the mapping, the Arabic wording and a sample of narrators. Release also needs a decision on hosting: there is no public mode yet.
+
+## Mapping reference
+
+| Key | Meaning |
+|---|---|
+| `confirmed` | Must be `true`. Only a person sets it. |
+| `dataset` | `id` (a-z, 0-9, `-`), `title`, `version`, `synthetic` |
+| `sources[]` | `id`, `title`, optional `author` and `edition`, `licence` or `null` |
+| `schemes[]` | Ṭabaqāt schemes: `id`, `label`, `classes[]` of `{ordinal, label}` |
+| `files[]` | One entry per file, below |
+
+Each file:
+
+| Key | Meaning |
+|---|---|
+| `path` | Relative to the mapping file |
+| `format` | `csv`, `tsv`, `json` or `ndjson`; taken from the extension if left out |
+| `recordsPath` | Dotted path to the list inside a JSON file |
+| `entity` | `narrator`, `opinion`, `link`, `chain` or `chain-member` |
+| `id` | The id column. Required for `narrator` and `chain`, optional for `opinion` |
+| `defaultSource` | Source for rows that do not name one |
+| `missing` | Values that mean "not stated". An empty cell always does |
+| `listSeparators` | For list cells. `"json"` reads `[1, 2]`; anything else is a separator. Default `["json"]` |
+| `order` | Chains only: `teacher-first` or `student-first` |
+| `fields` | Column name to `{ "to": target, ... }` |
+
+Nested JSON objects are named with dots, such as `death.year`. A list of objects inside a record is not read; export it as its own file.
+
+Targets:
+
+| Entity | Targets |
+|---|---|
+| `narrator` | `name.full`, `name.kunya`, `name.laqab`, `name.nasab`, `name.nisba`, `name.shuhra`, `name.variant`, `birth`, `death`, `place`, `tabaqa`, `note`, `opinion`, `teachers`, `students` |
+| `opinion` | `narratorId`, `text`, `critic` |
+| `link` | `teacherId`, `studentId`, `count` |
+| `chain` | `order` (list of ids), `gaps` (JSON list of `{"index", "text"}`) |
+| `chain-member` | `chainId`, `position`, `narratorId`, `gap` (a break stated after this member) |
+| any | `source` (a source id or title), `locator` (volume, page), `ignore` |
+
+Field options:
+
+- `source`: the source of this column, when it differs from the rest of the row. The row's `locator` is then left out, because it is a place in the other book.
+- `via`: the source that quotes `source`.
+- `tabaqa` needs `scheme`, and `values` such as `{"الأولى": 1}`. A value that is not listed is kept and shown, but has no place in the order.
+- `note` needs `topic`.
+- `opinion` on a narrator file takes `critic` and `kind`. Use `"kind": "rank"` for a source's own rank column. On an `opinion` file, `kind` goes on the `text` column.
+
+A gap's `index` counts from 0 in the order the source writes: `0` is between the first and second person. Record a gap only when the source states it.
+
+In a `chain-member` file, `position` must count up by one from 0 or 1. A chain with a missing number is left out, because it would otherwise join two people the source keeps apart.
+
+## Journeys
+
+`/rijal/journey` shows one life in 3D. The page knows nothing about where the data came from: it reads files in the shape set out in `lib/rijal/journey.ts`.
+
+| File | Holds |
+|---|---|
+| `world.json` | Every mapped town, and a light for each person recorded there |
+| `people.json` | Everyone who can be travelled with, the best known first |
+| `aliases.json` | Old id to new id, for people the pipeline has since joined to another record. The API answers an old id with the new journey |
+| `at-<n>.json` | Who is recorded in place `n` of `world.json`, what each did there, and the words that say so |
+| `<person id>.json` | One journey: its stops, who was met at each, and the source's words |
+
+In `export` mode they are read from `data/rijal/local/journeys` (git-ignored), in `fixture` mode from `tests/fixtures/rijal/journeys` (invented people), and in production not at all. To use another database, write these kinds of file from it; no page code has to change.
+
+What the page may claim:
+
+- `year` is filled only when the source gives the year. Otherwise the page says "no later than", from the earliest recorded death among teachers met there, or says nothing.
+- `placeStated` is false when the source has two people meet but does not say where. Such a meeting never dates a stop.
+- Every `quote` is copied word for word. The builder stops if it cannot find one in the source.
+- `leg` is the likely road from the gazetteer, not a recorded route, and the page says so.
+- People are lights and emblems, never figures or faces.
+- Town models are patterns, except for the features the histories describe (`look`).
+
+- `leg.how`, `leg.with` (who was on the road with him) and `leg.sky` (hour, weather, season) are filled only from the source's words, which are always given in `leg.words`. They are rare. Everything else about hour and weather is atmosphere.
+- `leg.guess` means that no road is claimed: none is known, the words name another starting point or none, or both places stand in one plain list, which does not say which came first. Such a leg has no `via`.
+
+- `died` of someone met is the record's own unhedged year when it lies in the range the books give. When the range ends later, `diedBy` holds its last year, and "no later than" goes by that one.
+- `yearOpen` marks a birth or death stop whose year the source leaves in doubt (the words differ, or are only approximate such as "about the year", or the year of the life is only the end of a range). The page must not fill in the year of the life there.
+
+The first journey is planned by hand, the rest are made by rules. The plan holds words of the sources, so it is in `data/rijal/local/first-journey.json`, never in the repository; the builder stops without it:
+
+```bash
+python3 scripts/rijal/build-journey.py <pipeline export> <places.geojson> data/rijal/local/journeys
+python3 scripts/rijal/build-people.py <pipeline export> data/rijal/local/journeys
+```
+
+The second takes about a minute and a half. It writes into a temporary folder beside the journeys and then swaps the whole folder in, so a running page never reads half a file, and `places` and the `at-<n>` files always belong together. To change places without a gap, run both builders on a new folder and swap that in. It keeps the journey made by hand and adds only what is known of its roads. Run it after every run of the first.
+
+Both builders put the map's places right first, with `scripts/rijal/places-fixed.tsv` (read by `gazetteer.py`). It holds place names and reasons only, and only what the narrator map itself still has wrong. A place is left off when it cannot be placed for certain, or shown under the name the books use. A build stops when a row names a place that is no longer on the map. For names that two places share, a person is lit there only if the evidence fits the one shown.
+
+Young people read these pages, so `scripts/rijal/harsh.py` holds back quotes that insult or curse a person or a group, or tell of cruelty in detail. A held quote is never changed or shortened. The stop uses another quote if it has one, or is left out; a life with fewer than three places left is left out too. Sober reports of a death, a battle or a prison stay. What was held is listed with the reason in `data/rijal/local/held-quotes.tsv` for a person to look over. To hold more, add lines of the words and a reason, separated by a tab, to `held-quotes-extra.tsv` beside it. Summaries (`about`) that are hard reading are written as `null` in both languages, and the page then shows nothing. The patterns themselves hold words of the sources, so they are in `data/rijal/local/harsh-patterns.tsv`, never in the repository; both builders stop if that file is missing.
+
+The journeys and `export/` must come from the same build of the pipeline, or links from a journey to a full record break. After a new build: make the journeys in a new folder first (ids that are gone are found by comparing with the `export/` still in place), then swap both folders in together.
+
+The rules of `build-people.py`, all of which leave a thing out when in doubt:
+
+- **Place.** The words must name the place. Names that the gazetteer puts at another place of the same name are not used (the list is at the top of the script). A region is left out when a town in it is told. Hedged words ("it is said") and denials are left out.
+- **Kind.** A birth, death or burial needs a word that says so. There is one birth and one death; the record's own statement decides between two.
+- **Year.** From the record, or read from the quoted words. When the words leave out the hundreds, they are supplied only if his life leaves one possible century; a single digit is never completed. A year the words contradict, or call approximate, is dropped. One year for a list of places belongs to the setting out, so only the first place has it.
+- **Death.** The record's own unhedged year when it lies in the range the books give, else the latest of the range.
+- **Birth.** A birth that the same record speaks against (an office held as a child, a teacher who died before it, an age that does not fit) is left out.
+- **Order.** By year, and between years by the telling. Words that say "in his youth", "at the end of his life", "returned", or that he settled where he died, move a stop. For the first century, well-known battles and reigns named in the words are used for the order only, never shown as a year.
+- **Visits.** Words of a last, second or return visit are never joined with those of the first.
+- **Road.** The manner must stand in the clause that reaches the place. If the words name another mapped starting point, it becomes a stop; if it is not mapped, the leg is a guess.
+- **Met.** The name must fit one alone among his known teachers and students, not be part of a longer name, and both must have been alive. A bare kunya is never enough. The part of the words with the name must speak of that place. Someone told of at two stops is counted at one.
+
+`map-person-places.jsonl` holds many more places, but its words are shortened and respelled for matching. They are not quotations, so no stop is made from them.
+
+The order of undated stops stays the weakest part: a telling is not always in order. The page must go on marking them as undated. Check a random sample by hand after any change to the rules.
+
+The land in `public/rijal/world` holds no narrator data. `scripts/rijal/make-world.sh` makes it with Blender from the open sources listed in `public/rijal/world/CREDITS.md`; the download names it expects are at the top of `relief_prep.py`. A new journey needs a closer sheet for each of its towns; without one the page shows the whole map's detail there.
+
+## Report codes
+
+Left out of the bundle:
+
+| Code | Meaning |
+|---|---|
+| `missing-id`, `duplicate-id` | No id, or an id already used; the first record is kept |
+| `no-provenance` | No known source for the record, or a title that two sources share |
+| `dangling-link`, `dangling-opinion`, `dangling-chain` | Refers to a narrator who is not in the data. For a chain, also a member who is missing or not identified |
+| `self-link` | Someone listed as their own teacher |
+| `empty-text` | An opinion with no words |
+| `ragged-row` | More or fewer cells than the header |
+| `unreadable-value` | One value that could not be read, such as a broken list |
+
+Kept, but worth a look:
+
+| Code | Meaning |
+|---|---|
+| `one-sided-link` | Only the teacher's or only the student's record states it |
+| `mutual-link` | Each is recorded as the other's teacher |
+| `count-conflict` | Two different counts for one link; neither is shown |
+| `licence-missing` | A source with no licence |
+| `opinion-without-critic` | Shown as «لم يُذكر القائل» |
+| `tabaqa-unmapped` | A class with no ordinal in the mapping |
+| `homonyms` | Different narrators with one name |
+| `unmapped-column` | A column the mapping does not mention; map it or use `ignore` |
+
+## Changing the test data
+
+Edit `tests/fixtures/rijal/source/`, keep every name and quotation plainly invented, then run:
+
+```bash
+npm run data:rijal -- --mapping tests/fixtures/rijal/source/mapping.json --out tests/fixtures/rijal/bundle.json
+rm tests/fixtures/rijal/bundle.report.json
+```
+
+A unit test fails if the committed bundle is not exactly what the importer writes.

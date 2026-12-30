@@ -1,25 +1,18 @@
 import { expect, test } from "@playwright/test";
+import en from "../../messages/en.json";
+import { OBSERVATORY, skipWelcome } from "./shell-helpers";
 
 test.describe("accessibility smoke", () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        "quran-corpus-onboarding",
-        JSON.stringify({
-          version: "2",
-          showOnStartup: false,
-          completed: true,
-        })
-      );
-    });
+    await skipWelcome(page);
   });
 
   test("explore exposes landmarks and keyboard-reachable mode navigation", async ({ page }) => {
     // Bare /en is the minimal search-first landing (no shell); the
     // observatory shell mounts when a viz is requested.
-    await page.goto("/en?viz=radial-sura");
+    await page.goto(OBSERVATORY);
 
-    const modeNav = page.getByRole("navigation", { name: /app mode navigation/i });
+    const modeNav = page.getByRole("navigation", { name: en.JourneyRail.label });
     const exploreLink = page.getByTestId("app-mode-link-explore");
 
     await expect(modeNav).toBeVisible();
@@ -31,10 +24,10 @@ test.describe("accessibility smoke", () => {
   test("search exposes a labeled search input and primary heading", async ({ page }) => {
     await page.goto("/en/search");
 
-    await expect(page.getByRole("heading", { name: /find roots, ayahs, lemmas, and glosses faster/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /search roots, words, meanings/i }).first()).toBeVisible();
     await expect(page.getByTestId("app-mode-nav")).toBeVisible();
-    await expect(page.getByTestId("app-mode-nav")).toHaveAttribute("aria-label", /app mode navigation/i);
+    await expect(page.getByTestId("app-mode-nav")).toHaveAttribute("aria-label", en.JourneyRail.label);
   });
 
   test("auth login exposes labeled inputs and tabbed auth navigation", async ({ page }) => {

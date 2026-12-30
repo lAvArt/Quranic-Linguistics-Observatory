@@ -1,33 +1,22 @@
 /**
- * Corpus Cache - IndexedDB wrapper for storing and retrieving corpus data
- * Provides persistent caching for the full Quran corpus (~77,000 tokens)
+ * IndexedDB store for ayah records fetched from Quran.com.
+ *
+ * The corpus tokens are not kept here: they come from one immutable file that
+ * the browser cache and the service worker already hold.
  */
 
 const DB_NAME = 'quran-corpus-cache';
-const DB_VERSION = 2; // Incremented for verses store
-const STORE_TOKENS = 'tokens';
+const DB_VERSION = 3; // 3: the token store is gone
+const OLD_STORE_TOKENS = 'tokens';
 const STORE_VERSES = 'verses';
 const STORE_METADATA = 'metadata';
-/**
- * Metadata key describing a FULL-corpus load. Only the full-corpus loader may
- * write this key; partial loads (e.g. a single embedded surah) must write
- * PARTIAL_CORPUS_METADATA_KEY instead, so a partial write can never satisfy a
- * full-corpus cache check.
- */
-export const CORPUS_METADATA_KEY = 'corpus';
-/** Metadata key describing a partial (per-surah) load, e.g. from /embed. */
-export const PARTIAL_CORPUS_METADATA_KEY = 'corpus:partial';
 const CACHE_POLICY_METADATA_KEY = 'cache-policy';
 
-export const QURAN_COM_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const CORPUS_CACHE_POLICY_VERSION = 1;
 
 export interface CacheMetadata {
     key: string;
     lastUpdated: number;
-    tokenCount?: number;
-    hasMorphology?: boolean;
-    morphologyVersion?: string;
     cachePolicyVersion?: number;
     migrationAppliedAt?: number;
 }
@@ -48,33 +37,45 @@ class CorpusCache {
         if (this.db) return this.db;
         if (this.initPromise) return this.initPromise;
 
-        console.log('[CorpusCache] Initializing IndexedDB...');
-
         this.initPromise = new Promise((resolve, reject) => {
             const request = indexedDB.open(DB_NAME, DB_VERSION);
 
             request.onerror = () => {
                 console.error('[CorpusCache] Failed to open database:', request.error);
+                this.initPromise = null;
                 reject(request.error);
             };
 
+            // A tab still running the previous release holds the old version
+            // open, and the upgrade waits until it closes. Callers must not
+            // wait with it: they can fetch the ayah instead. The rejected
+            // promise stays, because a second open would queue behind this one
+            // and fire no event at all until that tab closes. When it does,
+            // onsuccess below still runs and later calls use the database.
+            request.onblocked = () => {
+                reject(new Error('IndexedDB upgrade is blocked by another tab'));
+            };
+
             request.onsuccess = () => {
-                console.log('[CorpusCache] Database opened successfully');
-                this.db = request.result;
-                resolve(this.db);
+                const db = request.result;
+                // Let a newer release upgrade while this tab stays open.
+                db.onversionchange = () => {
+                    db.close();
+                    if (this.db === db) {
+                        this.db = null;
+                        this.initPromise = null;
+                    }
+                };
+                this.db = db;
+                resolve(db);
             };
 
             request.onupgradeneeded = (event) => {
-                console.log('[CorpusCache] Upgrading database schema...');
                 const db = (event.target as IDBOpenDBRequest).result;
 
-                // Store for tokens (keyed by surah:ayah:position)
-                if (!db.objectStoreNames.contains(STORE_TOKENS)) {
-                    const tokenStore = db.createObjectStore(STORE_TOKENS, { keyPath: 'id' });
-                    tokenStore.createIndex('by_sura', 'sura', { unique: false });
-                    tokenStore.createIndex('by_root', 'root', { unique: false });
-                    tokenStore.createIndex('by_lemma', 'lemma', { unique: false });
-                    tokenStore.createIndex('by_pos', 'pos', { unique: false });
+                // Gives a returning visitor back the space the corpus took.
+                if (db.objectStoreNames.contains(OLD_STORE_TOKENS)) {
+                    db.deleteObjectStore(OLD_STORE_TOKENS);
                 }
 
                 // Store for full verses (keyed by surah:ayah)
@@ -93,21 +94,6 @@ class CorpusCache {
         return this.initPromise;
     }
 
-    async storeTokens(tokens: unknown[]): Promise<void> {
-        const db = await this.init();
-        const tx = db.transaction(STORE_TOKENS, 'readwrite');
-        const store = tx.objectStore(STORE_TOKENS);
-
-        for (const token of tokens) {
-            store.put(token);
-        }
-
-        return new Promise((resolve, reject) => {
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-        });
-    }
-
     async storeVerses(verses: unknown[]): Promise<void> {
         const db = await this.init();
         const tx = db.transaction(STORE_VERSES, 'readwrite');
@@ -120,44 +106,6 @@ class CorpusCache {
         return new Promise((resolve, reject) => {
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
-        });
-    }
-
-    async getTokensBySura(suraId: number): Promise<unknown[]> {
-        const db = await this.init();
-        const tx = db.transaction(STORE_TOKENS, 'readonly');
-        const store = tx.objectStore(STORE_TOKENS);
-        const index = store.index('by_sura');
-
-        return new Promise((resolve, reject) => {
-            const request = index.getAll(suraId);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-    }
-
-    async getTokensByRoot(root: string): Promise<unknown[]> {
-        const db = await this.init();
-        const tx = db.transaction(STORE_TOKENS, 'readonly');
-        const store = tx.objectStore(STORE_TOKENS);
-        const index = store.index('by_root');
-
-        return new Promise((resolve, reject) => {
-            const request = index.getAll(root);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-    }
-
-    async getAllTokens(): Promise<unknown[]> {
-        const db = await this.init();
-        const tx = db.transaction(STORE_TOKENS, 'readonly');
-        const store = tx.objectStore(STORE_TOKENS);
-
-        return new Promise((resolve, reject) => {
-            const request = store.getAll();
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
         });
     }
 
@@ -181,18 +129,6 @@ class CorpusCache {
 
         return new Promise((resolve, reject) => {
             const request = index.getAll(suraId);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-    }
-
-    async getTokenCount(): Promise<number> {
-        const db = await this.init();
-        const tx = db.transaction(STORE_TOKENS, 'readonly');
-        const store = tx.objectStore(STORE_TOKENS);
-
-        return new Promise((resolve, reject) => {
-            const request = store.count();
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
         });
@@ -223,19 +159,10 @@ class CorpusCache {
         });
     }
 
-    isMetadataExpired(metadata: CacheMetadata | null, maxAgeMs = QURAN_COM_CACHE_TTL_MS): boolean {
-        if (!metadata || typeof metadata.lastUpdated !== 'number') return true;
-        return Date.now() - metadata.lastUpdated > maxAgeMs;
-    }
-
     async clearCorpusData(): Promise<void> {
         const db = await this.init();
-        const tx = db.transaction([STORE_TOKENS, STORE_VERSES, STORE_METADATA], 'readwrite');
-        tx.objectStore(STORE_TOKENS).clear();
+        const tx = db.transaction(STORE_VERSES, 'readwrite');
         tx.objectStore(STORE_VERSES).clear();
-        // Both metadata records describe the (now cleared) token store.
-        tx.objectStore(STORE_METADATA).delete(CORPUS_METADATA_KEY);
-        tx.objectStore(STORE_METADATA).delete(PARTIAL_CORPUS_METADATA_KEY);
 
         return new Promise((resolve, reject) => {
             tx.oncomplete = () => resolve();
@@ -262,8 +189,7 @@ class CorpusCache {
 
     async clearAll(): Promise<void> {
         const db = await this.init();
-        const tx = db.transaction([STORE_TOKENS, STORE_VERSES, STORE_METADATA], 'readwrite');
-        tx.objectStore(STORE_TOKENS).clear();
+        const tx = db.transaction([STORE_VERSES, STORE_METADATA], 'readwrite');
         tx.objectStore(STORE_VERSES).clear();
         tx.objectStore(STORE_METADATA).clear();
 

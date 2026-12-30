@@ -61,11 +61,11 @@ export const MISSIONS: MissionConfig[] = [
     intent: "inspect-verse",
     titleKey: "intents.inspectVerse.title",
     descriptionKey: "intents.inspectVerse.description",
-    vizMode: "radial-sura",
+    vizMode: "dependency-tree",
     preset: { surahId: 1 },
     tasks: [
       { id: "select-token", titleKey: "tasks.selectWord" },
-      { id: "search", titleKey: "tasks.searchGrammar" },
+      { id: "search", titleKey: "tasks.searchWord" },
       { id: "switch-viz", titleKey: "tasks.switchViz" },
     ],
   },

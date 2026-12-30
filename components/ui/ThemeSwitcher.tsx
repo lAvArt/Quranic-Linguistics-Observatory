@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import Icon from "@/components/ui/Icon";
 
 interface ThemeSwitcherProps {
     theme: "light" | "dark";
@@ -11,24 +12,24 @@ export default function ThemeSwitcher({ theme, onThemeChange }: ThemeSwitcherPro
     const t = useTranslations('VisualizationSwitcher'); // Reusing existing translations for simplicity
 
     return (
-        <div className="header-button-group">
+        <div className="ui-segment">
             <button
                 type="button"
-                className={`control-pill-btn ${theme === "light" ? "active" : ""}`}
                 onClick={() => onThemeChange("light")}
+                aria-label={t('lightTheme')}
                 title={t('lightTheme')}
                 aria-pressed={theme === "light"}
             >
-                {"\u2600"}
+                <Icon name="sun" size={18} />
             </button>
             <button
                 type="button"
-                className={`control-pill-btn ${theme === "dark" ? "active" : ""}`}
                 onClick={() => onThemeChange("dark")}
+                aria-label={t('darkTheme')}
                 title={t('darkTheme')}
                 aria-pressed={theme === "dark"}
             >
-                {"\u263E"}
+                <Icon name="moon" size={18} />
             </button>
         </div>
     );

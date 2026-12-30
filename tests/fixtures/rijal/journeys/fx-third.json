@@ -1,0 +1,199 @@
+{
+ "id": "fx-third",
+ "ar": "مسافر ثالث",
+ "en": "Third Traveller",
+ "born": 130,
+ "died": 195,
+ "about": {
+  "ar": "شخص مختلق.",
+  "en": "An invented person."
+ },
+ "stops": [
+  {
+   "place": "fx-a",
+   "look": "citadel",
+   "year": 130,
+   "kind": "born",
+   "title": null,
+   "text": {
+    "ar": "وصف مختلق.",
+    "en": null
+   },
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-21"
+    }
+   ],
+   "people": [],
+   "leg": null
+  },
+  {
+   "place": "fx-c",
+   "look": "round",
+   "year": null,
+   "kind": "visited",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "خرج مع أبيه ليلا إلى مدينة ج، نص مختلق",
+     "entry": "fx-v01-22"
+    }
+   ],
+   "people": [
+    {
+     "id": "fx-4",
+     "ar": "فلان الرابع",
+     "en": "Fourth Person",
+     "died": 168,
+     "diedBy": 171,
+     "home": null,
+     "relation": "teacher",
+     "placeStated": true,
+     "quote": {
+      "ar": "نص مختلق للاختبار",
+      "entry": "fx-v01-26"
+     },
+     "about": {
+      "ar": null,
+      "en": null
+     },
+     "towns": []
+    }
+   ],
+   "leg": {
+    "km": 720,
+    "line": [
+     3000,
+     650,
+     2850,
+     700,
+     2700,
+     760,
+     2500,
+     820,
+     2380,
+     900
+    ],
+    "via": [
+     [
+      0.45,
+      "fx-b"
+     ]
+    ],
+    "words": {
+     "ar": "خرج مع أبيه ليلا إلى مدينة ج، نص مختلق",
+     "entry": "fx-v01-22"
+    },
+    "with": {
+     "ar": "خرج مع أبيه ليلا إلى مدينة ج، نص مختلق",
+     "entry": "fx-v01-22"
+    },
+    "sky": [
+     "night"
+    ]
+   }
+  },
+  {
+   "place": "fx-c",
+   "look": "round",
+   "year": 170,
+   "kind": "taught",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-23"
+    }
+   ],
+   "people": [
+    {
+     "id": "fx-second",
+     "ar": "مسافرة ثانية",
+     "en": "Second Traveller",
+     "died": 200,
+     "home": "fx-b",
+     "relation": "student",
+     "placeStated": true,
+     "quote": {
+      "ar": "نص مختلق للاختبار",
+      "entry": "fx-v01-23"
+     },
+     "about": {
+      "ar": null,
+      "en": null
+     },
+     "towns": [
+      "fx-a",
+      "fx-b"
+     ]
+    }
+   ],
+   "leg": {
+    "km": 0,
+    "line": []
+   }
+  },
+  {
+   "place": "fx-b",
+   "look": "town",
+   "year": null,
+   "kind": "imprisoned",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "ركب البحر إلى مدينة ب، نص مختلق",
+     "entry": "fx-v01-24"
+    }
+   ],
+   "people": [],
+   "leg": {
+    "km": 330,
+    "line": [
+     2380,
+     900,
+     2520,
+     790,
+     2700,
+     760
+    ],
+    "guess": true,
+    "how": "sea",
+    "words": {
+     "ar": "ركب البحر إلى مدينة ب، نص مختلق",
+     "entry": "fx-v01-24"
+    }
+   }
+  },
+  {
+   "place": "fx-a",
+   "look": "citadel",
+   "year": null,
+   "kind": "died",
+   "title": null,
+   "text": null,
+   "quotes": [
+    {
+     "ar": "نص مختلق للاختبار",
+     "entry": "fx-v01-25"
+    }
+   ],
+   "people": [],
+   "leg": {
+    "km": 300,
+    "line": [
+     2700,
+     760,
+     2850,
+     700,
+     3000,
+     650
+    ]
+   },
+   "yearOpen": true
+  }
+ ]
+}

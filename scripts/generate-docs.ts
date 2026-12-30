@@ -3,7 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { EXPERIENCE_VERSION } from '../lib/config/version';
 
-const BASE = 'http://localhost:3000';
+const BASE = process.env.DOCS_BASE_URL ?? 'http://localhost:3000';
 
 // The search-first landing (MinimalHome) is now the default at `/`. It is the
 // real first impression, so it leads the README as the hero image. The full
@@ -75,14 +75,17 @@ const VIZ_TARGETS = [
         vizMode: 'dependency-tree',
         switcherLabel: 'Dependency',
         filename: 'dependency-tree.png',
-        alt: 'Ayah Dependency Graph'
+        alt: 'Words of an Ayah',
+        extraParams: '&ayah=7'
     },
     {
         id: 'SANKEY_FLOW',
         vizMode: 'sankey-flow',
         switcherLabel: 'Sankey Flow',
         filename: 'sankey-flow.png',
-        alt: 'Root Flow Sankey'
+        alt: 'Forms of a Root',
+        // Without a root this view is only a list to choose from.
+        extraParams: '&root=%D8%B9%D9%84%D9%85'
     },
     {
         id: 'CORPUS_ARCHITECTURE',

@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
 import type { CorpusToken } from "@/lib/schema/types";
 
 const h = vi.hoisted(() => ({
   loadFullCorpus: vi.fn(),
-  loadSurahContext: vi.fn(),
 }));
 
 vi.mock("@/lib/corpus/corpusLoader", () => ({
   loadFullCorpus: h.loadFullCorpus,
-  loadSurahContext: h.loadSurahContext,
 }));
 
 vi.mock("@/lib/analytics/events", () => ({
@@ -41,7 +39,6 @@ describe("useCorpusData full-corpus floor", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
-    h.loadSurahContext.mockResolvedValue([]);
   });
 
   it("reports 'fallback', not 'full', when the loaded token set is below the floor", async () => {
@@ -95,5 +92,17 @@ describe("useCorpusData full-corpus floor", () => {
     const { result } = renderHook(() => useCorpusData());
 
     await waitFor(() => expect(result.current.dataStatus).toBe("fallback"));
+  });
+
+  it("loads again on retry()", async () => {
+    h.loadFullCorpus.mockRejectedValueOnce(new Error("network down"));
+    const { result } = renderHook(() => useCorpusData());
+    await waitFor(() => expect(result.current.dataStatus).toBe("fallback"));
+
+    h.loadFullCorpus.mockResolvedValue(makeTokens(FULL_CORPUS_TOKEN_FLOOR));
+    act(() => result.current.retry());
+    expect(result.current.dataStatus).toBe("loading");
+    await waitFor(() => expect(result.current.dataStatus).toBe("full"));
+    expect(h.loadFullCorpus).toHaveBeenCalledTimes(2);
   });
 });

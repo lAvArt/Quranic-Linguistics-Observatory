@@ -34,7 +34,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
 import type { CorpusToken } from "@/lib/schema/types";
 import { useZoom } from "@/lib/hooks/useZoom";
-import { SURAH_NAMES } from "@/lib/data/surahData";
+import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
+import { ayahFocusId } from "@/lib/viz/focusId";
 import { getAyah } from "@/lib/corpus/corpusLoader";
 import { findRootIndex, loadConcordance, rootKey, type ConcordancePayload } from "@/lib/corpus/concordanceClient";
 import { VizExplainerDialog, HelpIcon } from "@/components/ui/VizExplainerDialog";
@@ -328,8 +329,8 @@ export default function CorpusArchitectureMap({
   }, [model, size.w, size.h, modeKey, fitContent]);
 
   /* ── labels, placed once the view settles ── */
-  const surahName = useCallback((n: number) => (isArabicLocale ? `${SURAH_NAMES[n]?.arabic ?? n} ${fmt(n)}` : `${n} ${SURAH_NAMES[n]?.name ?? ""}`), [isArabicLocale, fmt]);
-  const surahShort = useCallback((n: number) => (isArabicLocale ? SURAH_NAMES[n]?.arabic ?? String(n) : SURAH_NAMES[n]?.name ?? String(n)), [isArabicLocale]);
+  const surahShort = useCallback((n: number) => surahDisplayName(n, locale), [locale]);
+  const surahName = useCallback((n: number) => (isArabicLocale ? `${surahShort(n)} ${fmt(n)}` : `${n} ${surahShort(n)}`), [isArabicLocale, fmt, surahShort]);
   const selectedOccurrence = useMemo(() => {
     if (!occurrenceMode || focusedSura == null || focusedAyah == null) return null;
     return occurrences.get(focusedSura)?.some((o) => o.ayah === focusedAyah) ? { sura: focusedSura, ayah: focusedAyah } : null;
@@ -439,11 +440,11 @@ export default function CorpusArchitectureMap({
     (sura: number, ayah: number) => {
       const occ = occurrences.get(sura)?.find((o) => o.ayah === ayah);
       if (!occ) return null;
-      // Prefer the real token carrying the root; a synthesised id resolves as
-      // soon as that ayah streams in (useHomePageController).
+      // Prefer the real token carrying the root. The map's own data numbers
+      // words apart from the corpus, so its fallback names only the ayah.
       const key = activeRootKey ? rootKey(activeRootKey) : null;
       const tk = key ? tokensRef.current.find((x) => x.sura === sura && x.ayah === ayah && x.root && rootKey(x.root) === key) : undefined;
-      return tk?.id ?? `${sura}:${ayah}:${occ.word}`;
+      return tk?.id ?? ayahFocusId(sura, ayah);
     },
     [occurrences, activeRootKey],
   );
@@ -531,7 +532,9 @@ export default function CorpusArchitectureMap({
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>) => {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape" || !(focusedSurahId || internalSelectedRoot)) return;
+    // Handled here: the shell must not also clear the selection.
+    e.preventDefault();
     if (focusedSurahId) setFocusedSurahId(null);
     else if (internalSelectedRoot) {
       setInternalSelectedRoot(null);
@@ -887,7 +890,7 @@ export default function CorpusArchitectureMap({
                     {selectedRootInfo.root}
                   </div>
                   <div className="viz-tooltip-subtitle" style={{ fontSize: "0.8em", marginTop: 4 }}>
-                    {selectedRootInfo.surahId ? `${surahShort(selectedRootInfo.surahId)}${isArabicLocale ? "" : ` | ${SURAH_NAMES[selectedRootInfo.surahId]?.arabic ?? ""}`}` : ts("root")}
+                    {selectedRootInfo.surahId ? surahShort(selectedRootInfo.surahId) : ts("root")}
                   </div>
                   {selectedRootInfo.surahId != null && (
                     <div className="viz-tooltip-row" style={{ marginTop: 8 }}>

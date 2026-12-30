@@ -109,7 +109,7 @@ test.describe("visual regression — explore page", () => {
   test("explore header and controls", async ({ page }) => {
     await page.goto("/en");
     await waitForExploreReady(page);
-    const header = page.locator(".floating-header");
+    const header = page.locator(".site-header");
     await expect(header).toHaveScreenshot("explore-header.png", SCREENSHOT_OPTS);
   });
 });
@@ -173,7 +173,7 @@ test.describe("visual regression — mobile chrome (mobile only)", () => {
     await page.goto("/en");
     await waitForExploreReady(page);
 
-    await expect(page.getByTestId("mobile-viz-bar")).toBeVisible();
+    await expect(page.getByTestId("bottom-tab-bar")).toBeVisible();
     await expect(page).toHaveScreenshot("mobile-explore-full.png", FULL_PAGE);
   });
 
@@ -181,7 +181,7 @@ test.describe("visual regression — mobile chrome (mobile only)", () => {
     await page.goto("/en");
     await waitForExploreReady(page);
 
-    await page.getByTestId("topbar-mobile-search-trigger").click();
+    await page.getByTestId("tab-search").click();
     await expect(page.getByTestId("mobile-search-overlay")).toBeVisible();
     await page.waitForTimeout(300);
 
@@ -193,7 +193,7 @@ test.describe("visual regression — mobile chrome (mobile only)", () => {
     await page.goto("/en");
     await waitForExploreReady(page);
 
-    await page.getByTestId("topbar-mobile-search-trigger").click();
+    await page.getByTestId("tab-search").click();
     const overlay = page.getByTestId("mobile-search-overlay");
     await expect(overlay).toBeVisible();
 
@@ -234,7 +234,7 @@ test.describe("visual regression — mobile chrome (mobile only)", () => {
     await waitForExploreReady(page);
 
     // Open search → open tools → search should close
-    await page.getByTestId("topbar-mobile-search-trigger").click();
+    await page.getByTestId("tab-search").click();
     await expect(page.getByTestId("mobile-search-overlay")).toBeVisible();
 
     await page.getByTestId("mobile-viz-bar-tools").click({ force: true });
@@ -257,7 +257,7 @@ test.describe("visual regression — search workspace", () => {
   test("search workspace initial state", async ({ page }) => {
     await page.goto("/en/search");
     await expect(
-      page.getByRole("heading", { name: /find roots, ayahs, lemmas, and glosses faster/i }),
+      page.getByRole("heading", { name: /search the quran/i }),
     ).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(500);
 
