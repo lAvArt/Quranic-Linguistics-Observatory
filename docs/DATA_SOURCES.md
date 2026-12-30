@@ -62,13 +62,13 @@ The copyright notices of both sources are inside the file, under `source.notice`
 
 ### al-ʿAskarī, al-Furūq al-lughawiyya (ed. Salīm, Dār al-ʿIlm wa-l-Thaqāfa)
 
-- What: differences between near-synonyms; pp. 29-314 read from the scan into entries with
+- What: differences between near-synonyms; the author's preface and first chapter (pp. 21-28,
+  `front.jsonl`) and pp. 29-314 read from the scan into entries with
   each term, its root, its sense and every Quran quotation
 - How: `tools/lexicon/FURUQ_READING_SPEC.md` (reading), `check_furuq_reading.py` (against two
   OpenITI copies the reader never saw, and the canonical text), `second_look_furuq.py` (blind
   second look wherever the copies disagree with the reading), `build_furuq.py` (one file)
-- Not read: the editor's and author's introductions with the first chapter (before p. 29), and
-  the index (from p. 315)
+- Not read: the modern editor's introduction (pp. 1-20) and the index (from p. 315)
 - Vowel marks inside Quran quotations are not evidence of the print: they are too faint in
   the scan to be read everywhere
 - Not published: the edition's rights and the OpenITI licence (CC BY-NC-SA 4.0) are open, so

@@ -1,0 +1,33 @@
+# Pairs settled by looking at the texts, for join_people.py. They go before every other answer:
+# "same" is applied though the years differ, "different" also keeps the scores and the known
+# links from uniting the two. Entry or person ids; the reason in the last column.
+same	abunuaym_sahaba-v03-p1670-2	ibnhibban_thiqat-v03-709	Ibn Abi Sarh: Ibn Hibban alone has 59, the others 36
+same	badrtalic-v01-p142	daw-v02-914	Ibn al-Muqri of Zabid: al-Daw' has 837 too; 807 is the year of a pilgrimage
+same	dibaj-v01-p377	siyar-v18-274	al-Baji, d. 474; 494 in the Dibaj is a slip
+same	tarikhislam-v08-363-2	baghdad-v11-p35	al-Shaybani of Nishapur, told twice in Tarikh al-Islam, under 370 and 372
+same	tk-212	ibnadi-v01-71	Abu Shayba, judge of Wasit; 169, but 152 in the Khulasa
+same	tk-2516	ansab-v03-p562-3	Sulayman b. Ziyad al-Hadrami, d. 117; 216 in the Lubab is a century out
+same	tarikhislam-v10-184-2	siyar-v18-151	the vizier Za'im al-Mulk
+different	siyar-v18-151	tarikhislam-v10-111-2	the vizier, and the jurist al-Dahhan al-Marwazi
+different	siyar-v18-151	naysabur-v00-1306	the same two
+different	siyar-v18-151	hanafiyya-v01-995	the same two
+different	wafi-v21-p22-2	tarikhislam-v10-111-2	the same two
+different	wafi-v21-p22-2	naysabur-v00-1306	the same two
+different	wafi-v21-p22-2	hanafiyya-v01-995	the same two
+same	tarikhislam-v10-111-2	hanafiyya-v01-995	al-Dahhan al-Marwazi
+same	hanafiyya-v01-995	naysabur-v00-1306	al-Dahhan al-Marwazi
+same	durar-v00-1949	wafi-v16-p124	the emir Shaykhu al-Saqi
+different	durar-v00-1949	badrtalic-v02-p236	the emir, and the sultan al-Nasir Muhammad b. Qalawun
+different	durar-v00-1949	durar-v05-1731	the same two
+different	wafi-v16-p124	badrtalic-v02-p236	the same two
+different	wafi-v16-p124	durar-v05-1731	the same two
+same	dimashq-v68-p72-4	siyar-v17-196	the poet Sari' al-Dila'
+different	siyar-v17-196	tarikhislam-v09-470	the poet, and the hafiz al-Ardastani
+different	siyar-v17-196	shaficiyya-v00-335	the same two
+different	dimashq-v68-p72-4	tarikhislam-v09-470	the same two
+different	dimashq-v68-p72-4	shaficiyya-v00-335	the same two
+same	tarikhislam-v09-470	shaficiyya-v00-335	al-Ardastani
+different	rijalbukhari-v02-1072	tk-5049	al-Tanafisi, and al-Shafi'i
+same	rijalbukhari-v02-1072	tk-5440	Muhammad b. Ubayd al-Tanafisi
+different	madarik-v04-p171	tk-7178	Harmala's life under a heading that begins with Yunus b. Abd al-A'la
+same	madarik-v04-p171	tk-1166	Harmala b. Yahya

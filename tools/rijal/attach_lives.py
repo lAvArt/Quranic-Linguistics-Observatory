@@ -56,11 +56,24 @@ def same_fact(k: str, a: dict, b: dict) -> bool:
     return f(a, w) == f(b, w)
 
 
+def owners(people: list[dict]) -> dict[str, str]:
+    """Entry or id -> the person it belongs to."""
+    return {i: p["id"] for p in people for i in [p["id"], *p["also"], *(e for e, _ in p["entries"]), *([p["siyar"]] if p["siyar"] else [])]}
+
+
+def others(life: dict, of: dict[str, str]) -> set[str]:
+    """People other than the one of this life whose entries it cites. The life was then read
+    while two records stood as one man, and may tell of either: it is not used, and
+    make_life_batches.py --again has both read anew."""
+    said = [life.get("birth"), life.get("death"), *(x for k in LISTS for x in life.get(k) or [])]
+    return {of[x["src"]] for x in said if x and x.get("src") in of} - {of.get(life["id"])}
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     people = load("map-people.jsonl")
     at = {p["id"]: p for p in people}
-    of = {i: p["id"] for p in people for i in [p["id"], *p["also"], *(e for e, _ in p["entries"])]}
+    of = owners(people)
     by_siyar = {p["siyar"]: p["id"] for p in people if p["siyar"]}
     lives: dict[str, dict] = {}
     mixed: dict[str, str] = {}
@@ -97,6 +110,9 @@ def main() -> None:
             p = of.get(r["id"])
             if not p:
                 n["life without a person"] += 1
+                continue
+            if others(r, of):
+                n["read as one with somebody else, not used"] += 1
                 continue
             if str(r.get("notes") or "").startswith("two people"):
                 # his texts, or one book's entry, tell of two men; the reader kept to one
