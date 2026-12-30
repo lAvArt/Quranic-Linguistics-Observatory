@@ -271,8 +271,8 @@ rare words both texts share, death years, nisbas, kunyas, titles such as شها�
 A pair stays open if somebody else fits almost as well; the reader's answers (next
 section) come last.
 
-422,874 entries become 171,282 people (`persons.jsonl`): 12,840 with a person of the
-backbone, 46,317 new ones in two or more books, 112,125 in one book only. 281,956 entries
+422,874 entries become 171,127 people (`persons.jsonl`): 12,840 with a person of the
+backbone, 46,299 new ones in two or more books, 111,988 in one book only. 282,100 entries
 stand with another. Every entry says how it got there: `backbone`, `companions`,
 `joined`, `read` (the reader's answer), `line` (five or more fathers in common),
 `name` (a mention placed by its name alone) or `alone`. All joins are tier B. The id is the backbone's, or else the first of his
@@ -283,7 +283,7 @@ entries; any id used before still leads to him through `entries` and `also`.
 | every known link hidden, then compared | 118,289 joined pairs, 99.65 % right; 88.2 % of the 133,686 true pairs found |
 | unlinked people, death years held back | within 2 years: 86.5 % at score 5–6, 88.0 % at 6–8, 92.4 % at 8+ |
 | the same, died after 700 AH | 95.7 % |
-| people with an entry whose father contradicts most of the others (`check_mixed.py`) | 432 of 52,483 (0.8 %) |
+| people with an entry whose father contradicts most of the others (`check_mixed.py`) | 492 of 52,482 (0.9 %); of the last 60, the first 14 were looked at: all famous men whose books write the father differently |
 | one critic on one man, quoted in two books that only joining brought together | same side in 96.1 % (books linked before: 96.0 %) |
 
 Most years that differ in the second test are books disagreeing about one man, so it
@@ -307,7 +307,7 @@ understates the joins. Rules that came from famous men who were in pieces, or mi
   الفرج المبارك"); there the kunya goes. Early books know some fathers by it alone, so
   there it stays: dropping it everywhere made the relations worse.
 
-Still weak: about one true pair in eight is missed by the script, so 171,282 is not a
+Still weak: about one true pair in eight is missed by the script, so 171,127 is not a
 count of people. If a book lists a man twice, its two entries can block everyone else.
 Letting such pairs stop blocking was tried and dropped: 2 of 22 new joins read were
 wrong. `persons-open.tsv` holds what was left open.
@@ -316,7 +316,7 @@ wrong. `persons-open.tsv` holds what was left open.
 
 Where the evidence of `join_people.py` was not enough, a model (Fable, then Opus 5.6)
 read both texts and said same, different or unsure (`PAIRS_SPEC.md`,
-`make_pair_batches.py`, `score_pairs.py`). Seven rounds (`p` to `v`), 46,251 answers. Pairs with a known
+`make_pair_batches.py`, `score_pairs.py`). Eight rounds (`p` to `w`), 46,438 answers. Pairs with a known
 answer were hidden among the questions:
 
 | Hidden pairs | Fable | Opus |
@@ -334,6 +334,21 @@ else against them (`line`) were one in 31.6 % of 2,245. `join_people.py` applies
 last and refuses a "same" that would unite two people whom Tahdhib al-Kamal lists apart, a man
 and a woman, two death years more than 12 years apart, or two entries of one book with
 different years. The answers are kept in `pairs/answers.jsonl`, so nothing is read twice.
+
+**Pairs settled by looking** are in `tools/rijal/checked_pairs.tsv`, each with its reason and no
+book text. They go before every other rule: "same" joins in spite of the years (al-Baji died in
+474, one book has 494), "different" keeps apart in every round. Add a line there when a
+wrong join or a man in two pieces turns up.
+
+**Facts that had come to the wrong man (2026-12-30).** Lives are read per person and point at
+entries. When a later join parted two records that had counted as one at the time of reading,
+the facts stayed with the first and cited the other's entry: 1,014 facts on 179 people.
+Round `w` (`make_pair_batches.py --round w --lives`) asked about these pairs: 149 the same,
+10 different, 3 unsure, and all 30 hidden pairs right. So nearly all were one man whom the join had
+split. The rest are kept apart, and `attach_lives.py` no longer uses a life that cites
+another person's entry (22 lives); `make_life_batches.py --again` packs those people for a new
+reading (batch `y0001`, 16 people). Left are 8 facts on 3 people that cite an entry which
+belongs to nobody; the names agree.
 
 ### Teachers and students in running text
 
@@ -362,9 +377,9 @@ should read these files, those of the next sections, and nothing before them:
 
 | File | Content |
 | --- | --- |
-| `map-people.jsonl` | 171,424 people: name to print, kunyas, nisbas, trades, bynames, born, died, all years given, entries, ids in the sources, number of teachers, students and critics |
-| `map-relations.jsonl` | 275,367 teacher → student pairs between 76,583 people, with the rule, the isnad count and every source; 82,466 are stated in three books or more |
-| `map-verdicts.jsonl` | 45,070 pairs of critic and person, for 21,712 people (4,863 with three critics or more); each wording with the books that quote it. All 55 critics are people of the map themselves |
+| `map-people.jsonl` | 171,269 people: name to print, kunyas, nisbas, trades, bynames, born, died, all years given, entries, ids in the sources, number of teachers, students and critics |
+| `map-relations.jsonl` | 275,317 teacher → student pairs between 76,552 people, with the rule, the isnad count and every source; 82,502 are stated in three books or more |
+| `map-verdicts.jsonl` | 45,061 pairs of critic and person, for 21,707 people (4,862 with three critics or more); each wording with the books that quote it. All 55 critics are people of the map themselves |
 
 171 people carry `unnamed`: the cut of a book left a sentence where the name should
 be ("في شعبان"). Do not show them.
@@ -378,10 +393,10 @@ relations could not have happened, 3.0 % where a year came only by joining: thes
 carry `dates: false`. `attach_lives.py` judges all relations once more with every year known, births
 included: a teacher who died before his student was born is impossible (`false`), or
 unknown (`null`) if it is only by a year or two, which is how far books differ. That makes
-1,164 impossible, 134,281 possible and 139,922 unknown. 659 pairs point both ways (`mutual`): peers did hear from each other, but some
+1,154 impossible, 134,185 possible and 139,978 unknown. 659 pairs point both ways (`mutual`): peers did hear from each other, but some
 are wrong names, so treat them as open. A direction that rests on one name in one book is
 dropped if the opposite stands in two books, in a chain of the isnads, or is the only one
-the death years allow easily (1,363 dropped; about 50 of 55 read were wrong).
+the death years allow easily (1,364 dropped; about 50 of 55 read were wrong).
 
 A verdict is dropped if its critic is the man himself, died before he was ten, or died 70
 years or more before him (29 pairs, listed in `verdicts-dropped.tsv`): a quote about
@@ -460,15 +475,15 @@ Siyar already have facts, so they only got names and cards (`CARD_SPEC.md`,
 `make_card_batches.py`). `validate_life.py` drops every fact whose quote is not in the
 text; none had to be dropped so far. `attach_lives.py` writes `map-lives.jsonl`.
 
-State on 2026-12-29: 38,837 people have a life, each with an English name and a card:
-52,108 places, 10,861 offices, 26,070 kin, 16,437 meetings, 24,077 events, 7,873 works. Death
-years are within one year of the scripts' in 96.9 % of 13,696. How right the
+State on 2026-12-31: 38,773 people have a life, each with an English name and a card:
+52,046 places, 10,855 offices, 26,052 kin, 16,411 meetings, 24,065 events, 7,836 works. Death
+years are within one year of the scripts' in 96.9 % of 13,663. How right the
 lives are was measured on a random hundred, see below. Read are everyone in two books or
 more whose books tell enough, and of the people of one book the first hundred batches
 (m0643–m0742, 3,731 people, 2,578 of them with three relations or more). Unread are
 m0743–m1569, where only about 270 people have that many.
 
-2,039 people were read twice, mostly because joining brought two records together after the
+2,097 people were read twice, mostly because joining brought two records together after the
 batches were made. Their facts are pooled: a town counts once per relation (settled in Mecca
 and died in Mecca are two facts), an office once per town, and a birth or death with a year goes before one
 without. Up to 2026-12-28 the second of two facts about one town was dropped.

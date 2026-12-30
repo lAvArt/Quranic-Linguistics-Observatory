@@ -36,7 +36,7 @@ ancestors, or skip them). Two entries of one book are nearly always two people, 
 that takes much stronger evidence.
 
 What stays open goes to a reading model (make_pair_batches.py, PAIRS_SPEC.md),
-whose answers, pairs/answers.jsonl, are applied last: "same" joins two people
+whose answers, pairs/answers.jsonl, are applied last (checked_pairs.tsv, settled by hand, goes before them): "same" joins two people
 unless another answer, two backbone people or two years stand against it.
 Hidden test pairs among the questions say how far it can be trusted (score_pairs.py).
 
@@ -377,8 +377,27 @@ def listed_in_both(a: Item, b: Item) -> bool:
     return g is not None and g <= 1 and weigh(a, b) >= SURE
 
 
+def checked() -> list[tuple[str, str, str]]:
+    """(verdict, a, b) of checked_pairs.tsv."""
+    lines = (Path(__file__).parent / "checked_pairs.tsv").read_text(encoding="utf-8").splitlines()
+    return [tuple(l.split("\t")[:3]) for l in lines if l and not l.startswith("#")]
+
+
+APART: dict[str, set[str]] = defaultdict(set)
+for _v, _a, _b in checked():
+    if _v == "different":
+        APART[_a].add(_b)
+        APART[_b].add(_a)
+
+
+def kept_apart(a: Item, b: Item) -> bool:
+    return any(not APART[i].isdisjoint({*b.ids, b.person}) for i in (*a.ids, a.person) if i in APART)
+
+
 def possible(a: Item, b: Item, years: bool = True) -> bool:
     """Could they be one person at all?"""
+    if kept_apart(a, b):
+        return False
     if a.female != b.female or a.person and b.person and a.person != b.person and not listed_in_both(a, b):
         return False
     if years:
@@ -705,6 +724,8 @@ def truth_links(rows: list[tuple]) -> dict[str, str]:
     f = D / "pairs" / "answers.jsonl"
     denied = {(r["a"], r["b"]) for r in load("pairs/answers.jsonl") if r["v"] == "different"} if f.exists() else set()
 
+    denied |= {(a, b) for v, a, b in checked() if v == "different"}
+
     def doubtful(l: dict) -> bool:
         r, (c, kun, nis, _) = row.get(l["id"]), base.get(l["person"], ((), (), (), ()))
         if (l["id"], l["person"]) in denied or (l["person"], l["id"]) in denied:
@@ -733,9 +754,7 @@ def truth_links(rows: list[tuple]) -> dict[str, str]:
 def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
     """Join what the reading model found to be one person."""
     f = D / "pairs" / "answers.jsonl"
-    if not f.exists():
-        return people
-    said = load("pairs/answers.jsonl")
+    said = load("pairs/answers.jsonl") if f.exists() else []
     at = {i: n for n, x in enumerate(people) for i in {*x.ids, *x.also}}
     root = list(range(len(people)))
 
@@ -745,9 +764,11 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
             i = root[i]
         return i
     against: dict[int, set[int]] = defaultdict(set)
-    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely", "dates", "died", "line", "spelt") or r["v"] == "different")]
+    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely", "dates", "died", "line", "spelt", "life") or r["v"] == "different")]
     n = Counter()
-    for v, a, b in asked:
+    sure = [(v, at[a], at[b]) for v, a, b in checked() if a in at and b in at]
+    certain = {(min(a, b), max(a, b)) for v, a, b in sure if v == "same" and a != b}
+    for v, a, b in asked + [x for x in sure if x[0] == "different"]:
         if v == "different":
             n["different, yet joined by score" if a == b else "different"] += 1
             if a != b:
@@ -755,7 +776,7 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
                 against[b].add(a)
     same = sorted({(min(a, b), max(a, b)) for v, a, b in asked if v == "same" and a != b},
                   key=lambda p: (-len(people[p[0]].books | people[p[1]].books), p))
-    for a, b in same:
+    for a, b in sorted(certain) + [p for p in same if p not in certain]:
         i, j = find(a), find(b)
         if i == j:
             n["same (already one by way of a third)"] += 1
@@ -765,6 +786,10 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
         no = ("two people of Tahdhib al-Kamal" if "backbone tk" in x.books & y.books else "man and woman" if x.female != y.female
               else "another answer" if any(find(k) == j for k in against[i]) else "years" if g is not None and g > 12
               else "one book, two years" if x.books & y.books and g is not None and g > 1 else None)
+        if (a, b) in certain:
+            no = "checked, but kept apart" if kept_apart(x, y) else None
+        elif not no and kept_apart(x, y):
+            no = "kept apart by a check"
         if no:
             n["same, not applied: " + no] += 1
             continue

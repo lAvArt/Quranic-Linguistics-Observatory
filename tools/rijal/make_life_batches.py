@@ -8,11 +8,13 @@ Whoever has a life already (map-lives.jsonl) is left out, so after joining has m
 people the batches can be made anew: m0001 … (l0001 … was the first round).
 `--long` packs the best-known 600 whose text was cut short, with the opening and
 the end of two long tellings: x0001 …
+`--again` packs only people whose life attach_lives.py had to leave out because it was read
+while two records stood as one man, and those other records: y0001 … It touches no other batch.
 
 Output: .rijal-sources/derived/life/batches/m0001.jsonl …  {id, name, died, texts}
 
 Usage:
-    python -X utf8 tools/rijal/make_life_batches.py [--long]
+    python -X utf8 tools/rijal/make_life_batches.py [--long | --again]
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from attach_lives import others, owners  # noqa: E402
 from split_works import SUPPORT  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -48,12 +51,16 @@ def main() -> None:
             r = json.loads(l)
             t = re.sub(r"<[^>]{1,40}>", " ", r["text"])
             text[r["id"]] = re.sub(r"[ \t]+", " ", t).strip()
-    long = "--long" in sys.argv
+    long, again = "--long" in sys.argv, "--again" in sys.argv
     lives = {json.loads(l)["person"] for l in (D / "map-lives.jsonl").open(encoding="utf-8")}
+    if again:
+        of = owners([json.loads(l) for l in (D / "map-people.jsonl").open(encoding="utf-8")])
+        read = [json.loads(l) for f in (D / "life" / "verified").glob("*.jsonl") for l in f.open(encoding="utf-8")]
+        wanted = {p for r in read if r["id"] in of and (o := others(r, of)) for p in (of[r["id"]], *o)}
     todo = []
     for l in (D / "map-people.jsonl").open(encoding="utf-8"):
         p = json.loads(l)
-        if p["siyar"] or not long and p["id"] in lives:
+        if p["siyar"] or not long and p["id"] in lives or again and p["id"] not in wanted:
             continue
         es = [(min(len(text[e]), 1500) * (1 + TELLS.get(e.split("-")[0], 1)), e) for e, _ in p["entries"] if e in text]
         es.sort(reverse=True)
@@ -66,7 +73,7 @@ def main() -> None:
             if len(text[es[0][1]]) <= CUT:
                 continue
             use = [(e, 6500) for _, e in es[:2]]
-        elif TELLS.get(es[0][1].split("-")[0], 1) < 2 and p["books"] < 3:
+        elif not again and TELLS.get(es[0][1].split("-")[0], 1) < 2 and p["books"] < 3:
             continue  # only a critic's line or two about him
         todo.append((p["books"] * 3 + min(p["teachers"] + p["students"], 150) / 10,
                      {"id": p["id"], "name": p["name"], "died": p["died"], "texts": [
@@ -84,7 +91,7 @@ def main() -> None:
         cur.append((r, b))
         size += n
     batches.append(cur)
-    letter = "x" if long else "m"
+    letter = "x" if long else "y" if again else "m"
     for f in OUT.glob(f"{letter}*.jsonl"):
         if not (D / "life" / "extracted" / f.name).exists():
             f.unlink()

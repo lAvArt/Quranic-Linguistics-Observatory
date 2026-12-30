@@ -20,10 +20,13 @@ who died in one year and whose fathers fit (`died`), or whose lines share the fi
 names and little speaks against (`line`), or who share name, father, kunya, nisba and the
 year of death while a further ancestor is spelt differently (`spelt`).
 
+`--round w --lives` asks only about people whose life tells what an entry of somebody else
+says (`life`): the two stood as one man when the life was read, and a later joining parted them.
+
 Output: .rijal-sources/derived/pairs/batches/p0001.jsonl …  {k, a, b}
 
 Usage:
-    python -X utf8 tools/rijal/make_pair_batches.py [--hard | --round q]
+    python -X utf8 tools/rijal/make_pair_batches.py [--hard | --round q [--lives]]
 """
 
 from __future__ import annotations
@@ -134,6 +137,17 @@ def spelt(people: dict) -> list[tuple[str, str]]:
     return sorted(out)
 
 
+def lives_apart(of: dict[str, str]) -> list[tuple[str, str]]:
+    """People of whom one's life cites an entry of the other."""
+    out = set()
+    for r in load("map-lives.jsonl"):
+        for x in [r["birth"], r["death"], *(x for k in ("places", "offices", "kin", "met", "events", "works") for x in r[k])]:
+            other = of.get((x or {}).get("src"))
+            if other and other != r["person"]:
+                out.add((min(r["person"], other), max(r["person"], other)))
+    return sorted(out)
+
+
 def hard(people: dict, entry: dict, show, rng: random.Random) -> None:
     chain = {p["id"]: p["chain"] for p in load("persons.jsonl")}
     alike = defaultdict(list)
@@ -213,13 +227,17 @@ def main() -> None:
         for r in load("pairs/answers.jsonl"):
             a, b = of.get(r["a"], r["a"]), of.get(r["b"], r["b"])
             seen.add((min(a, b), max(a, b)))
-    for l in (D / "persons-open.tsv").read_text(encoding="utf-8").splitlines():
+    only_lives = "--lives" in sys.argv
+    if only_lives:
+        of |= {p["siyar"]: p["id"] for p in people.values() if p["siyar"]}
+        rows = [{"kind": "life", "score": 0.0, "a": a, "b": b} for a, b in lives_apart(of) if (a, b) not in seen]
+    for l in (D / "persons-open.tsv").read_text(encoding="utf-8").splitlines() if not only_lives else ():
         c = l.split("\t")
         a, b = of.get(c[2]), of.get(c[3])
         if c[0] in ("rival", "likely") and a and b and a != b and (min(a, b), max(a, b)) not in seen:
             seen.add((min(a, b), max(a, b)))
             rows.append({"kind": c[0], "score": float(c[1]), "a": a, "b": b})
-    if letter != "p":
+    if letter != "p" and not only_lives:
         for kind, pairs in (("dates", same_birth(people)), ("died", same_death(people)), ("line", same_line(people)), ("spelt", spelt(people))):
             for a, b in pairs:
                 if (a, b) not in seen:
@@ -247,6 +265,7 @@ def main() -> None:
             if l["grade"] in ("dated", "name"):
                 grade[l["id"]] = l["person"]
     controls = []
+    few = max(len(rows) // 20, 15)  # of each kind
     linked = [p for p in people.values() if p["tk"] and p["books"] >= 2]
     rng.shuffle(linked)
     for p in linked:
@@ -254,7 +273,7 @@ def main() -> None:
         if len(es) >= 2 and len(p["name"].split()) < 9:
             e = rng.choice(es)
             controls.append(({"a": show(p["id"], [e]), "b": show(p["id"], None, e)}, {"kind": "control", "answer": "same", "a": e, "b": p["id"]}))
-        if len(controls) >= len(rows) // 20:
+        if len(controls) >= few:
             break
     by = defaultdict(list)
     for p in people.values():
@@ -264,7 +283,7 @@ def main() -> None:
                 by[w[0], w[1].split(" ")[0] if not w[1].startswith("عبد ") else " ".join(w[1].split()[:2])].append(p["id"])
     twins = [(x, y) for v in by.values() for i, x in enumerate(v) for y in v[i + 1:]]
     rng.shuffle(twins)
-    for x, y in twins[: len(rows) // 20]:
+    for x, y in twins[:few]:
         e = [e for e, _ in people[x]["entries"] if e in entry]
         controls.append(({"a": show(x, [rng.choice(e)]) if e else show(x), "b": show(y)}, {"kind": "control", "answer": "different", "a": x, "b": y}))
 
