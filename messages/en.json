@@ -737,6 +737,13 @@
             "clickToFocusSurah": "Click to focus surah and highlight"
         }
     },
+    "RootDifferences": {
+        "title": "How it differs from similar words",
+        "openRoot": "Open the root of {word}",
+        "fullText": "Full passage, p. {page}",
+        "showAll": "Show all {count}",
+        "source": "Abu Hilal al-Askari (d. after 395 AH), al-Furuq al-lughawiyya, ed. M. I. Salim. The Arabic is quoted as printed."
+    },
     "MorphologyInspector": {
         "emptyState": {
             "hover": "Hover over a node to see quick details.",

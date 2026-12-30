@@ -301,6 +301,16 @@ onboarding localStorage `quran-corpus-onboarding`.
   `VizExplainer.{mode}.*` in `messages/en.json` / `ar.json`; how-to-read step keys listed
   in `lib/vizExplainers.ts`. Interaction hints must say "hover **or tap**" (touch).
 
+## Differences between near-synonyms (local only)
+
+When a word or root is in focus, the inspector shows what al-ʿAskarī says sets it apart from its
+near-synonyms: `components/lexicon/RootDifferences.tsx`, asked from
+`/api/lexicon/differences/[root]`, read by `lib/lexicon/differences.ts` from
+`.lexicon-cache/furuq/` (git-ignored; made by `tools/lexicon/build_furuq.py`). The book may not be
+published yet (`docs/DATA_SOURCES.md`), so in production the route answers 404 and the page does not
+ask. `next dev` shows it when the files are there; a local build needs `NEXT_PUBLIC_LEXICON_LOCAL=1`.
+The build never traces `.lexicon-cache/` (`next.config.ts`). The tests use invented text.
+
 ## Cognitive-load ladder (2026-07-18)
 
 Search-to-graph escalation is deliberately staged; keep new features on a rung:
@@ -517,10 +527,6 @@ Known, deliberately deferred (next iterations):
   root form (plain alif) — both sites land on their search page for non-citation
   forms; if lookups miss for hamza-family roots (امن vs أمن), consider mapping to
   citation orthography before linking.
-- Sankey on mobile now renders (post portal-fix) but pins to the top of the
-  scroll area under the rail/status chrome (`preserveAspectRatio="xMidYMin"` +
-  no initial vertical fit) — needs a chrome-aware initial centering like the
-  other vizzes. Dependency-tree mobile still leaves dead space above the tree.
 - Mobile leftovers (2026-07-24 pass): the Ayah quick-filter placeholder still clips
   ("Ayah (e.g") at 390px; surah-distribution chart renders small with dead space on
   mobile (needs a viz-level responsive margin pass). (The 900 vs 980px breakpoint
@@ -528,9 +534,8 @@ Known, deliberately deferred (next iterations):
 - **Mobile audit 2026-09-28** — `docs/MOBILE-AUDIT.md`: corpus load (search index
   built three times per page load; 7-day cache expiry; sequential Supabase pages),
   the rings on touch, the sheets and swipes, colours from the old design. Its
-  "Still open" list carries on from here: Sankey top pinning, dependency-tree
-  clipping, radial slightly wider than 390px, corpus-dependent modes sparse on a
-  first visit.
+  "Still open" list carries on from here: corpus-dependent modes sparse on a first
+  visit.
 - **Fit-to-view on phones**: `getVisibleArea` / `fitBoundsToView` ignore a floating
   panel wider than 60% of the canvas (an overlay sheet, not a column — fitting
   beside it pushed the rings to x≈78) and count the intro chip as top chrome.

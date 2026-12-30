@@ -8,6 +8,7 @@ import type { CorpusToken } from "@/lib/schema/types";
 import { posTagKey } from "@/lib/corpus/posLabel";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import Icon from "@/components/ui/Icon";
+import RootDifferences from "@/components/lexicon/RootDifferences";
 
 interface MorphologyInspectorProps {
     token: CorpusToken | null;
@@ -500,6 +501,9 @@ export default function MorphologyInspector({
                     )}
                 </div>
             ) : null}
+
+            {/* ── HOW IT DIFFERS FROM NEAR-SYNONYMS (local only, lib/lexicon) ── */}
+            {mode === "focus" && token.root ? <RootDifferences root={token.root} onRootSelect={onRootSelect} /> : null}
 
             {/* ── SURAH DISTRIBUTION LIST ── */}
             {rootDistribution ? (

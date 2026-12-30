@@ -15,9 +15,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/corpus/*": ["./public/data/corpus.*.json"],
   },
-  // Narrator data without a settled licence sits here on some machines. A build must never carry it.
+  // Narrator data and book text without a settled licence sit here on some machines. A build must never carry it.
   outputFileTracingExcludes: {
-    "/*": ["./data/rijal/**"],
+    "/*": ["./data/rijal/**", "./.lexicon-cache/**"],
   },
   async redirects() {
     // One canonical host. The project answered on three (the legacy
