@@ -22,6 +22,34 @@ This project combines canonical linguistic data, runtime verse APIs, and normali
 - Usage in repo: chapter, verse, translation, and word-level text retrieval through `lib/api/quranApi.ts`
 - Role: runtime display and enrichment source, not the internal UI contract
 
+## Canonical Quran Text for Checking Quotations
+
+### Tanzil
+
+- Website: <https://tanzil.net/>
+- Usage: quotations of the Quran found in books are compared with it word by word, and
+  printed references with the verse the words stand in (`tools/lexicon/quran_canonical.py`)
+- Editions: Simple (Ḥafṣ, modern spelling) for the comparison, Uthmani to accept a word
+  spelled as in the mushaf
+- Where: `.lexicon-cache/tanzil/`, fetched with `--fetch`; not committed and not shipped
+- Terms: the text may not be changed, and an app that shows it must name Tanzil and link to it
+
+## Lexical Books (local work only)
+
+### al-ʿAskarī, al-Furūq al-lughawiyya (ed. Salīm, Dār al-ʿIlm wa-l-Thaqāfa)
+
+- What: differences between near-synonyms; pp. 29-314 read from the scan into entries with
+  each term, its root, its sense and every Quran quotation
+- How: `tools/lexicon/FURUQ_READING_SPEC.md` (reading), `check_furuq_reading.py` (against two
+  OpenITI copies the reader never saw, and the canonical text), `second_look_furuq.py` (blind
+  second look wherever the copies disagree with the reading), `build_furuq.py` (one file)
+- Not read: the editor's and author's introductions with the first chapter (before p. 29), and
+  the index (from p. 315)
+- Vowel marks inside Quran quotations are not evidence of the print: they are too faint in
+  the scan to be read everywhere
+- Not published: the edition's rights and the OpenITI licence (CC BY-NC-SA 4.0) are open, so
+  no text of the book is in this repository or on the site
+
 ## Storage and Derivatives
 
 Normalized corpus data is stored in Supabase/PostgreSQL and provisioned through `supabase/migrations/`.

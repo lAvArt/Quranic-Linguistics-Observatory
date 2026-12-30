@@ -32,12 +32,27 @@ BOOKS = {
 }
 
 
+def ink_box(page: fitz.Page, margin: float = 10.0) -> fitz.Rect:
+    """The part of a scanned page that carries print, plus a margin, in points."""
+    pix = page.get_pixmap(dpi=36, colorspace=fitz.csGRAY)
+    w, h, data = pix.width, pix.height, pix.samples
+    rows = [y for y in range(h) if min(data[y * pix.stride:y * pix.stride + w]) < 128]
+    cols = [x for x in range(w) if min(data[x:h * pix.stride:pix.stride]) < 128]
+    if not rows or not cols:
+        return page.rect
+    k = 72 / 36
+    box = fitz.Rect(cols[0] * k, rows[0] * k, (cols[-1] + 1) * k, (rows[-1] + 1) * k)
+    return (box + (-margin, -margin, margin, margin)) & page.rect
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--pdf", required=True, help="jabal | furuq | path")
     ap.add_argument("--pages", required=True)
     ap.add_argument("--dpi", type=int, default=150)
     ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--trim", action="store_true",
+                    help="cut the empty margins of a scan, so small vowel marks stay legible")
     args = ap.parse_args()
 
     pdf = BOOKS.get(args.pdf, Path(args.pdf))
@@ -49,7 +64,9 @@ def main() -> None:
         path = out / f"p{page_no:04d}.png"
         if path.exists():
             continue
-        doc[page_no - 1].get_pixmap(dpi=args.dpi, colorspace=fitz.csGRAY).save(str(path))
+        page = doc[page_no - 1]
+        clip = ink_box(page) if args.trim else None
+        page.get_pixmap(dpi=args.dpi, colorspace=fitz.csGRAY, clip=clip).save(str(path))
         n += 1
     print(f"{n} page(s) rendered -> {out}")
 
