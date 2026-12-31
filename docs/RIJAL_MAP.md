@@ -222,11 +222,11 @@ What the models of the great buildings add to the paper ones, and on what ground
 | `mosque` | al-Madina from 91, Basra, Kufa, Fustat and others | Only that it stood; four towers at the corners in al-Madina | Walled court, hall of arches on columns, flat roof. No dome, no towers but those recorded |
 | `temple` | Damascus and Alexandria before the mosque | A walled temple ground | Bare walls and gates |
 | `umayyad` | Damascus from 96 | Court with porticoes, three long aisles crossed by a higher nave with the dome | Lead roofs, windows, doors. No towers, no mosaics |
-| `esplanade`, `rock`, `aqsa` | Jerusalem | An octagon under a dome (72); a mosque at the south (96) | Four doors, windows, a gilded dome; the hall of al-Aqsa as three plain roofs, no dome |
+| `esplanade`, `rock`, `aqsa` | Jerusalem | An octagon under a dome (72); a mosque at the south (96) | Four doors, windows, a gilded dome; the hall of al-Aqsa as three plain roofs, no dome, its arcade to the north, towards the Rock |
 | `palace`, `dome-green` | Baghdad, Wasit | Brick, a green dome | The great arch of its front |
 | `dome-plain` | Marw, the chamber in al-Madina | A dome | Its colour |
 | `towered`, `spiral` | Samarra | Wall with round towers, the winding tower | Halls on plain piers |
-| `aisles`, `minaret4` | Cordoba and the west | Eleven aisles (Cordoba only), square towers | The same hall stands in the other towns; no lantern on any tower |
+| `aisles`, `minaret4` | Cordoba; the towers also in Seville, Fez and Marrakesh | Eleven aisles (Cordoba only), square towers | The other three have the common `mosque`, its hall to the south; no lantern on any tower |
 | `minaret3` | Qayrawan | Three stages | No dome |
 | `pharos` | Alexandria | Square, then eight-sided, then round | |
 | `porch`, `porch-marble` | Makka, markets | Porticoes (26), with columns of marble (169) | Low piers before 169. The Kaaba and its court are as they were |
