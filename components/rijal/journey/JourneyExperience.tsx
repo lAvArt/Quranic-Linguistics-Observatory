@@ -14,7 +14,7 @@ import Challenge, { type ChallengeHandle } from "./Challenge";
 import Chooser from "./Chooser";
 import Dive from "./Dive";
 import { journeyFile, MissingFile, readTrail, saveTrail, type Before } from "./files";
-import { BACK, INFO, MINUS, PLUS, REALMS, WHOLE } from "./icons";
+import { BACK, INFO, MINUS, PLUS, REALMS, RISE, STAND, WHOLE } from "./icons";
 import { AboutPanel, MarkPanel, PersonPanel, RoadPanel, StopPanel, type Person, type Telling } from "./Panels";
 import Passport from "./Passport";
 import PersonBar from "./PersonBar";
@@ -126,7 +126,9 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
   const lead = useRef<SVGSVGElement>(null);
   const asking = useRef<ChallengeHandle>(null);
   const kmText = useRef<HTMLSpanElement>(null);
-  const heard = useRef<Heard>({ year: setYear, passing: setPassing, travel: (km) => { if (kmText.current) kmText.current.textContent = km.toLocaleString("en"); }, town: () => {} });
+  /** The town is seen as a real place, from the air or from the ground. */
+  const [real, setReal] = useState<"air" | "ground" | null>(null);
+  const heard = useRef<Heard>({ year: setYear, passing: setPassing, real: setReal, travel: (km) => { if (kmText.current) kmText.current.textContent = km.toLocaleString("en"); }, town: () => {} });
   const onReady = useRef<(scene: JourneyScene) => void>(() => {});
   const picked = useRef<(label: Name) => void>(() => {});
   const onPick = useCallback((label: Name) => picked.current(label), []);
@@ -487,7 +489,7 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
 
   return (
     <main className={`jr ${className}${underWay ? "" : " jr-before"}${rich ? " jr-rich" : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <div className="jr-stage" aria-hidden={drawn !== "yes"}>
+      <div className="jr-stage" data-real={diving && real ? real : undefined} aria-hidden={drawn !== "yes"}>
         <canvas ref={canvas} tabIndex={-1} />
         <div className="jr-names" ref={names}>
           {drawn === "yes" && <Names labels={labels} onPick={onPick} />}
@@ -525,6 +527,10 @@ function Life({ className, lang, person: who, missing, invented, books, at: open
           {!diving && <button className="jr-icon" onClick={() => scene.current?.showWorld()} aria-label={say("whole")}>{WHOLE}</button>}
           {!diving && <button className="jr-icon" aria-pressed={realms} onClick={() => setRealms((on) => !on)} aria-label={say("realms.show")}>{REALMS}</button>}
         </div>
+      )}
+
+      {diving && real && drawn === "yes" && (
+        <button className="jr-side jr-stand" onClick={() => scene.current?.look(real === "air" ? "ground" : "air")}>{real === "air" ? STAND : RISE}{say(real === "air" ? "real.down" : "real.up")}</button>
       )}
 
       {realms && lands && !diving && underWay && panel.kind !== "challenge" && year !== null && (

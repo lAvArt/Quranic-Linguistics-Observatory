@@ -24,6 +24,11 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 
 .jr-stage, .jr-stage canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
 .jr-stage canvas { display: block; touch-action: none; outline: 0; }
+/* The town as a real place lies over the map. It is not touched until it is there. */
+.jr-stage .jr-real { pointer-events: none; }
+.jr-stage .jr-real-on { pointer-events: auto; cursor: grab; }
+.jr-stage .jr-real-on:active { cursor: grabbing; }
+.jr .jr-stand { position: absolute; z-index: 2; inset-inline-end: 66px; inset-block-start: calc(82px + env(safe-area-inset-top)); min-block-size: 46px; padding-inline: 14px 18px; font-size: 1.0625rem; color: var(--jr-ink); animation: jr-in .6s ease; }
 .jr-names { position: absolute; inset: 0; pointer-events: none; direction: ltr; }
 /* A name on the land is written on a slip of the same paper. */
 .jr .jr-label { --pin: 7px; position: absolute; inset-block-start: 0; left: 0; visibility: hidden; white-space: nowrap; padding: 1px 8px calc(var(--pin) + 2px); font-family: var(--jr-serif); font-size: var(--jr-s); line-height: 1.3; color: var(--jr-ink); will-change: transform; }

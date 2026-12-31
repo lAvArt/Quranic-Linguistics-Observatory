@@ -4,6 +4,7 @@ import { ASSUMED_LIFE, sceneYears, type Journey, type Look, type World } from "@
 import { AIR, dice, Falling, Ground, Hour, NOISE, Realms, Flock, weatherAlong, type Realm, type Weather } from "./atmosphere";
 import { CITIES, phaseOf } from "./cityplans";
 import { Painting } from "./painting";
+import type { RealDive } from "./real/dive";
 import { buildTown, clearTown, dress, loadPictures, readKit, type Pictures, type Kit, type Roofs } from "./towns";
 
 export interface Lettering { text: string; at: [number, number]; size: number; sea: boolean; bend?: number; turn?: number }
@@ -28,6 +29,8 @@ export interface SceneEvents {
   arriving?(t: number): void;
   /** The graphics card was taken away and is back, empty: the scene has to be built again. */
   restored?(): void;
+  /** The town dived into is seen as a real place, from the air or from the ground; null when it is the paper one. */
+  real?(view: "air" | "ground" | null): void;
   /** Even the smallest picture is too slow here. */
   tooSlow(): void;
 }
@@ -121,6 +124,9 @@ export class JourneyScene {
   private size = { w: 0, h: 0 };
   private passed: string | null = null;
   private yearWanted: number | null = null;
+  /** The town as a real place, on its own sheet over the map. While it covers the map, the map is not drawn. */
+  private real: RealDive | null = null;
+  private covered = false;
   private dived: { place: string; town: THREE.Group; year: number; spots: Map<string, { slot: number; on: number; want: number }>; order: string[]; shown: Set<string>; points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> } | null = null;
   private readonly sun = new THREE.DirectionalLight("#ffefdc", 3.3);
   private readonly shared = {
@@ -226,6 +232,7 @@ export class JourneyScene {
 
   dispose() {
     this.gone = true;
+    this.real?.dispose();
     for (const sheet of this.sheets) sheet.map.value.dispose();
     cancelAnimationFrame(this.frameId);
     cancelAnimationFrame(this.easing);
@@ -260,6 +267,7 @@ export class JourneyScene {
   setInset(bottom: number, side: number) {
     if (this.inset.bottom === bottom && this.inset.side === side) return;
     this.inset = { bottom, side };
+    this.real?.setInset(bottom, this.options.rtl ? -side : side);
     cancelAnimationFrame(this.easing);
     if (!this.setOut || this.options.still) { this.held = this.inset; this.aside(); } else {
       // The land makes way for what rises over it.
@@ -358,7 +366,7 @@ export class JourneyScene {
   dive(place: string, pins: Pin[], done: () => void = () => {}) {
     const at = this.spots.get(place);
     if (!at) return done();
-    const year = this.dived?.year ?? this.shared.uYear.value;
+    const year = this.dived?.year ?? this.shared.uYear.value, from0 = this.now().distance;
     this.leave();
     this.link(null);
     this.mark(null);
@@ -373,6 +381,7 @@ export class JourneyScene {
     points.renderOrder = 5;
     town.add(points);
     this.recall(false);
+    void this.enter(place, look, year, from0 > 12 ? 3000 : 2300);
     void this.furnish(town);
     this.dived = { place, town, year, spots: new Map(), order: [], shown: new Set(), points };
     this.pins(pins);
@@ -388,6 +397,41 @@ export class JourneyScene {
       done();
     });
   }
+
+  /** The same town as a real place, where the device can: it is fetched while the camera comes down, and shows through the wash. */
+  private async enter(place: string, look: Look, year: number, wait: number) {
+    const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData, stage = this.canvas.parentElement;
+    if (this.options.small || this.options.still || saving || !stage) return;
+    // The sheet stays bare until the real town comes through it.
+    const at = this.spots.get(place)!, province = this.world.places.find((p) => p.id === place)?.province ?? "", colour = () => { if (this.wet.back) this.wet.back = performance.now(); };
+    this.wet.back = performance.now() + 9000;
+    try {
+      const { RealDive } = await import("./real/dive");
+      if (this.gone || this.dived?.place !== place || this.real) return;
+      const real = this.real = new RealDive(stage, this.canvas.nextElementSibling, {
+        view: (view) => this.events.real?.(view),
+        covers: (on) => { this.covered = on; if (on) colour(); this.wake(); },
+        frame: () => { if (this.dived && this.real === real) { this.tendReal(real); if (this.covered) this.events.frame(this.placePins(new THREE.Vector3(), this.size.w, this.size.h, this.view(), this.options.rtl ? 0 : this.inset.side)); } },
+      });
+      real.setInset(this.inset.bottom, this.options.rtl ? -this.inset.side : this.inset.side);
+      const there = await real.enter({ place, year, province, look: look === "village" ? "village" : look === "open" ? "open" : "town", dry: (x, z) => this.painted.at((at.x + x) / WIDE + 0.5, (at.z + z) / DEEP + 0.5).water < 0.5 }, wait);
+      if (!there) colour();
+      if (!there && this.real === real) { real.dispose(); this.real = null; }
+    } catch (error) {
+      console.warn("[journey] real", error);
+      colour();
+      this.real?.dispose(); this.real = null; this.covered = false;
+      this.events.real?.(null);
+    }
+  }
+  /** The lamps of the paper town, on the roofs of the real one. */
+  private tendReal(real: RealDive) {
+    const { spots, town } = this.dived!, many = this.roofs(town).length, lit: [number, number][] = [];
+    for (const spot of spots.values()) lit.push([real.roof(spot.slot, many), spot.on]);
+    real.lamps(lit);
+  }
+  /** From the air to the ground at the edge of the town, or back. */
+  look(view: "air" | "ground") { this.real?.go(view); }
 
   /** Plaster, earth and leaves for a town, brought in while the camera comes down. */
   private async furnish(town: THREE.Group) {
@@ -525,6 +569,7 @@ export class JourneyScene {
   }
 
   zoom(by: number) {
+    if (this.real?.shown) return this.real.zoom(by);
     const pose = this.now();
     this.drift = false;
     this.fly({ ...pose, distance: THREE.MathUtils.clamp(pose.distance * by, this.controls.minDistance * 1.05, this.controls.maxDistance) }, 380);
@@ -1111,6 +1156,9 @@ export class JourneyScene {
     points.geometry.dispose();
     points.material.dispose();
     this.dived = null;
+    this.real?.leave();
+    this.real = null;
+    this.covered = false;
     this.yearWanted = null;
     this.controls.minDistance = 2.2;
     this.controls.maxDistance = 230;
@@ -1343,6 +1391,8 @@ export class JourneyScene {
       }
       if (town.visible !== shown) { town.visible = shown; this.shaded = NaN; }
     }
+    // Under a real town the map is not seen, and rests.
+    if (this.covered) return;
     this.renderer.setRenderTarget(this.picture);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
@@ -1365,6 +1415,7 @@ export class JourneyScene {
     this.pace = { frames: 0, spent: 0, long: 0, lost: 0 };
     if (each < 34) { this.slowed = false; return true; }
     // The birds and the materials go first, then the weather, then sharpness.
+    if (this.covered) return true;
     if (this.fine) {
       // One slow moment may be a town being built or another program at work.
       if (each < 60 && !this.slowed) { this.slowed = true; return true; }
@@ -1426,15 +1477,24 @@ export class JourneyScene {
   /** Pins of those in the town, first come first: whoever has no room keeps only his lamp. */
   private placePins(at: THREE.Vector3, w: number, h: number, view: { width: number; height: number }, start: number): Placed[] {
     const { town, spots, order, shown } = this.dived!, roofs = this.roofs(town), out: Placed[] = [], phone = view.width < 520, most = phone ? 6 : 16, wide = phone ? 164 : 180, edge = phone ? 108 : 92;
-    if (this.shared.uAway.value > 3.4) return out;
+    const real = this.real?.shown ? this.real : null;
+    if (!real && this.shared.uAway.value > 3.4) return out;
     for (const id of order) {
       if (out.length >= most) break;
       const spot = spots.get(id);
       if (!spot || spot.on < 0.3) continue;
-      const [x, y, z] = roofs[spot.slot];
-      at.set(x, y + 0.02, z).multiplyScalar(town.scale.x).add(town.position).project(this.camera);
-      if (at.z > 1) continue;
-      const left = (at.x * 0.5 + 0.5) * w, top = (0.5 - at.y * 0.5) * h, ease = shown.has(id) ? 0.86 : 1;
+      let left: number, top: number;
+      if (real) {
+        const seen = real.at(real.roof(spot.slot, roofs.length));
+        if (!seen) continue;
+        [left, top] = seen;
+      } else {
+        const [x, y, z] = roofs[spot.slot];
+        at.set(x, y + 0.02, z).multiplyScalar(town.scale.x).add(town.position).project(this.camera);
+        if (at.z > 1) continue;
+        left = (at.x * 0.5 + 0.5) * w; top = (0.5 - at.y * 0.5) * h;
+      }
+      const ease = shown.has(id) ? 0.86 : 1;
       if (left < start + edge || left > start + view.width - edge || top < 150 || top > view.height - 12) continue;
       if (out.some((other) => Math.abs(other.left - left) < wide * ease && Math.abs(other.top - top) < 46 * ease)) continue;
       out.push({ key: `d:${id}`, left, top });

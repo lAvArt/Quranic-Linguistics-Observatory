@@ -8,3 +8,5 @@ export const DOWN = icon("M7 10l5 5 5-5");
 export const CLOSE = icon("M6 6l12 12M18 6L6 18");
 export const SEARCH = icon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l4 4");
 export const REALMS = icon("M4 7l5-3 6 3 5-3v13l-5 3-6-3-5 3zM9 4v13M15 7v13");
+export const STAND = icon("M3 20h18M12 4v11M7.5 11l4.5 4.5 4.5-4.5");
+export const RISE = icon("M3 20h18M12 16V5M7.5 9.5L12 5l4.5 4.5");

@@ -65,6 +65,7 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
         travel: (km) => heard.current.travel(km),
         town: (id) => heard.current.town(id),
         passing: (place) => heard.current.passing?.(place),
+        real: (view) => heard.current.real?.(view),
         restored: () => { setDrawn("waiting"); setBuilds((n) => n + 1); },
         tooSlow: () => { scene.current?.dispose(); scene.current = null; setDrawn("no"); },
       }, { small, still, rtl: lang === "ar", letters: lettering(data.world, lang), font, years: data.years });
