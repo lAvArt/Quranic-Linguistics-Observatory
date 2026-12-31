@@ -147,6 +147,8 @@ test.describe("with movement", () => {
   test("the real town comes, is stood in, and is let go; without a graphics card the paper one stays", async ({ page }) => {
     const wrong: string[] = [];
     page.on("pageerror", (e) => wrong.push(String(e)));
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/rijal/real/")) asked.push(r.url()); });
     await page.goto("/en/rijal/journey");
     await setOut(page);
     const dive = page.getByRole("button", { name: /^Dive in/ });
@@ -164,13 +166,13 @@ test.describe("with movement", () => {
     await page.keyboard.press("Escape");
     await expect(dive).toBeVisible({ timeout: 10_000 });
     await expect(page.locator(".jr-real")).toHaveCount(0, { timeout: 10_000 });
-    // A town that was just left is still there, and nothing is asked for again.
+    // A town that was just left is still there, and nothing is asked for again. What the
+    // ground needs may still be on its way for the first time when one leaves it at once.
     if (came) {
-      const asked: string[] = [];
-      page.on("request", (r) => { if (r.url().includes("/rijal/real/")) asked.push(r.url()); });
+      expect(asked.length).toBeGreaterThan(0);
       await dive.click();
       await expect(down).toBeVisible({ timeout: 10_000 });
-      expect(asked).toEqual([]);
+      expect(asked.filter((url, i) => asked.indexOf(url) !== i)).toEqual([]);
     }
     expect(wrong).toEqual([]);
   });

@@ -31,6 +31,7 @@ const file = async (url: string) => { const got = await fetch(url); if (!got.ok)
 export class Shop {
   private kit: Promise<Kit> | null = null;
   private readonly packs = new Map<string, Promise<Pack>>();
+  private readonly pictures = new Map<string, Promise<Blob>>();
   /** What was handed over once is kept there. */
   private readonly sent = new Set<string>();
   /** The town that was asked for last. Whatever else is asked for is of that one. */
@@ -40,11 +41,13 @@ export class Shop {
   private pack(name: string) { let has = this.packs.get(name); if (!has) this.packs.set(name, has = Pack.open(`${DIR}${name}.bin`)); return has; }
   private map() { return (this.kit ??= file("/rijal/world/kit.gz.bin").then((got) => new Response(got.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()).then(readKit)); }
 
+  /** One picture as it is sent. Lime is on the list of the walls twice, and is fetched once. */
+  private picture(name: string) { let has = this.pictures.get(name); if (!has) this.pictures.set(name, has = file(`${DIR}${name}.webp`).then((got) => got.blob())); return has; }
   /** Several pictures of one size, one behind the other. */
   async sheet(names: string[], side: number): Promise<Picture> {
     const data = new Uint8Array(side * side * 4 * names.length), ink = new OffscreenCanvas(side, side).getContext("2d", { willReadFrequently: true })!;
     ink.setTransform(1, 0, 0, -1, 0, side);
-    const pictures = await Promise.all(names.map(async (name) => createImageBitmap(await (await file(`${DIR}${name}.webp`)).blob())));
+    const pictures = await Promise.all(names.map(async (name) => createImageBitmap(await this.picture(name))));
     pictures.forEach((one, i) => { ink.drawImage(one, 0, 0, side, side); one.close(); data.set(ink.getImageData(0, 0, side, side).data, i * side * side * 4); });
     return { data, side, deep: names.length };
   }
