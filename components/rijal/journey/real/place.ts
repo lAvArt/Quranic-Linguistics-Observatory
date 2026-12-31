@@ -9,10 +9,11 @@ import { readKit, type Kit } from "../towns";
 import { Built } from "./built";
 import { FAR_SHADE, NEAR_SHADE, type Crowd } from "./crowd";
 import { Eye, standing, type View } from "./eye";
-import { Ground, METRES } from "./ground";
+import { Ground } from "./ground";
 import { Growth } from "./growth";
+import { METRES } from "./land";
 import { Pack } from "./pack";
-import { DIR, landStuff, Light, Sheets, skyStuff, wallStuff, waterStuff } from "./stuff";
+import { type Above, DIR, landStuff, Light, Sheets, skyStuff, wallStuff, waterStuff } from "./stuff";
 
 /** A town as a real place: its plan is the one the map uses, everything else is light, sand, clay and leaves. */
 
@@ -32,7 +33,9 @@ export interface Told { frame?: () => void; ready?: () => void; slow?: () => voi
 
 const rest = () => new Promise<void>((go) => setTimeout(go, 0));
 /** How green the land of a region is, and how much of it is dunes. */
-const LANDS: [RegExp, number, number, [number, number, number]][] = [
+const LANDS: [RegExp, green: number, dunes: number, soil: [number, number, number], rocky?: boolean][] = [
+  // Makka lies in a dry valley between bare dark hills, al-Madina on a plain with such hills about it.
+  [/^MAKKA/, 0.01, 0.1, [0.4, 0.3, 0.215], true], [/^MADINA/, 0.35, 0.15, [0.43, 0.3, 0.2], true],
   [/مصر|FUSTAT|QAHIRA/, 0.35, 0.9, [0.52, 0.375, 0.225]], [/شام|الجزيرة|DIMASHQ/, 0.75, 0.35, [0.49, 0.32, 0.19]], [/عراق|BAGHDAD|BASRA|KUFA/, 0.6, 0.35, [0.49, 0.36, 0.235]],
   [/خراسان|ما وراء|طبرستان|جرجان/, 0.7, 0.45, [0.5, 0.32, 0.185]], [/حجاز|MAKKA|MADINA/, 0.2, 0.6, [0.5, 0.305, 0.175]],
 ];
@@ -106,7 +109,7 @@ export class Place {
       of.shadow.mapSize.set(side, side); of.shadow.autoUpdate = false; of.shadow.needsUpdate = true; of.shadow.radius = radius; of.shadow.bias = -0.0004; of.shadow.normalBias = 0.12;
       of.position.set(x, y, z).multiplyScalar(600); of.updateMatrixWorld(); of.target.updateMatrixWorld();
     };
-    shade(sun, 225, this.quality.shade, FAR_SHADE, 3.2);
+    shade(sun, 300, this.quality.shade, FAR_SHADE, 3.2);
     shade(lamp, 44, 2048, NEAR_SHADE, 2.2);
     lamp.shadow.normalBias = 0.03; lamp.shadow.bias = -0.0002;
     const wide = T.shadow(sun, sun.shadow), sharp = T.shadow(lamp, lamp.shadow), { at, on } = this.nearBy;
@@ -121,38 +124,39 @@ export class Place {
     const mine = ++this.round, { kit, quality, light, scene, sheets, renderer } = this;
     if (!kit) return;
     const misr = /^(FUSTAT|QAHIRA|region:مصر)/.test(place), plan = planOf(kit.hills(place), dice(misr ? "misr" : place), place, year, look, province ?? ""), seed = Math.floor(dice(place)() * 1e6);
-    const [, green, dunes, soil] = LANDS.find(([name]) => name.test(`${place} ${province ?? ""}`)) ?? [null, 0.5, 0.6, [0.51, 0.325, 0.185]] as const;
+    const [, green, dunes, soil, rocky = false] = LANDS.find(([name]) => name.test(`${place} ${province ?? ""}`)) ?? [null, 0.5, 0.6, [0.51, 0.325, 0.185], false] as const;
     (light.soil.value as THREE.Color).setRGB(...(soil as [number, number, number]), THREE.LinearSRGBColorSpace);
-    const ground = new Ground(plan, seed % 97, dry, dunes);
+    const ground = new Ground(plan, place, seed % 97, dry, { dunes, rocky });
     await rest();
-    const built = new Built(plan, ground, kit), growth = new Growth(ground, plan, seed, green, quality.much), stage = standing(ground, light.sun, built.bulks, growth.bulks, built.where.get("gate"));
-    growth.gardens(built.bulks);
+    const built = new Built(plan, ground, kit), growth = new Growth(ground, plan, seed, green, quality.much, /^MAKKA/.test(place) ? 46 : 0), stage = standing(ground, light.sun, built.bulks, growth.bulks, built.where.get("gate"));
+    growth.gardens(built.bulks, built.courts);
     growth.dress(stage);
     await rest();
-    const above = { masks: ground.masks(), around: ground.around([...built.bulks, ...growth.bulks], light.sun) };
+    const above: Above = { masks: ground.masks(), around: ground.around([...built.bulks, ...growth.bulks], light.sun), wide: ground.wide() };
+    if (rocky) { const [map, tilt] = await Promise.all([sheets.one("rock"), sheets.one("rock-n", false)]); above.rock = { map, tilt }; }
     await rest();
     const group = new THREE.Group(), stuffs: THREE.Material[] = [], shapes: THREE.BufferGeometry[] = [];
     const land = landStuff(light, sheets, above, this.patch), sheet = ground.sheet(quality.near ? 460 : 300), floor = new THREE.Mesh(sheet, land);
-    floor.receiveShadow = true; floor.frustumCulled = false; floor.layers.enable(NEAR_SHADE); floor.castShadow = !!plan.hills;
-    if (plan.hills) floor.layers.enable(FAR_SHADE);
+    floor.receiveShadow = true; floor.frustumCulled = false; floor.layers.enable(NEAR_SHADE); floor.castShadow = rocky || !!plan.hills;
+    if (floor.castShadow) floor.layers.enable(FAR_SHADE);
     group.add(floor); stuffs.push(land); shapes.push(sheet);
     // About the feet of whoever stands there the sand is shaped, every dent of it.
     if (quality.near) {
-      const shape = ground.patch(stage.x + Math.cos(stage.way) * 13, stage.z + Math.sin(stage.way) * 13, 24, 460), stuff = landStuff(light, sheets, above, this.patch, true), bed = new THREE.Mesh(shape, stuff);
+      const shape = ground.patch(stage.x + Math.cos(stage.way) * 10, stage.z + Math.sin(stage.way) * 10, 16, 560), stuff = landStuff(light, sheets, above, this.patch, true), bed = new THREE.Mesh(shape, stuff);
       bed.receiveShadow = bed.castShadow = true; bed.layers.enable(NEAR_SHADE);
-      this.patch.value.set(stage.x + Math.cos(stage.way) * 13, stage.z + Math.sin(stage.way) * 13, 22.5);
+      this.patch.value.set(stage.x + Math.cos(stage.way) * 10, stage.z + Math.sin(stage.way) * 10, 15);
       group.add(bed); stuffs.push(stuff); shapes.push(shape);
     } else this.patch.value.set(0, 0, 0);
-    if (ground.hasWater) { const stuff = waterStuff(sheets, above), shape = new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), sea = new THREE.Mesh(shape, stuff); sea.position.y = ground.level; sea.receiveShadow = true; group.add(sea); stuffs.push(stuff); shapes.push(shape); }
+    if (ground.hasWater) { const stuff = waterStuff(sheets, above), shape = new THREE.PlaneGeometry(560, 560).rotateX(-Math.PI / 2), sea = new THREE.Mesh(shape, stuff); sea.position.y = ground.level; sea.receiveShadow = true; group.add(sea); stuffs.push(stuff); shapes.push(shape); }
     const walls = wallStuff(light, sheets, above), houses = built.crowds(this.packs.walls!, walls, !quality.near), plants = await growth.crowds(light, sheets, above, this.packs.growth!, this.packs.near ?? null);
     stuffs.push(walls);
     for (const crowd of [...houses, ...plants]) group.add(crowd.group);
     if (/^MAKKA/.test(place)) group.add(kaaba(ground, shapes, stuffs));
-    if (this.gone || mine !== this.round) { for (const x of [...stuffs, ...shapes, ...houses, ...plants, built, growth]) x.dispose(); above.masks.dispose(); above.around.dispose(); return; }
+    if (this.gone || mine !== this.round) { for (const x of [...stuffs, ...shapes, ...houses, ...plants, built, growth]) x.dispose(); above.masks.dispose(); above.around.dispose(); above.wide.dispose(); return; }
     for (const drop of this.townDrops) drop();
     scene.add(group);
     this.crowds = [...houses, ...plants]; this.growth = growth; this.roofs = built.roofs; this.ground = ground;
-    this.townDrops = [() => { scene.remove(group); for (const x of [...stuffs, ...shapes, ...this.crowds, built, growth]) x.dispose(); above.masks.dispose(); above.around.dispose(); }];
+    this.townDrops = [() => { scene.remove(group); for (const x of [...stuffs, ...shapes, ...this.crowds, built, growth]) x.dispose(); above.masks.dispose(); above.around.dispose(); above.wide.dispose(); }];
     const reach = Math.max(70, ...built.roofs.map(([x, , z]) => Math.hypot(x, z)).sort((a, b) => a - b).slice(0, Math.max(1, Math.floor(built.roofs.length * 0.92))).slice(-1));
     this.eye = new Eye(this.camera, ground, stage, reach, this.still);
     this.sun.shadow.needsUpdate = this.lamp.shadow.needsUpdate = true;
@@ -165,7 +169,7 @@ export class Place {
     await renderer.compileAsync(scene, this.camera).catch(() => {});
     this.town = { plants, stuffs, group, above };
   }
-  private town: { plants: Crowd[]; stuffs: THREE.Material[]; group: THREE.Group; above: { masks: THREE.Texture; around: THREE.Texture } } | null = null;
+  private town: { plants: Crowd[]; stuffs: THREE.Material[]; group: THREE.Group; above: Above } | null = null;
   private ground: Ground | null = null;
   private townDrops: (() => void)[] = [];
 

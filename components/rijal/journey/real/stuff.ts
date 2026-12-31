@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import * as tsl from "three/tsl";
-import { layered, REACH } from "./ground";
+import { layered, REACH } from "./land";
+import { FAR } from "./water";
 
 /** What things are made of: sand, walls, leaves, stone, water, sky. All in the light of one low sun. */
 
@@ -73,16 +74,17 @@ export class Sheets {
     this.means = means; [this.land, this.landN, this.walls, this.wallsN] = maps;
     return this;
   }
+  /** One picture. Those that a model laid out itself (leaves, stones, dead wood) count from their top. */
   one(name: string, colours = true): Promise<THREE.Texture> {
     let has = this.own.get(name);
-    if (!has) this.own.set(name, has = image(`${name}.webp`).then((img) => { const map = tiled(new THREE.Texture(img)); if (colours) map.colorSpace = THREE.SRGBColorSpace; return map; }));
+    if (!has) this.own.set(name, has = image(`${name}.webp`).then((img) => { const map = tiled(new THREE.Texture(img)); map.flipY = !/^(leaf|clump|rock\d|stones|log|branch)/.test(name); if (colours) map.colorSpace = THREE.SRGBColorSpace; return map; }));
     return has;
   }
   dispose() { for (const map of [this.land, this.landN, this.walls, this.wallsN, this.clouds]) map?.dispose(); for (const map of this.own.values()) void map.then((m) => m.dispose()); this.own.clear(); }
 }
 
 /** The pictures of one place, from above. */
-export interface Above { masks: THREE.Texture; around: THREE.Texture }
+export interface Above { masks: THREE.Texture; around: THREE.Texture; /** The wide land, seven times as far. */ wide: THREE.Texture; /** The rock of the hills, where there are any. */ rock?: { map: THREE.Texture; tilt: THREE.Texture } }
 
 const seen = (map: THREE.Texture, at: N) => texture(map, at.div(REACH * 2).add(0.5));
 const worldNormal = (n: N) => cameraViewMatrix.transformDirection(n);
@@ -97,7 +99,10 @@ function bounced(light: Light, above: Above, way: N, base: N, baked: N): { ao: N
 
 export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, close = false): THREE.MeshStandardNodeMaterial {
   const stuff = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), P = positionWorld, xz: N = P.xz, noise = texture(sheets.clouds, xz.div(143)).toVar(), mid = texture(sheets.clouds, xz.div(37).add(0.37)).toVar(), fine = texture(sheets.clouds, xz.div(9.1).add(0.11)).toVar();
-  const masks = seen(above.masks, xz).toVar(), far = positionView.z.negate();
+  const near = seen(above.masks, xz).toVar(), far = positionView.z.negate();
+  // Past the edge of the near pictures the wide one speaks.
+  const box = max(abs(xz.x), abs(xz.y)), beyond = smoothstep(262, 284, box).toVar(), wide: N = texture(above.wide, xz.div(FAR * 2).add(0.5)).toVar(), masks: N = vec4(near.r.mul(beyond.oneMinus()), mix(near.g, wide.g, beyond), mix(near.b, wide.b, beyond), near.a.mul(beyond.oneMinus())).toVar();
+  const stones = mix(seen(above.around, xz).a, wide.r, beyond).toVar(), shore = masks.g.sub(0.5).mul(40).toVar();
   // From far off the fine grain is gone; the same ground is then laid once more, larger.
   const over = smoothstep(35, 120, far).toVar();
   const lay = (i: number, size: number, wide = 0) => {
@@ -107,13 +112,13 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
     const near = { paint, tilt: mix(a.rg.sub(0.5), vec2(bt.x.mul(0.8).add(bt.y.mul(0.6)), bt.y.mul(0.8).sub(bt.x.mul(0.6))), t).mul(2) };
     if (!wide) return near;
     const broad = xz.div(wide).add(vec2(mid.r, mid.g).mul(0.12)), c = texture(sheets.land, broad).depth(int(i)).rgb.div(vec3(...mean)), d = texture(sheets.landN, broad).depth(int(i)).rg.sub(0.5).mul(2.2);
-    return { paint: near.paint.mul(mix(vec3(1), mix(vec3(1), c, 0.3), over)), tilt: near.tilt.add(d.mul(over).mul(0.5)) };
+    return { paint: near.paint.mul(mix(vec3(1), mix(vec3(1), c, 0.3), over)), tilt: near.tilt.mul(over.mul(-0.6).add(1)).add(d.mul(over).mul(0.22)) };
   };
   stuff.colorNode = Fn(() => {
     const sand = lay(0, 2.3), steps = lay(1, 3.6, 19), ripples = lay(2, 7.5, 41), earth = lay(3, 5.2, 29), gravel = lay(4, 3.1, 17);
     // How much each kind of ground shows here.
     const path = masks.b, town = smoothstep(0.1, 0.5, masks.r.add(mid.r.sub(0.5).mul(0.35))), litter = masks.a.mul(fine.g.mul(0.9).add(0.45)).saturate();
-    const trod = max(path.mul(1.2), smoothstep(0.02, 0.2, masks.r)).add(mid.r.sub(0.62)).saturate(), blown = smoothstep(0.5, 0.68, noise.r).mul(town.oneMinus()).mul(path.oneMinus()), rough = smoothstep(0.46, 0.66, mid.r.mul(0.6).add(noise.g.mul(0.4))).mul(blown.oneMinus());
+    const trod = max(path.mul(1.2), smoothstep(0.02, 0.2, masks.r)).add(mid.r.sub(0.62)).saturate(), blown = smoothstep(0.5, 0.68, noise.r).mul(town.oneMinus()).mul(path.oneMinus()), rough = above.rock ? smoothstep(0.4, 0.6, mid.r.mul(0.6).add(noise.g.mul(0.4))).mul(0.8) : smoothstep(0.35, 0.75, stones.add(mid.g.sub(0.5).mul(0.5))).max(smoothstep(0.62, 0.8, mid.r.mul(0.6).add(noise.g.mul(0.4))).mul(0.5));
     const tilt = sand.tilt.mul(0.5).toVar(), paint = sand.paint.toVar();
     const put = (what: ReturnType<typeof lay>, much: N, deep: number, strong = 1) => { tilt.assign(mix(tilt, what.tilt.mul(deep), much)); paint.assign(mix(paint, mix(vec3(1), what.paint, strong), much)); };
     put(steps, smoothstep(0.25, 0.6, trod.add(mid.g.mul(0.4)).sub(0.1)).mul(0.9), 0.9);
@@ -124,22 +129,42 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
     const lines = sin(path.mul(26).add(fine.r.mul(2.2))).mul(smoothstep(0.12, 0.4, path)).mul(smoothstep(1, 0.75, path));
     const tone = noise.r.sub(0.5).mul(0.5).add(mid.g.sub(0.5).mul(over.mul(-0.2).add(0.42))).add(fine.g.sub(0.5).mul(0.14)).add(1);
     const soil: N = light.soil, out = soil.mul(mix(vec3(1), vec3(1.0, 0.84, 0.7), smoothstep(0.3, 0.75, noise.g))).mul(tone).toVar();
-    out.assign(mix(out, soil.mul(vec3(1.2, 1.17, 1.14)), smoothstep(0.1, 0.55, path).mul(0.7)));
+    out.assign(mix(out, soil.mul(vec3(1.4, 1.36, 1.3)), smoothstep(0.25, 0.6, path).mul(0.85)));
     out.mulAssign(lines.mul(0.13).add(1));
     out.assign(mix(out, soil.mul(vec3(0.9, 0.87, 0.84)), town.mul(0.6)));
     out.mulAssign(mix(vec3(1), paint, 0.85));
+    // Stony ground is darker, and the wheels have pressed the middle of a road and thrown the sand to its sides.
+    out.mulAssign(mix(vec3(1), vec3(0.76, 0.735, 0.72), smoothstep(0.35, 0.8, stones.add(mid.g.sub(0.5).mul(0.6))).mul(path.oneMinus()).mul(town.oneMinus())));
+    out.mulAssign(smoothstep(0.04, 0.2, path).mul(smoothstep(0.42, 0.22, path)).mul(-0.16).add(1));
     // Under plants the ground is dark with leaves, by water it is wet.
     out.assign(mix(out, vec3(0.13, 0.095, 0.05).mul(paint), litter.mul(0.62)));
-    const wet = smoothstep(0.1, 0.42, masks.g);
-    out.mulAssign(mix(vec3(1), vec3(0.42, 0.4, 0.38), wet));
-    const soft = float(1).div(far.mul(0.0016).add(1)), hump = mid.ba.sub(0.5).mul(0.55).add(noise.ba.sub(0.5).mul(0.42)).add(fine.ba.sub(0.5).mul(0.42)).mul(town.oneMinus().mul(0.8).add(0.2)).mul(over.mul(-0.5).add(1));
+    const damp = smoothstep(-9, -1.5, shore.add(fine.g.sub(0.5).mul(6)).add(mid.r.sub(0.5).mul(5))), wet = smoothstep(-2.4, -0.3, shore.add(fine.r.sub(0.5).mul(1.6))).toVar();
+    out.assign(mix(out, out.mul(vec3(0.6, 0.57, 0.5)), damp));
+    out.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.58), wet));
+    let steep: N = float(0);
+    if (above.rock) {
+      const bare = smoothstep(0.3, 0.62, stones.add(mid.g.sub(0.5).mul(0.45))).toVar(), at = (size: number) => { const uv = xz.div(size).add(vec2(positionWorld.y.div(size * 1.7), 0)); return { p: texture(above.rock!.map, uv).rgb.div(vec3(...sheets.means.rock)), t: texture(above.rock!.tilt, uv).rg.sub(0.5).mul(2) }; }, a = at(8.7), b = at(61);
+      const stone = mix(vec3(0.115, 0.088, 0.07), vec3(0.2, 0.15, 0.115), smoothstep(0.3, 0.7, noise.g.mul(0.5).add(fine.g.mul(0.5)))).mul(mix(vec3(1), a.p, 0.75)).mul(mix(vec3(1), b.p, 0.85));
+      // Sand lies in the folds and on what is level.
+      const sandy = smoothstep(0.8, 0.96, normalWorldG.y).mul(smoothstep(0.34, 0.56, mid.g)).mul(0.9);
+      steep = bare.mul(sandy.oneMinus()).toVar();
+      out.assign(mix(out, stone, steep)); tilt.assign(mix(tilt, a.t.mul(1.1).add(b.t.mul(1.2)), steep));
+    }
+    const soft = float(1).div(far.mul(0.0016).add(1)), hump = mid.ba.sub(0.5).mul(0.55).add(noise.ba.sub(0.5).mul(0.42)).add(fine.ba.sub(0.5).mul(0.42)).mul(town.oneMinus().mul(0.8).add(0.2)).mul(over.mul(-0.76).add(1)).mul(float(1).sub(steep.mul(0.6)));
     const g = normalWorldG.toVar(), n = normalize(vec3(g.x.add(tilt.x.mul(soft)).add(hump.x), g.y, g.z.add(tilt.y.mul(soft)).add(hump.y))).toVar();
-    nLand.assign(n); wetness.assign(wet); shut.assign(mix(float(1), 0.62, litter));
+    // Close by, the ripples that the wind makes: a hand apart, wandering, and gone where people walked.
+    const blow = xz.x.mul(0.86).add(xz.y.mul(0.51)), bent = blow.div(0.115).mul(Math.PI * 2).add(sin(xz.x.mul(1.31).add(sin(xz.y.mul(0.93)).mul(1.4))).mul(2.6)).add(sin(xz.y.mul(2.7).sub(xz.x.mul(1.9))).mul(1.1)).add(sin(xz.x.mul(0.37).add(xz.y.mul(0.29))).mul(9)).toVar(), wind = cos(bent).add(cos(bent.mul(2).add(0.9)).mul(0.35)).mul(smoothstep(15, 4, far)).mul(smoothstep(0.36, 0.58, fine.g.mul(0.65).add(mid.g.mul(0.35)))).mul(float(1).sub(path.mul(0.8))).mul(litter.oneMinus()).mul(wet.oneMinus()).mul(rough.mul(-0.7).add(1)).toVar();
+    n.assign(normalize(n.add(vec3(0.86, 0, 0.51).mul(wind).mul(0.2))));
+    out.mulAssign(sin(bent).mul(smoothstep(15, 4, far)).mul(smoothstep(0.36, 0.58, fine.g.mul(0.65).add(mid.g.mul(0.35)))).mul(0.07).add(1));
+    // Where the sheet is coarse the river is painted on it.
+    const flood = smoothstep(-0.5, 0.5, shore).mul(smoothstep(264, 281, box)).toVar(), slow = tsl.time.mul(0.006), wave = texture(sheets.clouds, xz.div(23).add(slow)).ba.add(texture(sheets.clouds, xz.yx.div(9.3).sub(slow)).ba).sub(1).mul(0.12);
+    out.assign(mix(out, mix(vec3(0.1, 0.11, 0.075), vec3(0.02, 0.055, 0.058), smoothstep(0, 7, shore)), flood)); n.assign(normalize(mix(n, vec3(wave.x, 1, wave.y), flood)));
+    nLand.assign(n); wetness.assign(max(wet.mul(0.62), flood)); shut.assign(mix(float(1), 0.62, litter));
     return vec4(out, 1);
   })();
   const normalWorldG: N = varying(normalGeometry), nLand: N = tsl.property("vec3", "nLand"), wetness: N = tsl.property("float", "wetness"), shut: N = tsl.property("float", "shut");
   stuff.normalNode = worldNormal(nLand).normalize();
-  stuff.roughnessNode = mix(float(0.96), 0.45, wetness);
+  stuff.roughnessNode = mix(float(0.96), 0.09, wetness);
   const bounce = bounced(light, above, nLand, tsl.diffuseColor.rgb, shut);
   stuff.aoNode = bounce.ao; stuff.emissiveNode = tsl.diffuseColor.rgb.mul(light.soil).mul(light.thrown).mul(light.strength).mul(float(1).sub(seen(above.around, xz).r)).mul(0.16);
   // The shaped sand and the sheet around it share one rim.
@@ -212,13 +237,18 @@ class LeafLight extends THREE.PhysicalLightingModel {
 class LeafStuff extends THREE.MeshStandardNodeMaterial {
   setupLightingModel() { return new LeafLight(); }
 }
-/** Without a picture these are blades of dry grass. */
-export function leafStuff(light: Light, map: THREE.Texture | null, above: Above): THREE.MeshStandardNodeMaterial {
-  const stuff = new LeafStuff({ metalness: 0, side: THREE.DoubleSide, alphaTest: map ? 0.45 : 0 }), at = placed(0.09), feel: N = attribute("feel", "vec4"), shade = varying(feel.x), luck = varying(feel.y), way: N = normalize(at.turned(varying(normalGeometry)));
+/** Without a picture these are blades of dry grass. With `tilts` each card is a spray, and every leaf on it has a way of its own. */
+export function leafStuff(light: Light, map: THREE.Texture | null, above: Above, tilts: THREE.Texture | null = null): THREE.MeshStandardNodeMaterial {
+  const stuff = new LeafStuff({ metalness: 0, side: THREE.DoubleSide, alphaTest: map ? 0.45 : 0 }), at = placed(0.09), feel: N = attribute("feel", "vec4"), shade = varying(feel.x), luck = varying(feel.y), out3: N = normalize(at.turned(varying(normalGeometry)));
+  let way: N = out3;
+  if (tilts) {
+    const across: N = attribute("across", "vec3"), side = normalize(at.turned(varying(across))), up = normalize(at.turned(varying(vec3(feel.z, float(1).sub(feel.z.mul(feel.z)).sub(feel.w.mul(feel.w)).max(0).sqrt(), feel.w)))), face = side.cross(up), t: N = texture(tilts).rgb.sub(0.5).mul(2);
+    way = normalize(out3.mul(0.95).add(side.mul(t.x).add(up.mul(t.y)).mul(0.75)).add(face.mul(t.z).mul(dot(face, out3).sign()).mul(0.3))).toVar();
+  }
   const leaf: N = map ? texture(map).bias(-1.2).toVar() : vec4(mix(vec3(0.44, 0.33, 0.17), vec3(0.62, 0.5, 0.29), luck), 1), far = positionView.z.negate();
   stuff.positionNode = at.position;
   stuff.colorNode = Fn(() => {
-    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
+    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.09).clamp(0.35, 2.4) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
     const out = own.mul(at.tint.rgb).mul(vec3(hue.add(1), hue.mul(0.4).add(1), hue.negate().mul(0.5).add(1))).mul(shade.mul(0.55).add(0.45)).mul(0.98);
     // Small pictures of leaves lose their edges to the gaps; a little more is kept far away. Close by the edge is strewn, and several frames make it soft.
     const strewn = tsl.interleavedGradientNoise(tsl.screenCoordinate.xy.add(tsl.frameId.mod(8).mul(5.588))).sub(0.5).mul(smoothstep(60, 20, far)).mul(0.55);
@@ -244,7 +274,7 @@ export function solidStuff(light: Light, map: THREE.Texture, normals: THREE.Text
     const t = texture(normals).rg.sub(0.5).mul(2), n = normalize(at.turned(varying(normalGeometry)));
     // No tangents are kept: they are found from how the picture lies on the screen.
     const p1 = dFdx(positionWorld), p2 = dFdy(positionWorld), q1 = dFdx(tsl.uv()), q2 = dFdy(tsl.uv()), r2 = p2.cross(n), r1 = n.cross(p1), T = r2.mul(q1.x).add(r1.mul(q2.x)), B = r2.mul(q1.y).add(r1.mul(q2.y)), k = tsl.inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-9));
-    stuff.normalNode = worldNormal(normalize(n.add(T.mul(t.x).add(B.mul(t.y)).mul(k)))).normalize();
+    stuff.normalNode = worldNormal(normalize(n.add(T.mul(t.x).sub(B.mul(t.y)).mul(k)))).normalize();
   }
   stuff.roughnessNode = float(0.9);
   const bounce = bounced(light, above, way, tsl.diffuseColor.rgb, shade);
@@ -253,10 +283,10 @@ export function solidStuff(light: Light, map: THREE.Texture, normals: THREE.Text
 }
 
 export function waterStuff(sheets: Sheets, above: Above): THREE.MeshStandardNodeMaterial {
-  const stuff = new THREE.MeshStandardNodeMaterial({ metalness: 0, transparent: true, depthWrite: false }), xz: N = positionWorld.xz, drift: N = tsl.time.mul(0.006), a = texture(sheets.clouds, xz.div(23).add(drift)).ba, b = texture(sheets.clouds, xz.yx.div(9.3).sub(drift)).ba, c = texture(sheets.clouds, xz.div(3.7).add(drift.mul(2))).ba, deep = smoothstep(0.26, 0.85, seen(above.masks, xz).g);
+  const stuff = new THREE.MeshStandardNodeMaterial({ metalness: 0, transparent: true, depthWrite: false }), xz: N = positionWorld.xz, drift: N = tsl.time.mul(0.006), a = texture(sheets.clouds, xz.div(23).add(drift)).ba, b = texture(sheets.clouds, xz.yx.div(9.3).sub(drift)).ba, c = texture(sheets.clouds, xz.div(3.7).add(drift.mul(2))).ba, deep = smoothstep(-0.4, 6.5, seen(above.masks, xz).g.sub(0.5).mul(40));
   const t = a.add(b).add(c).sub(1.5).mul(0.16);
   stuff.normalNode = worldNormal(normalize(vec3(t.x, 1, t.y))).normalize();
-  stuff.colorNode = vec4(mix(vec3(0.12, 0.13, 0.085), vec3(0.018, 0.055, 0.06), deep), deep.mul(0.75).add(0.2));
+  stuff.colorNode = vec4(mix(vec3(0.1, 0.11, 0.075), vec3(0.018, 0.055, 0.06), deep), smoothstep(-0.15, 2.6, seen(above.masks, xz).g.sub(0.5).mul(40)).mul(0.62).add(0.35));
   stuff.roughnessNode = float(0.09);
   stuff.envMapIntensity = 1.4;
   return stuff;

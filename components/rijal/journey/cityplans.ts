@@ -81,6 +81,10 @@ export class Plan {
     this.phase = Array.from({ length: 6 }, () => roll() * TAU);
     this.mask = (shores as Record<string, string>)[place];
   }
+  /** The rivers of the map, without the town's own streams. */
+  get rivers(): Spot[][] { return this.water.slice(0, this.water.length - this.streams.length); }
+  /** Whether the shores about this town were read from the map. */
+  get charted() { return this.mask !== undefined; }
 
   /** The height of the ground. */
   lie(x: number, z: number): number {

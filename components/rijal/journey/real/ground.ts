@@ -1,37 +1,17 @@
 import * as THREE from "three/webgpu";
 import { HILL_REACH, type Plan } from "../cityplans";
+import { hash, layered, METRES, REACH, ridged, smooth } from "./land";
+import { blur, FAR, FPX, read, Water, type Bank } from "./water";
 
 /**
  * The lie of the land about a town, in metres, worked out once when one arrives: its height,
  * and three pictures seen from above that tell every surface what is around it.
  */
 
-/** One unit of a plan in metres: a house is ten metres wide. */
-export const METRES = 200;
-/** How far the pictures from above reach to each side, in metres, and how fine they are. */
-export const REACH = 290;
 const PX = 512;
-
-export const hash = (x: number, y: number) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-/** Even noise from 0 to 1. */
-export function noise(x: number, y: number) {
-  const i = Math.floor(x), j = Math.floor(y), f = (t: number) => t * t * t * (t * (t * 6 - 15) + 10), u = f(x - i), v = f(y - j);
-  return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
-}
-export const layered = (x: number, y: number, n: number) => { let sum = 0, a = 0.5, all = 0; for (let i = 0; i < n; i++) { sum += noise(x, y) * a; all += a; a *= 0.5; const t = x * 1.62 - y * 1.18 + 13.7; y = x * 1.18 + y * 1.62 + 7.1; x = t; } return sum / all; };
-const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Something that stands on the ground, for the shade it makes: middle, half sizes, turn, height. */
 export interface Bulk { x: number; z: number; w: number; d: number; turn: number; top: number; soft?: number }
-
-function blur(field: Float32Array, px: number, r: number) {
-  const out = new Float32Array(field.length);
-  for (let pass = 0; pass < 2; pass++) {
-    for (let j = 0; j < px; j++) { let sum = 0; for (let i = -r; i <= r; i++) sum += field[j * px + Math.max(0, Math.min(px - 1, i))]; for (let i = 0; i < px; i++) { out[j * px + i] = sum / (2 * r + 1); sum += field[j * px + Math.min(px - 1, i + r + 1)] - field[j * px + Math.max(0, i - r)]; } }
-    for (let i = 0; i < px; i++) { let sum = 0; for (let j = -r; j <= r; j++) sum += out[Math.max(0, Math.min(px - 1, j)) * px + i]; for (let j = 0; j < px; j++) { field[j * px + i] = sum / (2 * r + 1); sum += out[Math.min(px - 1, j + r + 1) * px + i] - out[Math.max(0, j - r) * px + i]; } }
-  }
-  return field;
-}
 
 /** Trodden sand: soft dents with a low rim, over small humps. */
 function dents(x: number, z: number): number {
@@ -41,76 +21,116 @@ function dents(x: number, z: number): number {
     const u = (a + 0.15 + hash(a, b) * 0.7) * size, v = (b + 0.15 + hash(b + 71, a) * 0.7) * size, turn = hash(a + 13, b + 5) * 3.14, c = Math.cos(turn), s = Math.sin(turn), dx = x - u, dz = z - v, r = Math.hypot((dx * c + dz * s) / 0.42, (dz * c - dx * s) / 0.27), k = 0.4 + hash(a + 3, b + 91) * 0.6;
     deep += k * (0.022 * Math.exp(-((r - 1.05) ** 2) * 9) - 0.062 * Math.exp(-(r ** 4) * 1.6));
   }
-  return deep * thick + (layered(x / 1.7, z / 1.7 + 9, 3) - 0.5) * 0.13 + (layered(x / 0.33, z / 0.33, 2) - 0.5) * 0.02;
+  return deep * thick + (layered(x / 1.7, z / 1.7 + 9, 3) - 0.5) * 0.08 + (layered(x / 0.33, z / 0.33, 2) - 0.5) * 0.02;
 }
 
+/** What the land of a region is like: its dunes, and whether rock stands about its towns instead. */
+export interface Lie { dunes: number; rocky: boolean }
+
 export class Ground {
-  /** 0 to 1: how much of a place is trodden by the town, and how near water is. */
+  /** 0 to 1: how much of a place is trodden by the town, where its roads run, and what fell from the plants. */
   private readonly built = new Float32Array(PX * PX);
-  private readonly water = new Float32Array(PX * PX);
   private readonly path = new Float32Array(PX * PX);
   private readonly litter = new Float32Array(PX * PX);
+  /** The roads again, further out. */
+  private readonly ways = new Float32Array(FPX * FPX);
+  private readonly water: Water;
   readonly hasWater: boolean;
+  readonly banks: Bank[];
   /** Where the water stands, in metres. */
   readonly level = -0.62;
-  readonly tracks: [number, number][][] = [];
-  constructor(private readonly plan: Plan, private readonly seed: number, dry: (x: number, z: number) => boolean, private readonly dunes: number) {
-    let wet = 0;
-    for (let j = 0; j < PX; j++) for (let i = 0; i < PX; i++) {
-      const x = this.metre(i), z = this.metre(j), a = x / METRES, b = z / METRES;
-      // The plan ends a little outside the town. A river that reaches its end runs on over the land.
-      const r = Math.hypot(a, b);
-      if (plan.wet(a, b, 0.002) || !dry(a, b) || (r > 1 && plan.wet(a / r, b / r, 0.002))) { this.water[j * PX + i] = 1; wet++; }
-    }
-    this.hasWater = wet > 40;
-    if (this.hasWater) blur(this.water, PX, 5);
-    for (const [x, z, r, built] of plan.shade) if (built) this.dab(this.built, x * METRES, z * METRES, r * METRES * 0.95, 1);
+  /** How far the town goes. */
+  private readonly rim: number;
+  private readonly dunes: number;
+  private readonly rocky: boolean;
+  constructor(private readonly plan: Plan, place: string, readonly seed: number, dry: (x: number, z: number) => boolean, { dunes, rocky }: Lie) {
+    this.dunes = dunes; this.rocky = rocky;
+    this.water = new Water(plan, place, dry, seed);
+    this.hasWater = this.water.any; this.banks = this.water.banks;
+    let rim = 60;
+    for (const [x, z, r, built] of plan.shade) if (built) { this.dab(this.built, x * METRES, z * METRES, r * METRES * 0.95, 1); rim = Math.max(rim, Math.hypot(x, z) * METRES); }
+    this.rim = Math.min(190, rim);
     blur(this.built, PX, 7);
     this.lay();
   }
-  private metre = (i: number) => ((i + 0.5) / PX) * 2 * REACH - REACH;
-  private dab(field: Float32Array, x: number, z: number, r: number, v: number, add = false) {
-    const k = PX / (2 * REACH), u = (x + REACH) * k, w = (z + REACH) * k, s = Math.max(1, r * k);
-    for (let j = Math.max(0, Math.floor(w - s)); j <= Math.min(PX - 1, w + s); j++) for (let i = Math.max(0, Math.floor(u - s)); i <= Math.min(PX - 1, u + s); i++) { const f = v * (1 - smooth(0.35, 1, Math.hypot(i + 0.5 - u, j + 0.5 - w) / s)), at = j * PX + i; field[at] = add ? field[at] + f : Math.max(field[at], f); }
+  private dab(field: Float32Array, x: number, z: number, r: number, v: number, px = PX, reach = REACH) {
+    const k = px / (2 * reach), u = (x + reach) * k, w = (z + reach) * k, s = Math.max(1, r * k);
+    for (let j = Math.max(0, Math.floor(w - s)); j <= Math.min(px - 1, w + s); j++) for (let i = Math.max(0, Math.floor(u - s)); i <= Math.min(px - 1, u + s); i++) { const at = j * px + i; field[at] = Math.max(field[at], v * (1 - smooth(0.35, 1, Math.hypot(i + 0.5 - u, j + 0.5 - w) / s))); }
   }
-  private read(field: Float32Array, x: number, z: number) {
-    const u = ((x + REACH) / (2 * REACH)) * PX - 0.5, v = ((z + REACH) / (2 * REACH)) * PX - 0.5, i = Math.floor(u), j = Math.floor(v);
-    if (i < 0 || j < 0 || i >= PX - 1 || j >= PX - 1) return field[Math.max(0, Math.min(PX - 1, j)) * PX + Math.max(0, Math.min(PX - 1, i))];
-    const a = u - i, b = v - j, k = j * PX + i;
-    return (field[k] * (1 - a) + field[k + 1] * a) * (1 - b) + (field[k + PX] * (1 - a) + field[k + PX + 1] * a) * b;
-  }
-  town = (x: number, z: number) => this.read(this.built, x, z);
-  wet = (x: number, z: number) => (this.hasWater ? this.read(this.water, x, z) : 0);
-  trodden = (x: number, z: number) => this.read(this.path, x, z);
+  town = (x: number, z: number) => (Math.abs(x) > REACH || Math.abs(z) > REACH ? 0 : read(this.built, PX, REACH, x, z));
+  trodden = (x: number, z: number) => (Math.abs(x) > REACH || Math.abs(z) > REACH ? 0 : read(this.path, PX, REACH, x, z));
+  /** Metres from the shore, more than 0 in the water. */
+  shore = (x: number, z: number) => {
+    if (!this.hasWater) return -40;
+    const far = smooth(268, 284, Math.max(Math.abs(x), Math.abs(z)));
+    return (far < 1 ? read(this.water.near, PX, REACH, x, z) * (1 - far) : 0) + (far > 0 ? read(this.water.far, FPX, FAR, x, z) * far : 0);
+  };
+  wet = (x: number, z: number) => smooth(-4, 4, this.shore(x, z));
+  /** 0 to 1: open ground that is strewn with stones. */
+  stony = (x: number, z: number) => smooth(0.56, 0.7, layered(x / 44 + this.seed, z / 44 + 21, 3)) * (1 - smooth(0.02, 0.12, this.town(x, z))) * (1 - smooth(-12, -4, this.shore(x, z)));
+  /** 0 to 1: bare rock. */
+  rock = (x: number, z: number) => (this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) : 0);
 
   /** Roads that leave by the gates, or where the streets end, and wander off over the land. */
   private lay() {
-    const gates = this.plan.parts.filter((p) => p.piece === "gate").map((p) => [p.at.elements[12] * METRES, p.at.elements[14] * METRES] as [number, number]), from = gates.length ? gates.slice(0, 6) : [0.5, 2.2, 3.9].map((a): [number, number] => { let r = 20; while (r < 170 && this.town(Math.cos(a) * r, Math.sin(a) * r) > 0.12) r += 4; return [Math.cos(a) * (r - 6), Math.sin(a) * (r - 6)]; });
+    const gates = this.plan.parts.filter((p) => p.piece === "gate").map((p) => [p.at.elements[12] * METRES, p.at.elements[14] * METRES] as [number, number]), from = gates.length ? gates.slice(0, 6) : [0.5, 2.2, 3.9].map((a): [number, number] => { let r = 172; while (r > 20 && this.town(Math.cos(a) * r, Math.sin(a) * r) < 0.12) r -= 4; return [Math.cos(a) * (r - 6), Math.sin(a) * (r - 6)]; });
     from.forEach(([x, z], n) => {
       let way = Math.atan2(z, x);
-      const line: [number, number][] = [[x - Math.cos(way) * 8, z - Math.sin(way) * 8]], turn = (hash(n, this.seed) - 0.5) * 0.03;
-      for (let i = 0; i < 90; i++) { line.push([x, z]); way += turn + (layered(i * 0.12, n * 9 + this.seed, 2) - 0.5) * 0.14; const a = x + Math.cos(way) * 5, b = z + Math.sin(way) * 5; if (this.wet(a, b) > 0.25) way += 0.5; else { x = a; z = b; } }
-      this.tracks.push(line);
-      for (let i = 1; i < line.length; i++) for (let k = 0; k < 5; k++) { const t = k / 5; this.dab(this.path, line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t, 3.6, 0.9); }
+      const line: [number, number][] = [[x - Math.cos(way) * 8, z - Math.sin(way) * 8]], turn = (hash(n, this.seed) - 0.5) * 0.02;
+      for (let i = 0; i < 230; i++) {
+        line.push([x, z]);
+        way += turn + (layered(i * 0.12, n * 9 + this.seed, 2) - 0.5) * 0.14;
+        // Roads go round the water and between the hills.
+        const s = [0, -0.5, 0.5, -1.1, 1.1, 1.8, -1.8].find((t) => this.shore(x + Math.cos(way + t) * 13, z + Math.sin(way + t) * 13) < -7 && this.hill(x + Math.cos(way + t) * 30, z + Math.sin(way + t) * 30) < 9) ?? 0;
+        way += s * 0.45; x += Math.cos(way) * 5; z += Math.sin(way) * 5;
+      }
+      for (let i = 1; i < line.length; i++) {
+        if (this.shore(...line[i]) > -2) break;
+        for (let k = 0; k < 5; k++) { const t = k / 5; this.dab(this.path, line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t, 3.6, 0.9); }
+        this.dab(this.ways, ...line[i], 7, 0.9, FPX, FAR);
+      }
     });
   }
   /** Leaves and shade under what grows. */
   shed(x: number, z: number, r: number) { this.dab(this.litter, x, z, r, 0.85); }
 
+  /** The hills about a town in a valley: those of the plan, and beyond them others that leave the valley open at two ends. */
+  private hill(x: number, z: number): number {
+    if (!this.rocky) return 0;
+    const { hills } = this.plan, edge = HILL_REACH * METRES * 0.985, r = Math.hypot(x, z), m = Math.max(Math.abs(x), Math.abs(z)), k = m > edge ? edge / m : 1;
+    const own = hills ? this.plan.lie((x * k) / METRES, (z * k) / METRES) * METRES * Math.exp(-Math.max(0, m - edge) / 90) : 0;
+    if (r < 130) return own;
+    const a = Math.atan2(z, x) + 0.5 * Math.sin(r / 260 + this.seed), side = Math.abs(Math.sin(a - 1.15 - (this.seed % 5) * 0.13)), open = 0.1 + 0.9 * smooth(0.22, 0.75, side + (layered(x / 160, z / 160 + 5, 2) - 0.5) * 0.5);
+    const rise = smooth(150, 430, r) * 0.62 + smooth(380, 1300, r) * 0.75;
+    return own + open * rise * (16 + 74 * layered(x / 210 + this.seed, z / 210, 3) ** 1.3 + 46 * (ridged(x / 330 + 7, z / 330 + this.seed, 3) - 0.35));
+  }
+
   height(x: number, z: number): number {
-    const r = Math.hypot(x, z), s = this.seed, town = this.town(x, z), out = 1 - 0.86 * smooth(0.02, 0.4, town), { hills } = this.plan;
-    let h = (layered(x / 105 + s, z / 105, 2) - 0.5) * 11 * out + (layered(x / 31, z / 31 + s, 2) - 0.5) * 1.1 * out;
-    // Dunes: long backs that the wind has turned one way, steeper on the lee.
-    const away = smooth(120, 330, r) * out * this.dunes;
-    if (away > 0) { const u = x * 0.82 + z * 0.57 + 26 * layered(x / 140, z / 140 + s, 2), v = u / 88 + layered(x / 210 + 4, z / 210, 2) * 1.6, t = v - Math.floor(v), back = t < 0.7 ? smooth(0, 0.7, t) : 1 - smooth(0.7, 1, t); h += back * 6.5 * away * (0.35 + 0.9 * layered(x / 170, z / 170 + 9, 2)); }
-    if (r > 500) h += smooth(500, 1500, r) * (layered(x / 620 + s, z / 620, 4) - 0.42) * 60 * (0.3 + this.dunes) + smooth(2300, 4300, r) * Math.max(0, layered(x / 1500 + 3, z / 1500 + s, 5) - 0.44) * 900 * this.dunes;
-    if (hills) { const side = 1 - smooth(0.86, 1, Math.max(Math.abs(x), Math.abs(z)) / (HILL_REACH * METRES)); if (side > 0) h = h * (1 - side * 0.7) + this.plan.lie(x / METRES, z / METRES) * METRES * side; }
-    const w = this.wet(x, z);
-    if (w > 0.001) h = h * (1 - smooth(0.05, 0.4, w)) - smooth(0.12, 0.85, w) * 3.2;
+    const r = Math.hypot(x, z), s = this.seed, town = this.town(x, z), out = 1 - 0.86 * smooth(0.02, 0.4, town);
+    let h = (layered(x / 105 + s, z / 105, 2) - 0.5) * (this.rocky ? 3 : 9) * out + (layered(x / 31, z / 31 + s, 2) - 0.5) * 1.1 * out;
+    // Dunes: long soft backs that the wind has turned one way, steeper on the lee, and small ones that ride on them.
+    const away = smooth(this.rim + 12, this.rim + 130, r) * out * this.dunes;
+    if (away > 0) {
+      const u = x * 0.82 + z * 0.57 + 44 * layered(x / 170, z / 170 + s, 2), v = u / 128 + layered(x / 260 + 4, z / 260, 2) * 1.9, t = v - Math.floor(v), back = t < 0.68 ? smooth(0, 0.68, t) : 1 - smooth(0.68, 1, t), much = smooth(0.3, 0.72, layered(x / 230 + s, z / 230 + 9, 2));
+      h += back * 21 * away * (0.16 + much);
+      const w = (x * 0.9 + z * 0.44 + 9 * layered(x / 38, z / 38 + s, 2)) / 31 + 5, q = w - Math.floor(w);
+      h += (q < 0.7 ? smooth(0, 0.7, q) : 1 - smooth(0.7, 1, q)) * 1.5 * away * much * layered(x / 60 + 2, z / 60, 2) * 1.6;
+    }
+    if (r > 500) h += smooth(500, 1500, r) * (layered(x / 620 + s, z / 620, 4) - 0.42) * 60 * (0.3 + this.dunes) + smooth(2300, 4300, r) * Math.max(0, layered(x / 1500 + 3, z / 1500 + s, 5) - 0.44) * 900 * Math.max(this.dunes, this.rocky ? 0.9 : 0);
+    if (this.rocky) {
+      const hill = this.hill(x, z), bare = smooth(1.5, 9, hill) * (1 - smooth(0.02, 0.2, town) * 0.96);
+      h = h * (1 - smooth(1, 6, hill) * 0.7) + hill;
+      if (bare > 0.01) h += bare * ((ridged(x / 47 + s, z / 47, 3) - 0.42) * 15 + (ridged(x / 13 + 2, z / 13 + s, 2) - 0.45) * 3.6 * (1 - smooth(260, 420, r)));
+    }
+    // Where there is water the land about it lies above it.
+    if (this.hasWater && h < 0.4) h = 0.4 - 0.7 * (1 - Math.exp((h - 0.4) / 0.7));
+    // Banks: the land comes down to the water, and beyond the town, where the sheet is coarse, the water is only painted on it.
+    const d = this.shore(x, z);
+    if (d > -26) { const k = smooth(-24, -4, d), deep = 1 - smooth(262, 280, Math.max(Math.abs(x), Math.abs(z))); h = h * (1 - k) + 0.3 * k - 0.86 * smooth(-5.5, 0, d) - deep * (0.1 + 2.6 * smooth(0, 9, d)) * smooth(-0.6, 0.3, d); }
     return h;
   }
 
-  /** What each place sees of the sky and of the sun, given what stands about. Red: sky at the ground. Green: how high the things around are. Blue: how much of the ground around has sun. */
+  /** What each place sees of the sky and of the sun, given what stands about. Red: sky at the ground. Green: how high the things around are. Blue: how much of the ground around has sun. Alpha: stones, or bare rock. */
   around(bulks: Bulk[], sun: THREE.Vector3): THREE.DataTexture {
     const n = 384, k = n / (2 * REACH), high = new Float32Array(n * n), out = new Uint8Array(n * n * 4);
     for (const b of bulks) {
@@ -132,14 +152,20 @@ export class Ground {
     }
     blur(sky, n, 1); blur(lit, n, 3);
     const about = blur(high.slice(), n, 3);
-    for (let i = 0; i < n * n; i++) { out[i * 4] = sky[i] * 255; out[i * 4 + 1] = Math.min(255, (about[i] / 25) * 255); out[i * 4 + 2] = lit[i] * 255; out[i * 4 + 3] = 255; }
+    for (let i = 0; i < n * n; i++) { out[i * 4] = sky[i] * 255; out[i * 4 + 1] = Math.min(255, (about[i] / 25) * 255); out[i * 4 + 2] = lit[i] * 255; const x = ((i % n) + 0.5) / k - REACH, z = (Math.floor(i / n) + 0.5) / k - REACH; out[i * 4 + 3] = Math.max(this.stony(x, z), this.rock(x, z)) * 255; }
     return picture(out, n);
   }
-  /** Red: town. Green: water. Blue: road. Alpha: what fell from the plants. */
+  /** Red: town. Green: how far the shore is, 40 metres in all. Blue: road. Alpha: what fell from the plants. */
   masks(): THREE.DataTexture {
-    const out = new Uint8Array(PX * PX * 4), fields = [this.built, this.water, this.path, this.litter];
-    for (let i = 0; i < PX * PX; i++) for (let k = 0; k < 4; k++) out[i * 4 + k] = Math.min(255, fields[k][i] * 255);
+    const out = new Uint8Array(PX * PX * 4), byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+    for (let i = 0; i < PX * PX; i++) { out[i * 4] = byte(this.built[i]); out[i * 4 + 1] = this.hasWater ? byte(this.water.near[i] / 40 + 0.5) : 0; out[i * 4 + 2] = byte(this.path[i]); out[i * 4 + 3] = byte(this.litter[i]); }
     return picture(out, PX);
+  }
+  /** The wide land in the same way. Red: stones or rock. Green: the shore. Blue: road. Alpha: groves too far to be planted. */
+  wide(): THREE.DataTexture {
+    const out = new Uint8Array(FPX * FPX * 4), byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255))), cell = (2 * FAR) / FPX;
+    for (let j = 0; j < FPX; j++) for (let i = 0; i < FPX; i++) { const k = j * FPX + i, x = (i + 0.5) * cell - FAR, z = (j + 0.5) * cell - FAR, d = this.hasWater ? this.water.far[k] : -40; out[k * 4] = byte(Math.max(this.stony(x, z), this.rock(x, z))); out[k * 4 + 1] = this.hasWater ? byte(d / 40 + 0.5) : 0; out[k * 4 + 2] = byte(this.ways[k]); out[k * 4 + 3] = 0; }
+    return picture(out, FPX);
   }
 
   /** One sheet, fine about the town and ever coarser to the horizon. */
@@ -161,7 +187,13 @@ export class Ground {
     for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i) + x0, 0, at.getZ(i) + z0);
     // The dents are of a hand's or a foot's size, thick where many have walked.
     const n = side + 1, step = (half * 2) / side, high = new Float32Array(n * n);
-    for (let i = 0; i < n * n; i++) { const x = at.getX(i), z = at.getZ(i), rim = 1 - smooth(half * 0.78, half * 0.93, Math.hypot(x - x0, z - z0)); high[i] = this.height(x, z) + 0.004 + rim * dents(x, z); at.setY(i, high[i]); }
+    // The land itself is smooth: every eighth point of it is enough.
+    const by = 8, m = Math.ceil(side / by) + 1, broad = new Float32Array(m * m);
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) broad[j * m + i] = this.height(x0 - half + i * by * step, z0 - half + j * by * step);
+    for (let i = 0; i < n * n; i++) {
+      const x = at.getX(i), z = at.getZ(i), rim = 1 - smooth(half * 0.78, half * 0.93, Math.hypot(x - x0, z - z0)), u = (i % n) / by, v = Math.floor(i / n) / by, a = Math.min(m - 2, Math.floor(u)), b = Math.min(m - 2, Math.floor(v)), k = b * m + a, s = u - a, t = v - b;
+      high[i] = (broad[k] * (1 - s) + broad[k + 1] * s) * (1 - t) + (broad[k + m] * (1 - s) + broad[k + m + 1] * s) * t + 0.004 + (rim > 0 ? rim * dents(x, z) : 0); at.setY(i, high[i]);
+    }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, l = j * n + Math.max(0, i - 1), r = j * n + Math.min(n - 1, i + 1), u = Math.max(0, j - 1) * n + i, d = Math.min(n - 1, j + 1) * n + i, nx = (high[l] - high[r]) / (2 * step), nz = (high[u] - high[d]) / (2 * step), m = Math.hypot(nx, 1, nz); way.setXYZ(k, nx / m, 1 / m, nz / m); }
     return geometry;
   }

@@ -2,12 +2,13 @@ import * as THREE from "three/webgpu";
 import type { Kit } from "../towns";
 import type { Plan } from "../cityplans";
 import { Crowd, type Item } from "./crowd";
-import { hash, METRES, type Bulk, type Ground } from "./ground";
+import { type Bulk, type Ground } from "./ground";
+import { hash, layered, METRES } from "./land";
 import type { Pack } from "./pack";
+import { FOOT } from "./water";
 
 /** The houses, walls and great buildings of a plan. Those that were not made anew come from the map's own kit, in the new stuff. */
 
-const FOOT: Record<string, [number, number]> = { wall: [0.5, 0.12], gate: [0.5, 0.2], porch: [0.5, 0.12], hall: [0.48, 0.33], enclosure: [0.5, 0.34] };
 /** What the kit's colours are made of: wood, dark, and all else a wall with its own tone. */
 const WOOD = new THREE.Color("#a5805f"), DARK = new THREE.Color("#3a2a20"), WALL = new THREE.Color("#f4eee4"), STONY = /rock|esplanade|citadel|pharos|aqsa|umayyad|tomb|porch|bridge/;
 
@@ -30,7 +31,26 @@ function fromKit(kit: Kit, piece: string): THREE.BufferGeometry | null {
   return shape;
 }
 
+/** Where a roof is free, in metres of the house as it was modelled: x, height, z. */
+const ROOFS: Record<string, [number, number, number][]> = {
+  house1: [[-3, 5.45, 2], [0, 5.45, 2.1], [3, 5.45, 2], [2.5, 7.65, -2]],
+  house2: [[-3.4, 7.65, -2.8], [-0.7, 7.65, -2.4], [-3.2, 7.65, 0.2], [-0.6, 7.65, 1], [-3, 7.65, 2.9], [3.4, 4.15, 0.6]],
+  house3: [[-4.6, 6.85, -4.2], [-1.5, 6.85, -4.2], [1.5, 6.85, -4.2], [4.6, 6.85, -4.2], [-4, 4.65, 4.6], [0, 4.65, 4.6], [3.5, 4.65, 4.6], [5, 5.55, 0]],
+  house5: [[-3.6, 8.95, -2.2], [-1, 8.95, -0.6], [1.8, 8.95, -2.2], [3.8, 8.95, -0.6], [-2.8, 4.25, 3.2]],
+  house6: [[1.6, 4.85, 3.4], [-1.8, 7.25, -3], [1.6, 7.25, -3]],
+  house9: [[-3, 13.65, 2.4], [0, 13.65, 2.4], [3, 13.65, 2.4]],
+};
+/** Where a whole room more fits on a roof. */
+const UPPER: Record<string, [number, number, number]> = { house2: [-2, 7.6, -1.9], house5: [-2.2, 8.9, -1.4] };
+/** Courts inside a house, wide enough for a tree. */
+const COURTS: Record<string, [x: number, z: number, room: number]> = { house3: [0.2, 0.6, 0.62], house10: [0, 0, 0.5] };
+const WARES = ["roof-mats", "roof-mats", "roof-jars", "roof-wood", "roof-shade", "roof-cloth", "roof-line", "roof-low", "roof-room", "roof-shade", "roof-jars"];
+/** The clay of a house: its own earth, lime wash, grey earth, red earth. */
+const TONES: [number, number, number][] = [[1, 1, 1], [1.04, 1.0, 0.95], [1.2, 1.22, 1.24], [0.84, 0.85, 0.87], [1.06, 0.88, 0.76], [0.93, 0.86, 0.8], [1.12, 1.08, 0.98]];
+
 export class Built {
+  /** Where a tree may stand in a court or a yard, and how large. */
+  readonly courts: [x: number, z: number, size: number][] = [];
   readonly where = new Map<string, Item[]>();
   readonly bulks: Bulk[] = [];
   /** Roofs of houses, in metres, for the name pins. */
@@ -41,16 +61,65 @@ export class Built {
     plan.parts.forEach((part, i) => {
       if (/^(tree\d|palm)$/.test(part.piece)) return;
       part.at.decompose(spot, quat, size); turn.setFromQuaternion(quat, "YXZ"); tint.set(part.tint);
-      const x = spot.x * METRES, z = spot.z * METRES, [w, d] = FOOT[part.piece] ?? [0.46, 0.46], sx = size.x * METRES, sy = size.y * METRES, sz = size.z * METRES * (part.piece === "wall" ? 0.55 : 1), lift = spot.y - plan.lie(spot.x, spot.z), reach = Math.max(sx * w, sz * d) * 0.7;
-      const y = Math.min(ground.height(x, z), ground.height(x + reach, z), ground.height(x - reach, z), ground.height(x, z + reach), ground.height(x, z - reach)) - 0.12 + lift * METRES;
-      const list = this.where.get(part.piece) ?? [], luck = hash(i * 7 + 3, Math.round(x * 13 + z));
+      let sy = size.y * METRES;
+      const x = spot.x * METRES, z = spot.z * METRES, [w, d] = FOOT[part.piece] ?? [0.46, 0.46], sx = size.x * METRES, sz = size.z * METRES * (part.piece === "wall" ? 0.55 : 1), lift = spot.y - plan.lie(spot.x, spot.z), reach = Math.max(sx * w, sz * d) * 0.7;
+      // Boats and wheels are at the water, the piers of a bridge in it, and what stands on a rock in the sea keeps its height.
+      const at = /boats/.test(part.piece) ? ground.level - 0.1 : /wheel/.test(part.piece) ? ground.level - 0.7 : /bridge/.test(part.piece) ? ground.level - 1.6 : lift > 0.001 || /tell/.test(part.piece) ? Math.max(-0.4, ground.height(x, z)) : null;
+      const y = at !== null ? at + (/bridge|boats|wheel/.test(part.piece) ? 0 : lift * METRES) : Math.min(ground.height(x, z), ground.height(x + reach, z), ground.height(x - reach, z), ground.height(x, z + reach), ground.height(x, z - reach)) - 0.12 + lift * METRES;
+      const list = this.where.get(part.piece) ?? [], luck = hash(i * 7 + 3, Math.round(x * 13 + z)), house = /^house/.test(part.piece);
+      // The houses are only a pattern: some are low, some high, each quarter in its own way, and no two of one clay.
+      const tall = house ? 0.82 + 0.3 * hash(i + 11, 5) + 0.34 * Math.max(0, layered(x / 46 + 3, z / 46, 2) - 0.36) * (part.piece === "house4" ? 0.4 : 1.4) : 1;
+      if (house) { sy *= tall; const t = TONES[Math.floor(hash(i + 5, 23) * TONES.length)], k = 0.93 + hash(i + 2, 41) * 0.14; tint.setRGB(tint.r * t[0] * k, tint.g * t[1] * k, tint.b * t[2] * k); }
       list.push({ x, y, z, turn: turn.y, size: [sx, sy, sz], luck: /^(wall|tower|gate)$/.test(part.piece) ? 0.1 + luck * 0.5 : luck, tint: [tint.r, tint.g, tint.b, 1] });
       this.where.set(part.piece, list);
       const high = /mosque/.test(part.piece) ? 0.27 : /enclosure/.test(part.piece) ? 0.15 : /hall|porch/.test(part.piece) ? 0.4 : /^wall|gate|tower/.test(part.piece) ? 1.1 : 0.72;
       if (!/tell/.test(part.piece)) this.bulks.push({ x, z, w: sx * w, d: sz * d, turn: turn.y, top: high * sy });
-      if (/^house/.test(part.piece)) this.roofs.push([x, y + sy * 0.8, z]);
+      if (house) { this.roofs.push([x, y + sy * 0.8, z]); this.furnish(part.piece, i, { x, y, z, turn: turn.y, size: [sx, sy, sz], luck, tint: [tint.r, tint.g, tint.b, 1] }); }
     });
     this.close();
+    this.yards(ground);
+  }
+  private add(piece: string, item: Item) { const list = this.where.get(piece) ?? []; list.push(item); this.where.set(piece, list); }
+  /** What people keep on their roofs, and a tree in the court. */
+  private furnish(piece: string, i: number, house: Item) {
+    const { x, y, z, turn, size, luck, tint } = house, c = Math.cos(turn), s = Math.sin(turn), at = (u: number, v: number) => [x + (u * c + v * s) * size[0] / 10, z + (v * c - u * s) * size[2] / 10] as const;
+    const court = COURTS[piece];
+    if (court && hash(i, 77) < 0.75) this.courts.push([...at(court[0], court[1]), court[2] * size[0] / 10]);
+    const upper = UPPER[piece], room = upper && hash(i, 31) < 0.42;
+    if (room) { const [u, v] = at(upper[0], upper[2]); this.add("roof-upper", { x: u, y: y + upper[1] * size[1] / 10, z: v, turn: turn + (hash(i, 8) < 0.5 ? 0 : Math.PI), size: [0.95, 0.9 + hash(i, 9) * 0.2, 0.95], luck, tint }); }
+    (ROOFS[piece] ?? []).forEach(([u, high, v], k) => {
+      if (hash(i * 3 + k, 19) > 0.62 || (room && Math.abs(high - upper[1]) < 0.2 && Math.hypot(u - upper[0], v - upper[2]) < 3.4)) return;
+      const what = WARES[Math.floor(hash(i + 7, k * 5 + 2) * WARES.length)], [a, b] = at(u, v), clay = what === "roof-room" || what === "roof-low", t = turn + Math.floor(hash(k, i) * 4) * (Math.PI / 2) + (clay ? 0 : (hash(k + 3, i) - 0.5) * 0.4), g = 0.85 + hash(k + 9, i) * 0.25;
+      this.add(what, { x: a, y: y + (high * size[1]) / 10 + 0.02, z: b, turn: t, size: [g, g, g], luck: clay ? luck : hash(i + k, 3), tint: clay ? tint : [1, 1, 1, 1] });
+    });
+  }
+  /** Where there is room behind or beside a house it has a yard, with a tree in some. */
+  private yards(ground: Ground) {
+    const all = [...this.bulks], free = (x: number, z: number, turn: number, own: Bulk) => {
+      const c = Math.cos(turn), s = Math.sin(turn);
+      for (const u of [-3.6, 0, 3.6]) for (const v of [-2.2, 0.6, 4.4]) {
+        const a = x + u * c + v * s, b = z + v * c - u * s;
+        if (ground.shore(a, b) > -5 || ground.trodden(a, b) > 0.35) return false;
+        for (const o of all) { if (o === own || Math.abs(o.x - a) > 40 || Math.abs(o.z - b) > 40) continue; const p = Math.cos(o.turn), q = Math.sin(o.turn), dx = a - o.x, dz = b - o.z; if (Math.abs(dx * p - dz * q) < o.w + 0.9 && Math.abs(dx * q + dz * p) < o.d + 0.9) return false; }
+      }
+      return true;
+    };
+    for (const [piece, items] of [...this.where]) if (/^house/.test(piece)) items.forEach((h, i) => {
+      if (hash(i + 4, 61) > 0.6) return;
+      const own = this.bulks.find((b) => b.x === h.x && b.z === h.z);
+      if (!own) return;
+      for (const [turn, deep] of [[h.turn + Math.PI, own.d], [h.turn + Math.PI / 2, own.w], [h.turn - Math.PI / 2, own.w]]) {
+        const d = deep + 2.55, x = h.x + Math.sin(turn) * d, z = h.z + Math.cos(turn) * d;
+        if (!free(x, z, turn, own)) continue;
+        // On a slope there is no room for one.
+        const c = Math.cos(turn), s = Math.sin(turn), rises = [[-3.2, -2.6], [3.2, -2.6], [-3.2, 2.7], [3.2, 2.7], [0, 0]].map(([u, v]) => ground.height(x + u * c + v * s, z + v * c - u * s)), low = Math.min(...rises);
+        if (Math.max(...rises) - low > 0.8) continue;
+        const b: Bulk = { x, z, w: 3.3, d: 2.8, turn, top: 1.4, soft: 0.5 };
+        this.add("yard", { x, y: low - 0.05, z, turn, size: [1, 0.9 + hash(i, 12) * 0.25, 1], luck: h.luck, tint: h.tint });
+        all.push(b); this.bulks.push(b); this.courts.push([x, z, 0.5 + hash(i, 3) * 0.3]);
+        break;
+      }
+    });
   }
   /** The plan leaves room at each gate; here the wall runs up to it. */
   private close() {

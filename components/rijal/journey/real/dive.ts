@@ -1,4 +1,4 @@
-import { hash } from "./ground";
+import { hash } from "./land";
 import { Place, QUALITY, type Quality, type Where } from "./place";
 import type { View } from "./eye";
 
