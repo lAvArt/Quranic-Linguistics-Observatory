@@ -179,6 +179,29 @@ The order of undated stops stays the weakest part: a telling is not always in or
 
 The land in `public/rijal/world` holds no narrator data. `scripts/rijal/make-world.sh` makes it with Blender from the open sources listed in `public/rijal/world/CREDITS.md`; the download names it expects are at the top of `relief_prep.py`. A new journey needs a closer sheet for each of its towns; without one the page shows the whole map's detail there.
 
+### The dive
+
+The map is a painted paper map. A dive leaves it: the paper town washes out as before, and through the wash comes the same town as a real place in low sun (`components/rijal/journey/real`). It is on a canvas of its own over the map, and the map rests while it is covered. Nothing of it is downloaded before the first dive.
+
+- **What stands where** comes from the same plan as on the paper (`planOf` in `cityplans.ts`), at 200 m to a unit. The land, the plants and the wear of the walls are atmosphere. The note that the streets are only a pattern holds for both. The Kaaba is the plain one of the paper town. No people, no figures.
+- **Two views.** From the air, and from the ground at the edge of the town ("Down to the ground", or zooming in past the lowest point; "Back above the town", or zooming out). Where one stands is chosen in `eye.ts`: level ground, a gate in view if there is one, the sun on the near side.
+- **The hour is fixed**, shortly before evening. The hour of the map does not change it.
+- **Steps** (`QUALITY` in `place.ts`): `full` with a strong card, `even` with a weaker one, `light` with others and with WebGL 2. The device is judged once in `dive.ts`. If frames stay slow for two seconds it goes down a step by itself, and after the last one back to the paper town.
+- **Who keeps the paper town:** small screens, `prefers-reduced-motion`, data saving, no graphics card, no WebGL, and anyone for whom loading fails.
+
+| File | Does |
+|---|---|
+| `dive.ts` | Loads, shows, takes hold of pointer and wheel, lets go |
+| `place.ts` | One town: light, shadows, the steps from light to picture |
+| `ground.ts` | Height of the land, roads, water, what each spot sees of the sky |
+| `growth.ts` | Plants, stones, dead wood, and the foreground where one stands |
+| `built.ts` | Houses and walls. Pieces not modelled anew are taken from the map's kit (`kit.gz.bin`) |
+| `stuff.ts` | Sand, walls, leaves, stone, water, sky, as shaders |
+| `crowd.ts` | Many copies of one thing, each as fine as it is near |
+| `pack.ts` | Reads the `.bin` files |
+
+The files in `public/rijal/real` are made by `scripts/rijal/real`; sources, terms and how to make them again are in `public/rijal/real/CREDITS.md`.
+
 ## Report codes
 
 Left out of the bundle:
