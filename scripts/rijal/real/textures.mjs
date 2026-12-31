@@ -36,13 +36,7 @@ async function leaf(name, picture, clear, size, quality = 78, bare = null, to = 
   await save(px, size, 4, `leaf-${name}`, quality, to);
 }
 const M = (id, file) => path.join(models, id, file);
-// The leaves of the trees are for plants.mjs, which makes sprays of them. The olive before the eye keeps its own.
-const kept = path.join(from, "leaves"); fs.mkdirSync(kept, { recursive: true });
-await leaf("acacia", M("jacaranda_tree", "textures/jacaranda_tree_leaves_diff_1k.jpg"), M("jacaranda_tree", "leaves_alpha.png"), 1024, 95, null, kept);
-await leaf("olive", M("island_tree_02", "textures/island_tree_02_leaves_diff_1k.jpg"), M("island_tree_02", "leaves_alpha.png"), 1024, 95, null, kept);
-await leaf("olive", M("island_tree_02", "textures/island_tree_02_leaves_diff_1k.jpg"), M("island_tree_02", "leaves_alpha.png"), 512);
-await leaf("tamarisk", M("tree_small_02", "textures/tree_small_02_leaves_diff_1k.jpg"), M("tree_small_02", "leaves_alpha.png"), 1024, 95, (u, v, r, g, b) => (u > 0.5 && b < g * 0.5 && r > g * 0.84) || u > 0.862 || (u > 0.45 && v > 0.695), kept);
-for (const [name, id] of [["thicket", "searsia_burchellii"], ["bush", "searsia_lucida"], ["saltbush", "othonna_cerarioides"], ["scrub", "wild_rooibos_bush"]]) await leaf(name, M(id, `textures/${id}_diff_1k.jpg`), M(id, "Alpha.png"), 1024, 74);
+await leaf("scrub", M("wild_rooibos_bush", "textures/wild_rooibos_bush_diff_1k.jpg"), M("wild_rooibos_bush", "Alpha.png"), 1024, 74);
 
 // The palm: a green blade, a dry one, half a frond of each, the stem, and a bunch of dates.
 let seed = 5; const roll = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };

@@ -77,7 +77,7 @@ export class Sheets {
   /** One picture. Those that a model laid out itself (leaves, stones, dead wood) count from their top. */
   one(name: string, colours = true): Promise<THREE.Texture> {
     let has = this.own.get(name);
-    if (!has) this.own.set(name, has = image(`${name}.webp`).then((img) => { const map = tiled(new THREE.Texture(img)); map.flipY = !/^(leaf|clump|rock\d|stones|log|branch)/.test(name); if (colours) map.colorSpace = THREE.SRGBColorSpace; return map; }));
+    if (!has) this.own.set(name, has = image(`${name}.webp`).then((img) => { const map = tiled(new THREE.Texture(img)); map.flipY = !/^(leaf|twigs|rock\d|stones|log|branch)/.test(name); if (colours) map.colorSpace = THREE.SRGBColorSpace; return map; }));
     return has;
   }
   dispose() { for (const map of [this.land, this.landN, this.walls, this.wallsN, this.clouds]) if (map) { map.dispose(); (map.source as { data: unknown }).data = null; } for (const map of this.own.values()) void map.then((m) => m.dispose()); this.own.clear(); }
@@ -122,7 +122,7 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
     const tilt = sand.tilt.mul(0.5).toVar(), paint = sand.paint.toVar();
     const put = (what: ReturnType<typeof lay>, much: N, deep: number, strong = 1) => { tilt.assign(mix(tilt, what.tilt.mul(deep), much)); paint.assign(mix(paint, mix(vec3(1), what.paint, strong), much)); };
     put(steps, smoothstep(0.25, 0.6, trod.add(mid.g.mul(0.4)).sub(0.1)).mul(0.9), 0.9);
-    put(ripples, blown.mul(0.9), 0.85, 0.5);
+    put(ripples, blown.mul(smoothstep(0.35, 0.65, mid.g)).mul(0.6), 0.55, 0.4);
     put(gravel, rough.mul(0.85), 0.7, 0.8);
     put(earth, town.mul(0.8), 0.8, 0.8);
     // Lines that hooves and carts wore, along each road.
@@ -137,7 +137,7 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
     out.mulAssign(mix(vec3(1), vec3(0.76, 0.735, 0.72), smoothstep(0.35, 0.8, stones.add(mid.g.sub(0.5).mul(0.6))).mul(path.oneMinus()).mul(town.oneMinus())));
     out.mulAssign(smoothstep(0.04, 0.2, path).mul(smoothstep(0.42, 0.22, path)).mul(-0.16).add(1));
     // Under plants the ground is dark with leaves, by water it is wet.
-    out.assign(mix(out, vec3(0.13, 0.095, 0.05).mul(paint), litter.mul(0.62)));
+    out.assign(mix(out, vec3(0.13, 0.095, 0.05).mul(paint), litter.mul(0.46)));
     const damp = smoothstep(-9, -1.5, shore.add(fine.g.sub(0.5).mul(6)).add(mid.r.sub(0.5).mul(5))), wet = smoothstep(-2.4, -0.3, shore.add(fine.r.sub(0.5).mul(1.6))).toVar();
     out.assign(mix(out, out.mul(vec3(0.6, 0.57, 0.5)), damp));
     out.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.58), wet));
@@ -152,10 +152,12 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
     }
     const soft = float(1).div(far.mul(0.0016).add(1)), hump = mid.ba.sub(0.5).mul(0.55).add(noise.ba.sub(0.5).mul(0.42)).add(fine.ba.sub(0.5).mul(0.42)).mul(town.oneMinus().mul(0.8).add(0.2)).mul(over.mul(-0.76).add(1)).mul(float(1).sub(steep.mul(0.6)));
     const g = normalWorldG.toVar(), n = normalize(vec3(g.x.add(tilt.x.mul(soft)).add(hump.x), g.y, g.z.add(tilt.y.mul(soft)).add(hump.y))).toVar();
-    // Close by, the ripples that the wind makes: a hand apart, wandering, and gone where people walked.
-    const blow = xz.x.mul(0.86).add(xz.y.mul(0.51)), bent = blow.div(0.115).mul(Math.PI * 2).add(sin(xz.x.mul(1.31).add(sin(xz.y.mul(0.93)).mul(1.4))).mul(2.6)).add(sin(xz.y.mul(2.7).sub(xz.x.mul(1.9))).mul(1.1)).add(sin(xz.x.mul(0.37).add(xz.y.mul(0.29))).mul(9)).toVar(), wind = cos(bent).add(cos(bent.mul(2).add(0.9)).mul(0.35)).mul(smoothstep(15, 4, far)).mul(smoothstep(0.36, 0.58, fine.g.mul(0.65).add(mid.g.mul(0.35)))).mul(float(1).sub(path.mul(0.8))).mul(litter.oneMinus()).mul(wet.oneMinus()).mul(rough.mul(-0.7).add(1)).toVar();
-    n.assign(normalize(n.add(vec3(0.86, 0, 0.51).mul(wind).mul(0.2))));
-    out.mulAssign(sin(bent).mul(smoothstep(15, 4, far)).mul(smoothstep(0.36, 0.58, fine.g.mul(0.65).add(mid.g.mul(0.35)))).mul(0.07).add(1));
+    // Close by, in some places and faintly, the ripples that the wind makes: each patch in its own way and as wide as it likes.
+    const calm = float(1).sub(path.mul(0.8)).mul(litter.oneMinus()).mul(wet.oneMinus()).mul(rough.mul(-0.7).add(1)).mul(smoothstep(14, 4, far)).toVar(), tug = texture(sheets.clouds, xz.div(17.3).add(0.7)).toVar();
+    const waves = (x: number, y: number, long: number, k: number, there: N) => { const bent = xz.x.mul(x).add(xz.y.mul(y)).div(long).mul(Math.PI * 2).add(sin(xz.x.mul(1.31 * k).add(sin(xz.y.mul(0.93)).mul(1.4))).mul(3.4)).add(sin(xz.y.mul(2.7).sub(xz.x.mul(1.9 * k))).mul(1.3)).add(tug.r.sub(0.5).mul(46 * k)).toVar(), much = there.mul(calm).mul(tug.g.mul(0.9).add(0.25)).toVar(); return { tilt: vec3(x, 0, y).mul(cos(bent).add(cos(bent.mul(2).add(0.9)).mul(0.35))).mul(much), tone: sin(bent).mul(much) }; };
+    const one = waves(0.86, 0.51, 0.105, 1, smoothstep(0.55, 0.72, tug.g.mul(0.6).add(mid.g.mul(0.4)))), two = waves(0.97, -0.22, 0.15, 0.7, smoothstep(0.45, 0.28, tug.g.mul(0.6).add(mid.g.mul(0.4))));
+    n.assign(normalize(n.add(one.tilt.mul(0.13)).add(two.tilt.mul(0.1))));
+    out.mulAssign(one.tone.add(two.tone).mul(0.045).add(1));
     // Where the sheet is coarse the river is painted on it.
     const flood = smoothstep(-0.5, 0.5, shore).mul(smoothstep(264, 281, box)).toVar(), slow = tsl.time.mul(0.006), wave = texture(sheets.clouds, xz.div(23).add(slow)).ba.add(texture(sheets.clouds, xz.yx.div(9.3).sub(slow)).ba).sub(1).mul(0.12);
     out.assign(mix(out, mix(vec3(0.1, 0.11, 0.075), vec3(0.02, 0.055, 0.058), smoothstep(0, 7, shore)), flood)); n.assign(normalize(mix(n, vec3(wave.x, 1, wave.y), flood)));
@@ -230,7 +232,7 @@ class LeafLight extends THREE.PhysicalLightingModel {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   direct(input: any, builder: any) {
     const { lightDirection, lightColor, reflectedLight } = input, through = tsl.normalView.dot(lightDirection).negate().mul(0.6).add(0.4).saturate(), ahead: N = pow((tsl.positionViewDirection as N).dot(lightDirection.negate()).saturate(), 5);
-    reflectedLight.directDiffuse.addAssign((tsl.diffuseColor.rgb as N).mul(vec3(1.15, 1.2, 0.5)).mul(lightColor).mul(through.mul(0.42).add(ahead.mul(0.55))).div(Math.PI));
+    reflectedLight.directDiffuse.addAssign((tsl.diffuseColor.rgb as N).mul(vec3(1.15, 1.2, 0.5)).mul(lightColor).mul(through.mul(0.55).add(ahead.mul(0.8))).div(Math.PI));
     super.direct(input, builder);
   }
 }
@@ -243,16 +245,15 @@ export function leafStuff(light: Light, map: THREE.Texture | null, above: Above,
   let way: N = out3;
   if (tilts) {
     const across: N = attribute("across", "vec3"), side = normalize(at.turned(varying(across))), up = normalize(at.turned(varying(vec3(feel.z, float(1).sub(feel.z.mul(feel.z)).sub(feel.w.mul(feel.w)).max(0).sqrt(), feel.w)))), face = side.cross(up), t: N = texture(tilts).rgb.sub(0.5).mul(2);
-    way = normalize(out3.mul(0.95).add(side.mul(t.x).add(up.mul(t.y)).mul(0.75)).add(face.mul(t.z).mul(dot(face, out3).sign()).mul(0.3))).toVar();
+    way = normalize(out3.mul(0.95).add(side.mul(t.x).add(up.mul(t.y)).mul(1.15)).add(face.mul(t.z).mul(dot(face, out3).sign()).mul(0.3))).toVar();
   }
-  const leaf: N = map ? texture(map).bias(-1.2).toVar() : vec4(mix(vec3(0.44, 0.33, 0.17), vec3(0.62, 0.5, 0.29), luck), 1), far = positionView.z.negate();
+  const leaf: N = map ? texture(map).bias(tilts ? -1.6 : -0.9).toVar() : vec4(mix(vec3(0.44, 0.33, 0.17), vec3(0.62, 0.5, 0.29), luck), 1), spread: N = tsl.uv().mul(map ? (map.image as { width: number }).width : 1), small: N = max(dot(dFdx(spread), dFdx(spread)), dot(dFdy(spread), dFdy(spread))).log2().mul(0.5).clamp(0, 5);
   stuff.positionNode = at.position;
   stuff.colorNode = Fn(() => {
-    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.09).clamp(0.35, 2.4) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
-    const out = own.mul(at.tint.rgb).mul(vec3(hue.add(1), hue.mul(0.4).add(1), hue.negate().mul(0.5).add(1))).mul(shade.mul(0.55).add(0.45)).mul(0.98);
-    // Small pictures of leaves lose their edges to the gaps; a little more is kept far away. Close by the edge is strewn, and several frames make it soft.
-    const strewn = tsl.interleavedGradientNoise(tsl.screenCoordinate.xy.add(tsl.frameId.mod(8).mul(5.588))).sub(0.5).mul(smoothstep(60, 20, far)).mul(0.55);
-    return vec4(out, map ? leaf.a.mul(far.mul(0.006).add(1).min(1.9)).add(strewn.mul(step(0.12, leaf.a))) : 1);
+    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.085).clamp(0.22, 1.9).mul(vec3(0.84, 0.69, 0.7)) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
+    const out = own.mul(at.tint.rgb).mul(vec3(hue.add(1), hue.mul(0.4).add(1), hue.negate().mul(0.5).add(1))).mul(tilts ? shade.mul(shade).mul(0.75).add(0.25) : shade.mul(0.55).add(0.45));
+    // Small pictures of leaves lose their edges to the gaps: the smaller the picture is on the screen, the more of the edge is kept.
+    return vec4(out, map ? leaf.a.mul(small.mul(tilts ? 0.05 : 0.2).add(1)) : 1);
   })();
   stuff.normalNode = worldNormal(way).normalize();
   stuff.roughnessNode = float(0.86);

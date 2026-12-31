@@ -6,12 +6,8 @@ Everything from others is from Poly Haven, https://polyhaven.com, and is CC0 1.0
 
 | File here | From | What | Terms |
 | --- | --- | --- | --- |
-| `bark`, the wood and shape of the acacia in the `.bin` files | https://polyhaven.com/a/jacaranda_tree | model | CC0 |
-| `leaf-olive`, `clump-olive`, olive, round bushes | https://polyhaven.com/a/island_tree_02 | model | CC0 |
-| `clump-tamarisk`, tamarisk, round bushes, the leaves of the acacia | https://polyhaven.com/a/tree_small_02 | model | CC0 |
-| `leaf-thicket`, thickets | https://polyhaven.com/a/searsia_burchellii | model | CC0 |
-| `leaf-bush`, bushes | https://polyhaven.com/a/searsia_lucida | model | CC0 |
-| `leaf-saltbush`, saltbush | https://polyhaven.com/a/othonna_cerarioides | model | CC0 |
+| `bark`, on all trees but the palm | https://polyhaven.com/a/jacaranda_tree | model | CC0 |
+| the trunk and boughs of the olive before the eye (`hero` in `near.bin`) | https://polyhaven.com/a/island_tree_02 | model | CC0 |
 | `leaf-scrub`, scrub | https://polyhaven.com/a/wild_rooibos_bush | model | CC0 |
 | `rock1` | https://polyhaven.com/a/namaqualand_boulder_02 | model | CC0 |
 | `rock2` | https://polyhaven.com/a/namaqualand_boulder_03 | model | CC0 |
@@ -36,18 +32,21 @@ Everything from others is from Poly Haven, https://polyhaven.com, and is CC0 1.0
 | `trunk` | https://polyhaven.com/a/palm_tree_bark | texture | CC0 |
 | `sky` | https://polyhaven.com/a/wasteland_clouds_puresky | sky | CC0 |
 | `leaf-palm`, date palm | Drawn and modelled for this page by `textures.mjs` and `plants.mjs`; no free collection has one | | Ours |
+| `twigs` | Drawn leaf by leaf for this page by `twigs.mjs` | | Ours |
+| the other trees and bushes in `growth.bin` and `near.bin` | Grown for this page by `grow.mjs` and `plants.mjs`, and clothed in `twigs` | | Ours |
 | `walls.bin` | Modelled for this page by `kit.mjs`: houses, walls, towers, gates, mosques, yards, what stands on roofs | | Ours |
 | `means.json` | The mean colour of each picture | | Ours |
 
-A name with `-n` holds the tilt of the surface in red and green, and its height in blue. A `clump-` holds four sprays, each a branch end of the tree with all its leaves, drawn from the model by `clumps.mjs`; the trees and round bushes are built of them. The plants are what they look like from a few steps away, not the species: the free collections have no acacia, olive, tamarisk or saltbush of the region, so trees and shrubs of the same habit stand for them.
+A name with `-n` holds the tilt of the surface in red and green, and its height in blue. The plants are what they look like from a few steps away, not portraits of species: olive, tamarisk, acacia, broom, saltbush and dry thorn are told apart by their habit and leaf.
 
 ## Making them again
 
 Download the files into a new folder that git ignores (`.rijal-sources/real`, with `models`, `tex` and `hdri` in it), then:
 
 ```bash
-node scripts/rijal/real/textures.mjs .rijal-sources/real public/rijal/real        # all pictures but the sky and the sprays, means.json
-node --max-old-space-size=12000 scripts/rijal/real/plants.mjs .rijal-sources/real public/rijal/real   # growth.bin, near.bin, clump-*
+node scripts/rijal/real/textures.mjs .rijal-sources/real public/rijal/real        # all pictures but the sky and the twigs, means.json
+node scripts/rijal/real/twigs.mjs public/rijal/real                               # twigs.webp, twigs-n.webp
+node --max-old-space-size=12000 scripts/rijal/real/plants.mjs .rijal-sources/real public/rijal/real   # growth.bin, near.bin
 node scripts/rijal/real/sky.mjs <the .hdr> public/rijal/real                      # sky.webp
 node scripts/rijal/real/kit.mjs public/rijal/real                                 # walls.bin
 ```

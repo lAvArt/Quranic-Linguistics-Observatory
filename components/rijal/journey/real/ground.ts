@@ -13,15 +13,22 @@ const PX = 512;
 /** Something that stands on the ground, for the shade it makes: middle, half sizes, turn, height. */
 export interface Bulk { x: number; z: number; w: number; d: number; turn: number; top: number; soft?: number }
 
-/** Trodden sand: soft dents with a low rim, over small humps. */
+/** Trodden sand: dents of feet and hooves of all sizes, thick where many walked and gone where the wind has smoothed the sand again. */
 function dents(x: number, z: number): number {
-  const size = 0.62, i = Math.floor(x / size), j = Math.floor(z / size), thick = 0.35 + 0.65 * smooth(0.35, 0.6, layered(x / 7 + 3, z / 7, 2));
-  let deep = 0;
-  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
-    const u = (a + 0.15 + hash(a, b) * 0.7) * size, v = (b + 0.15 + hash(b + 71, a) * 0.7) * size, turn = hash(a + 13, b + 5) * 3.14, c = Math.cos(turn), s = Math.sin(turn), dx = x - u, dz = z - v, r = Math.hypot((dx * c + dz * s) / 0.42, (dz * c - dx * s) / 0.27), k = 0.4 + hash(a + 3, b + 91) * 0.6;
-    deep += k * (0.022 * Math.exp(-((r - 1.05) ** 2) * 9) - 0.062 * Math.exp(-(r ** 4) * 1.6));
+  // The places are pulled about, so that no rows show.
+  const px = x + (layered(x / 1.3 + 5, z / 1.3, 2) - 0.5) * 0.7, pz = z + (layered(x / 1.3, z / 1.3 + 8, 2) - 0.5) * 0.7, walked = smooth(0.36, 0.6, layered(x / 5.3 + 3, z / 5.3, 3));
+  let high = 0;
+  for (const [size, long, wide, deep, share] of [[0.47, 0.24, 0.15, 0.052, 0.9], [0.98, 0.5, 0.36, 0.066, 0.75]]) {
+    const i = Math.floor(px / size), j = Math.floor(pz / size), o = size * 100;
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+      const luck = hash(a + 3 + o, b + 91); if (luck > share) continue;
+      const turn = hash(a + 13, b + 5 + o) * 6.28, c = Math.cos(turn), s = Math.sin(turn), dx = px - (a + hash(a + o, b)) * size, dz = pz - (b + hash(b + 71, a + o)) * size, u = (dx * c + dz * s) / (long * (0.7 + luck * 0.7)), v = (dz * c - dx * s) / (wide * (0.7 + hash(b, a + 9) * 0.6)), r = Math.hypot(u, v);
+      if (r > 2) continue;
+      // Deepest at the toe, and the sand thrown up before it.
+      high += (0.35 + luck) * deep * (0.34 * Math.exp(-((r - 1.1) ** 2) * 7) * (1 + u * 0.6) - Math.exp(-(r ** 3) * 1.4) * (1 + u * 0.3));
+    }
   }
-  return deep * thick + (layered(x / 1.7, z / 1.7 + 9, 3) - 0.5) * 0.08 + (layered(x / 0.33, z / 0.33, 2) - 0.5) * 0.02;
+  return high * (0.22 + 0.78 * walked) + (layered(x / 2.3, z / 2.3 + 9, 3) - 0.5) * 0.1 + (layered(x / 0.29, z / 0.29, 2) - 0.5) * 0.014;
 }
 
 /** What the land of a region is like: its dunes, and whether rock stands about its towns instead. */

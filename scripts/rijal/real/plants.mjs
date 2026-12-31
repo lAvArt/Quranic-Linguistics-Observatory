@@ -6,14 +6,15 @@
  *
  * A tree of two million faces is brought down by keeping some of its leaves and making those
  * larger, so that the crown stays as full as it was. A leaf is kept as sixteen numbers and
- * drawn as a card; only wood and stone are kept as faces. The crowns of the large trees and
- * the round bushes are made of sprays instead: see clumps.mjs. Run textures.mjs before this.
+ * drawn as a card; only wood and stone are kept as faces. Most trees and bushes are grown here
+ * instead and clothed in twigs: see grow.mjs and twigs.mjs. Run textures.mjs before this.
  */
 import path from "node:path";
 import { MeshoptSimplifier } from "meshoptimizer";
-import { apart, clumps } from "./clumps.mjs";
+import { clothe, dice, grow, pipes, tufts } from "./grow.mjs";
 import { groups, readGltf } from "./gltf.mjs";
 import { Pack, solid } from "./pack.mjs";
+import { FRAMES, frameOf as frameTwig } from "./twigs.mjs";
 
 const [, , sources, out] = process.argv, models = path.join(sources, "models");
 await MeshoptSimplifier.ready;
@@ -147,44 +148,40 @@ function leaves_(pack, name, all, frames, dark) {
   pack.add(`${name}.leaves`, { kind: "leaves", ...(all[0].way && { spray: 1 }), low, high, reach, frames: frames.map((f) => [...f.mid, ...f.wide, ...f.long].map((v) => +v.toFixed(4))) }, { cards: { data: new Uint8Array(data), count: all.length, stride: 20 } });
 }
 
-/** The four sprays of a picture. */
-const SPRAYS = [0, 1, 2, 3].map((i) => ({ mid: [0.25 + (i % 2) * 0.5, 0.25 + Math.floor(i / 2) * 0.5], wide: [0.246, 0], long: [0, -0.246] }));
-const turned = (v, axis, a) => { const c = Math.cos(a), k = Math.sin(a), d = dot(v, axis) * (1 - c), w = cross(axis, v); return v.map((e, i) => e * c + w[i] * k + axis[i] * d); };
-/** A spray at a place on the skin of something green: one that faces out, and one that stands across it. */
-function spray(mid, way, half, shade, across = 0.75) {
-  const list = [], any = () => unit([roll() - 0.5, roll() - 0.5, roll() - 0.5]);
-  for (const stands of roll() < across ? [false, true] : [false]) {
-    let face = unit(way.map((v, k) => v + any()[k] * 0.75)); if (abs(face[1]) > 0.96) face = unit([face[0] + 0.4, face[1], face[2] + 0.2]);
-    let side = unit(cross([0, 1, 0], face)), up = cross(face, side); const lean = (roll() - 0.5) * 1.7;
-    if (stands) { const s = side; side = turned(s, up, Math.PI / 2 + (roll() - 0.5) * 0.7); }
-    side = turned(side, unit(cross(side, up)), lean); up = turned(up, unit(cross(side, up)), lean);
-    const h = half * (0.8 + roll() * 0.4) * (stands ? 0.92 : 1);
-    list.push({ mid: mid.map((v, k) => v + (stands ? way[k] * half * 0.22 : 0)), side: side.map((v) => v * h), up: up.map((v) => v * h), way, frame: Math.floor(roll() * 4), bend: 0, grow: 1, dark: shade });
-  }
-  return list;
+/** Parts of a crown: `n` of them about the middle, set so that there is sky between them. */
+function parts(roll, { n, ring, low, high, r, flat = 0.75, set, top = true }) {
+  const out = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + (roll() - 0.5) * 1.1, d = ring * (0.72 + roll() * 0.5), k = r * (0.75 + roll() * 0.5), y = low + (high - low) * roll() * 0.75; out.push({ c: [Math.cos(a) * d, y, Math.sin(a) * d], r: [k, k * flat, k], n: set }); }
+  if (top) out.push({ c: [(roll() - 0.5) * ring * 0.5, high, (roll() - 0.5) * ring * 0.5], r: [r * 1.05, r * flat * 1.05, r * 1.05], n: round(set * 1.2) });
+  return out;
 }
-/** A bush of `lumps` lumps, leaves down to the ground. It swells and sinks all over, dark in the hollows, and shoots stand out of it. */
-function bush(name, { wide, high, lumps, half, seed: own }) {
-  const was = seed; seed = own;
-  const L = [{ c: [0, high * 0.42, 0], r: [wide * 0.36, high * 0.56, wide * 0.36] }];
-  for (let i = 0; i < lumps; i++) { const a = (i / lumps) * 6.283 + roll() * 0.8, d = wide * (0.2 + roll() * 0.12), k = 0.2 + roll() * 0.1; L.push({ c: [Math.cos(a) * d, high * (0.2 + roll() * 0.34), Math.sin(a) * d], r: [wide * k, high * (0.26 + roll() * 0.16), wide * k] }); }
-  const deep = (p) => min(...L.map(({ c, r }) => hypot(...p.map((v, k) => (v - c[k]) / r[k])))), skin = [];
-  for (let i = 0; i < 24000; i++) { 
-    const { c, r } = L[Math.floor(roll() * L.length)], w = unit([roll() - 0.5, roll() - 0.42, roll() - 0.5]), q = w.map((v, k) => c[k] + v * r[k]), f = 5.2 / wide, swell = (Math.sin(q[0] * f * 2.1 + own) * Math.sin(q[1] * f * 2.6 + own * 2) * Math.sin(q[2] * f * 2.3 + own * 3) + 0.6 * Math.sin(q[0] * f * 4.7 + 1) * Math.sin(q[1] * f * 5.3 + 2) * Math.sin(q[2] * f * 4.1 + own)) * 0.9, p = w.map((v, k) => c[k] + v * r[k] * (1 + swell * 0.2));
-    if (p[1] < half * 0.25 || deep(p) < 0.9) continue;
-    skin.push(Object.assign(p, { swell, way: unit(w.map((v, k) => v / r[k] + (roll() - 0.5) * 0.7 / wide)) }));
-  }
-  const told = [];
-  [[0.62, 1], [1.05, 1.3], [1.9, 1.95]].forEach(([gap, grow], lod) => {
-    const all = apart(skin, half * gap, roll).flatMap((p) => { const low = min(1, p[1] / (high * 0.55)); const shoot = lod < 2 && p.swell > 0 && roll() < 0.16;
-      return spray(p.map((v, k) => v + (shoot ? p.way[k] * 0.3 + (k === 1 ? 0.35 : 0) : -p.way[k] * 0.45) * half), unit([p.way[0], p.way[1] + (shoot ? 0.9 : 0.25), p.way[2]]), half * grow * (shoot ? 0.8 : 0.9 + roll() * 0.35), (0.3 + 0.7 * low) * min(1, max(0.35, 0.78 + p.swell * 0.75)), lod === 2 ? 0.35 : 0.8); });
-    leaves_(lod ? far : near, `${name}.${lod}`, all, SPRAYS, (c) => c.dark); told.push(all.length);
+/**
+ * One that is grown here, at three distances. `trunk` is how high it stands before it parts, `stems` how many rise
+ * from the ground where there is no trunk. The nearest has all its twigs, the others a few tufts at the ends of the boughs.
+ */
+function grown(name, seed, { crown, trunk = 0, lean = 0.1, stems = 1, foot = 0.1, step, thin, power, wander, up, twigs, far: [[gap1, half1, least1], [gap2, half2, least2]], dark = 1 }) {
+  const roll = dice(seed), masses = parts(roll, crown), top = [lean * trunk * (roll() - 0.3), trunk, lean * trunk * (roll() - 0.6)], lines = [];
+  if (trunk) lines.push({ line: [[0, -0.2, 0], [top[0] * 0.3, trunk * 0.5, top[2] * 0.1], top] });
+  masses.forEach((m, i) => {
+    const under = [m.c[0] * 0.86, m.c[1] - m.r[1] * 0.75, m.c[2] * 0.86];
+    if (trunk) { const from = [top[0], trunk * (0.72 + roll() * 0.28), top[2]]; lines.push({ line: [from, [(from[0] + under[0]) / 2, from[1] + (under[1] - from[1]) * 0.42, (from[2] + under[2]) / 2], under], from: "near" }); }
+    else for (let k = 0; k < max(1, round(stems / masses.length)); k++) { const a = Math.atan2(m.c[2], m.c[0]) + (roll() - 0.5) * 1.4, f = foot * (0.4 + roll()); lines.push({ line: [[Math.cos(a) * f, -0.06, Math.sin(a) * f], [under[0] * 0.55 + (roll() - 0.5) * foot, max(0.04, under[1] * 0.45), under[2] * 0.55 + (roll() - 0.5) * foot], [under[0] + (roll() - 0.5) * m.r[0], max(0.06, under[1]), under[2] + (roll() - 0.5) * m.r[2]]] }); }
   });
-  console.log(name, told.join(" | "), "sprays"); seed = was;
+  const nodes = grow({ stems: lines, masses, step, reach: step * 4.5, kill: step * 1.7, wander, up, roll }), cards = clothe(nodes, masses, { ...twigs, roll }), told = [nodes.length];
+  const shade = new Shade(cards.map((c) => c.mid), cards.map((c) => hypot(...c.side) * hypot(...c.up) * 0.9), 26), high = max(...cards.map((c) => c.mid[1])), light = (p, lift = 1) => min(1, (0.1 + 0.95 * shade.at(p) ** 1.15) * (0.72 + 0.28 * min(1, p[1] / high)) * lift * dark);
+  const sets = [cards, tufts(cards, { gap: gap1, half: half1, kinds: twigs.kinds, across: 0.7, roll }), tufts(cards, { gap: gap2, half: half2, kinds: twigs.kinds, across: 0.35, roll })];
+  // In the middle distance some of the true twigs still stand out of the outline.
+  sets[1].push(...cards.filter((c) => c.lift > 1.02 || roll() < 0.05).filter(() => roll() < 0.3).map((c) => ({ ...c, grow: 1.35 })));
+  sets.forEach((all, lod) => {
+    leaves_(lod ? far : near, `${name}.${lod}`, all, FRAMES, (c) => { const v = light(c.mid, min(1, c.lift)); return v + (1 - v) * [0, 0.12, 0.34][lod]; });
+    const wood = pipes(nodes, { thin, power, least: [0, least1, least2][lod], sides: [[8, 5, 3], [5, 3, 3], [3, 3, 3]][lod], skip: [1, 2, 3][lod] });
+    solid(lod ? far : near, `${name}.${lod}.wood`, { ...wood, shade: new Float32Array(wood.position.length / 3).map((_, i) => light([0, 1, 2].map((c) => wood.position[i * 3 + c]))) });
+    told.push(`${all.length} twigs + ${wood.index.length / 3}`);
+  });
+  console.log(name, told.join(" | "));
 }
 
 /** One plant at three distances. `size` is its height in metres; `lods` say how many leaves and how many faces of wood. */
-async function plant(name, prims, { size, lods, leaf = /leaves|twigs/, full = 0.85, not = () => false, sprays = null }) {
+async function plant(name, prims, { size, lods, leaf = /leaves|twigs/, full = 0.85, not = () => false, hero = null }) {
   const wood = joined(prims.filter((p) => !leaf.test(p.material))), cards = [], frames = [], known = new Map();
   let tall = 0; for (let i = 1; i < wood.position.length; i += 3) tall = max(tall, wood.position[i]);
   for (const p of prims.filter((q) => leaf.test(q.material))) {
@@ -207,33 +204,23 @@ async function plant(name, prims, { size, lods, leaf = /leaves|twigs/, full = 0.
   wood.position = wood.position.map((v) => v * k);
   if (frames.length > 255) throw new Error(`${name}: ${frames.length} frames`);
   const shade = new Shade(cards.map((c) => c.mid), cards.map((c) => hypot(...c.side) * hypot(...c.up) * 1.6)), lean = weld(wood.position, wood.index), leaves = cards.filter((c) => !c.twig), twigs = cards.filter((c) => c.twig);
-  if (sprays) {
-    const { half, gaps, hero } = sprays;
-    // The acacia wears the fine sprays of the tamarisk: its own read as mats.
-    if (sprays.more) await clumps(leaves, frames, wood, path.join(sources, "leaves", `leaf-${name}.webp`), { out, name, half, ...sprays.more });
-    // Outwards is where the leaves grow thin.
-    const cell = 0.4, grid = new Map(), key = (p) => p.map((v) => Math.floor(v / cell)).join(), told = [];
-    for (const c of leaves) grid.set(key(c.mid), (grid.get(key(c.mid)) ?? 0) + 1);
-    const low = min(...leaves.map((c) => c.mid[1])), high = max(...leaves.map((c) => c.mid[1])), centre = [0, 1, 2].map((k) => leaves.reduce((sum, c) => sum + c.mid[k], 0) / leaves.length);
-    const outwards = (p) => { const g = [0, 0, 0]; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) { const n = min(60, grid.get(key([p[0] + i * cell, p[1] + j * cell, p[2] + k * cell])) ?? 0); g[0] -= i * n; g[1] -= j * n; g[2] -= k * n; } const a = unit(g), b = unit(p.map((v, k) => (v - centre[k]) / (k === 1 ? 0.7 : 1))); return unit([a[0] + b[0] * 0.8, a[1] + b[1] * 0.8 + 0.22, a[2] + b[2] * 0.8]); };
-    gaps.forEach(([gap, grow, faces, branches], lod) => {
-      const all = apart(leaves.map((c) => c.mid), gap, roll).filter((p) => (grid.get(key(p)) ?? 0) > 2).flatMap((p) => spray(p, outwards(p), half * grow, min(1, 0.12 + shade.at(p) * 1.05) * (0.8 + (0.2 * (p[1] - low)) / (high - low)), lod === 2 ? 0.4 : 0.8));
-      leaves_(lod ? far : near, `${name}.${lod}`, all, SPRAYS, (c) => c.dark);
-      const bark = thin(lean, faces, branches);
-      solid(lod ? far : near, `${name}.${lod}.wood`, { ...bark, normal: ways(bark.position, bark.index), shade: new Float32Array(bark.position.length / 3).map((_, i) => shade.at([0, 1, 2].map((c) => bark.position[i * 3 + c]))) });
-      told.push(`${all.length} sprays + ${bark.index.length / 3}`);
-    });
-    if (hero) {
-      // The one that stands before the eye has every leaf, but none without a branch to hold it.
-      const [count, faces, branches, room] = hero, bark = thin(lean, faces, branches), near_ = new Map(), at = (p) => p.map((v) => Math.floor(v / room)).join();
-      for (let i = 0; i < bark.position.length; i += 3) { const p = [...bark.position.subarray(i, i + 3)]; near_.set(at(p), [...(near_.get(at(p)) ?? []), p]); }
-      const held = (m) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const q of near_.get(at([m[0] + i * room, m[1] + j * room, m[2] + k * room])) ?? []) if (hypot(m[0] - q[0], m[1] - q[1], m[2] - q[2]) < room) return true; return false; };
-      const kept = some(leaves.filter((c) => held(c.mid)), count).map((c) => ({ ...c, grow: 1.12 }));
-      leaves_(near, "hero", kept, frames, (c) => shade.at(c.mid));
-      const whole = tie(bark, kept.map((c) => c.mid));
+  if (hero) {
+    const told = [];
+    {
+      // The one that stands before the eye: twigs where the model has its leaves, each with its foot on the wood.
+      const [count, faces, branches, room, half] = hero, bark = thin(lean, faces, branches), wooden = new Map(), at = (p) => p.map((v) => Math.floor(v / room));
+      for (let i = 0; i < bark.position.length; i += 3) { const p = [...bark.position.subarray(i, i + 3)], key = at(p).join(); wooden.set(key, [...(wooden.get(key) ?? []), p]); }
+      const foot = (m) => { let best = null, far = room; const [x, y, z] = at(m); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const q of wooden.get(`${x + i},${y + j},${z + k}`) ?? []) { const d = hypot(m[0] - q[0], m[1] - q[1], m[2] - q[2]); if (d < far) { far = d; best = q; } } return best; };
+      const middle = [0, 1, 2].map((k) => leaves.reduce((sum, c) => sum + c.mid[k], 0) / leaves.length), kept = [];
+      for (const c of some(leaves, count * 3)) {
+        const q = foot(c.mid); if (!q || kept.length >= count) continue;
+        const out = unit(c.mid.map((v, k) => v - middle[k])), up = unit(c.mid.map((v, k) => (v - q[k]) / room + out[k] * 0.55 + (roll() - 0.5) * 0.5 + (k === 1 ? 0.12 : 0))), h = half * (0.75 + roll() * 0.55), way = unit(out.map((v, k) => v + up[k] * 0.5)), side = unit(cross(up, unit(way.map((v) => v + (roll() - 0.5) * 1.2))));
+        kept.push({ mid: q.map((v, k) => v + up[k] * h * 0.97), side: side.map((v) => v * h), up: up.map((v) => v * h), way, frame: frameTwig("olive", roll() < 0.55 ? "full" : roll() < 0.8 ? "thin" : "shoot"), bend: (roll() - 0.5) * 0.2 * h, grow: 1, lift: 1 });
+      }
+      leaves_(near, "hero", kept, FRAMES, (c) => shade.at(c.mid));
+      const whole = tie(bark, []);
       solid(near, "hero.wood", { ...whole, normal: ways(whole.position, whole.index), shade: new Float32Array(whole.position.length / 3).map((_, i) => shade.at([0, 1, 2].map((c) => whole.position[i * 3 + c]))) });
-      told.push(`${whole.tied} twigs`);
-      told.push(`hero ${kept.length} leaves + ${bark.index.length / 3}`);
+      told.push(`hero ${kept.length} twigs + ${bark.index.length / 3}`);
     }
     console.log(name, told.join(" | "));
     return;
@@ -264,21 +251,23 @@ function lump(name, prim, { size, lods }) {
 }
 
 const from = (id) => readGltf(path.join(models, id)), of = (all, name) => all.filter((p) => p.name.startsWith(name));
-const a = from("jacaranda_tree"); await plant("acacia", a, { size: 8, sprays: { half: 0.5, gaps: [[0.36, 1, 9000, 1200], [0.72, 1.3, 1200, 110], [1.4, 2, 260, 20]] } });
-const o = from("island_tree_02"); await plant("olive", o, { size: 5.6, sprays: { half: 0.5, more: { thick: 0.9 }, gaps: [[0.29, 1, 8000, 900], [0.52, 1.3, 1100, 90], [1.0, 2, 240, 18]], hero: [15000, 17000, 2600, 0.24] } });
-const s = from("tree_small_02"); await plant("tamarisk", s, { size: 6, not: ([u, v]) => u > 0.88 || (u > 0.6 && v > 0.7), sprays: { half: 0.55, more: { thick: 0.6, above: 0.7, limb: 0.03 }, gaps: [[0.3, 1, 7000, 700], [0.4, 1.12, 1000, 90], [1.0, 2, 220, 18]] } });
-bush("round1", { wide: 1.4, high: 0.95, lumps: 4, half: 0.27, seed: 11 }); bush("round2", { wide: 1.6, high: 0.8, lumps: 6, half: 0.27, seed: 12 });
-bush("round3", { wide: 2.7, high: 1.7, lumps: 5, half: 0.4, seed: 13 }); bush("round4", { wide: 3.1, high: 1.5, lumps: 7, half: 0.4, seed: 14 });
-bush("round5", { wide: 4.6, high: 2.9, lumps: 6, half: 0.55, seed: 15 }); bush("round6", { wide: 5.4, high: 2.5, lumps: 9, half: 0.55, seed: 16 });
-const b = from("searsia_burchellii");
-await plant("thicket1", of(b, "searsia_burchellii_large"), { size: 3, lods: [[13000, 7000, 2500, 900], [2600, 800, 90, 120], [900, 160, 16]] });
-await plant("thicket2", of(b, "searsia_burchellii_medium"), { size: 2.2, lods: [[9000, 5000, 1800, 700], [1900, 600, 70, 90], [700, 120, 14]] });
-const l = from("searsia_lucida");
-await plant("bush1", of(l, "searsia_lucida_a"), { size: 2.1, lods: [[5280, 5000, 2500, 300], [1300, 500, 60, 60], [420, 90, 10]] });
-await plant("bush2", of(l, "searsia_lucida_c"), { size: 1.5, lods: [[3960, 4000, 2000, 200], [1000, 400, 50, 40], [340, 80, 10]] });
-const h = from("othonna_cerarioides");
-await plant("saltbush1", of(h, "othonna_cerarioides_a"), { size: 1.35, lods: [[9213, 5000, 1500], [1900, 400, 60], [560, 60, 8]] });
-await plant("saltbush2", of(h, "othonna_cerarioides_b"), { size: 1.0, lods: [[4528, 3000, 800], [1200, 300, 40], [400, 50, 8]] });
+const o = from("island_tree_02"); await plant("olive", o, { size: 5.6, hero: [2300, 17000, 2600, 0.26, 0.17] });
+const feather = [["feather", 1]], olive = [["olive", 1]], salt = [["salt", 1]];
+// Bushes: domes of fine upright shoots, low ones that lie on the sand, open ones with bare stems, old ones half dead.
+grown("dome1", 21, { crown: { n: 6, ring: 0.34, low: 0.22, high: 0.46, r: 0.3, flat: 0.85, set: 46 }, stems: 14, foot: 0.1, step: 0.07, thin: 0.0032, up: 0.3, twigs: { kinds: feather, half: 0.108, much: 1.75, full: 0.75, shoots: 0.3 }, far: [[0.117, 0.147, 0.02], [0.24, 0.288, 0.03]] });
+grown("dome2", 22, { crown: { n: 7, ring: 0.62, low: 0.35, high: 0.92, r: 0.5, flat: 0.9, set: 74 }, stems: 16, foot: 0.16, step: 0.1, thin: 0.004, up: 0.3, twigs: { kinds: feather, half: 0.144, much: 1.75, full: 0.7, shoots: 0.3 }, far: [[0.179, 0.221, 0.022], [0.372, 0.446, 0.04]] });
+grown("dome3", 23, { crown: { n: 6, ring: 0.36, low: 0.14, high: 0.34, r: 0.27, flat: 0.75, set: 46 }, stems: 14, foot: 0.1, step: 0.065, thin: 0.003, up: 0.2, twigs: { kinds: salt, half: 0.101, much: 1.75, full: 0.8, shoots: 0.22 }, far: [[0.117, 0.14, 0.02], [0.228, 0.274, 0.03]] });
+grown("low1", 24, { crown: { n: 9, ring: 0.72, low: 0.07, high: 0.2, r: 0.3, flat: 0.4, set: 34 }, stems: 20, foot: 0.12, step: 0.075, thin: 0.003, up: 0.08, twigs: { kinds: [["salt", 0.75], ["dry", 0.25]], half: 0.094, much: 1.75, full: 0.7, shoots: 0.2 }, far: [[0.13, 0.14, 0.02], [0.252, 0.274, 0.03]] });
+grown("open1", 25, { crown: { n: 6, ring: 0.66, low: 0.5, high: 1.3, r: 0.4, flat: 0.8, set: 40 }, stems: 8, foot: 0.12, step: 0.11, thin: 0.005, up: 0.16, twigs: { kinds: olive, half: 0.144, much: 1.65, full: 0.55, shoots: 0.28 }, far: [[0.186, 0.206, 0.02], [0.36, 0.403, 0.035]] });
+grown("open2", 26, { crown: { n: 8, ring: 1.05, low: 1.0, high: 2.3, r: 0.6, flat: 0.75, set: 54 }, stems: 9, foot: 0.2, step: 0.15, thin: 0.0065, up: 0.14, twigs: { kinds: olive, half: 0.187, much: 1.7, full: 0.6, shoots: 0.25 }, far: [[0.262, 0.294, 0.025], [0.51, 0.576, 0.045]] });
+grown("open3", 27, { crown: { n: 8, ring: 1.15, low: 1.0, high: 2.6, r: 0.66, flat: 0.8, set: 58 }, stems: 9, foot: 0.22, step: 0.16, thin: 0.006, up: 0.2, twigs: { kinds: [["feather", 0.95], ["dry", 0.05]], half: 0.209, much: 1.75, full: 0.65, shoots: 0.3 }, far: [[0.275, 0.324, 0.025], [0.54, 0.634, 0.045]] });
+grown("dry1", 28, { crown: { n: 6, ring: 0.42, low: 0.25, high: 0.6, r: 0.3, flat: 0.8, set: 34 }, stems: 10, foot: 0.1, step: 0.08, thin: 0.0035, up: 0.14, twigs: { kinds: [["dry", 0.86], ["salt", 0.14]], half: 0.122, much: 1.75, full: 0.8, shoots: 0.2 }, far: [[0.138, 0.162, 0.012], [0.252, 0.302, 0.02]] });
+grown("dry2", 29, { crown: { n: 7, ring: 0.55, low: 0.3, high: 0.95, r: 0.36, flat: 0.8, set: 40 }, stems: 9, foot: 0.14, step: 0.09, thin: 0.004, up: 0.2, twigs: { kinds: [["feather", 0.5], ["dry", 0.5]], half: 0.137, much: 1.65, full: 0.6, shoots: 0.3 }, far: [[0.165, 0.191, 0.016], [0.312, 0.36, 0.03]] });
+// Trees: some on one trunk, some of several, all with sky between their boughs.
+grown("olive", 31, { crown: { n: 8, ring: 1.75, low: 2.5, high: 4.3, r: 0.88, flat: 0.72, set: 66 }, trunk: 1.35, lean: 0.35, step: 0.21, thin: 0.009, power: 2.15, up: 0.1, twigs: { kinds: olive, half: 0.23, much: 1.8, full: 0.7, shoots: 0.16 }, far: [[0.344, 0.382, 0.03], [0.63, 0.72, 0.06]] });
+grown("orchard", 32, { crown: { n: 9, ring: 1.7, low: 2.6, high: 5.2, r: 0.85, flat: 0.62, set: 60 }, trunk: 0.7, lean: 0.2, step: 0.22, thin: 0.0085, power: 2.25, up: 0.14, twigs: { kinds: olive, half: 0.238, much: 1.75, full: 0.6, shoots: 0.2 }, far: [[0.358, 0.398, 0.03], [0.66, 0.756, 0.06]] });
+grown("tamarisk", 33, { crown: { n: 9, ring: 1.55, low: 1.8, high: 4.6, r: 0.9, flat: 0.85, set: 62 }, trunk: 0.5, lean: 0.4, step: 0.22, thin: 0.008, power: 2.3, up: 0.18, twigs: { kinds: feather, half: 0.274, much: 1.85, full: 0.75, shoots: 0.25, droop: 0.2 }, far: [[0.344, 0.412, 0.03], [0.66, 0.792, 0.06]] });
+grown("acacia", 34, { crown: { n: 10, ring: 2.7, low: 3.9, high: 4.9, r: 1.15, flat: 0.3, set: 58 }, trunk: 1.7, lean: 0.3, step: 0.26, thin: 0.01, power: 2.2, up: 0.04, twigs: { kinds: feather, half: 0.245, much: 1.85, full: 0.75, shoots: 0.12 }, far: [[0.358, 0.412, 0.035], [0.69, 0.792, 0.07]] });
 const r = from("wild_rooibos_bush");
 await plant("scrub1", of(r, "wild_rooibos_bush_a"), { size: 0.8, lods: [[1661, 2600, 280, 123], [700, 300, 30, 60], [260, 40, 8]] });
 await plant("scrub2", of(r, "wild_rooibos_bush_b"), { size: 0.65, lods: [[676, 1600, 160, 64], [400, 200, 20, 30], [180, 30, 6]] });
