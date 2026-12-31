@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CorpusToken } from "@/lib/schema/types";
-import { dragBy, keepInView, nearestTurn, zoomAt } from "./camera";
+import { dragBy, keepInView, nearestTurn, zoomAt, type Camera } from "./camera";
 import { backgroundWeb, buildRing, hitRing, isLeft, lineAngle, rootLinks, wordOffset } from "./layout";
 
 const word = (ayah: number, position: number, root = "") =>
@@ -61,16 +61,38 @@ describe("roots", () => {
 describe("camera", () => {
   const limits = { fit: { k: 2, x: 500, y: 400, turn: 0 }, read: 18, max: 40, inner: 60, outer: 90, edge: 960 };
 
-  it("levels the line under the pointer by the time it can be read, and undoes it on the way out", () => {
-    let camera = { ...limits.fit };
-    const px = 480;
-    const py = 400 - 70 * 2; // almost straight up, where lines stand on end
-    for (let i = 0; i < 40 && camera.k < limits.read; i++) camera = zoomAt(camera, px, py, 1.1, limits);
-    const angle = Math.atan2(py - camera.y, px - camera.x);
-    expect(Math.abs(Math.sin(angle))).toBeLessThan(0.05);
-    for (let i = 0; i < 60; i++) camera = zoomAt(camera, px, py, 0.9, limits);
-    expect(camera.turn).toBeCloseTo(0);
-    expect({ ...camera, turn: 0 }).toEqual(limits.fit);
+  const under = (c: Camera, x: number, y: number) => {
+    const a = Math.atan2(y - c.y, x - c.x) - c.turn;
+    const r = Math.hypot(x - c.x, y - c.y) / c.k;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  };
+  // Above, right, below and left of the middle, all on the words.
+  it.each([[500, 260], [650, 400], [500, 550], [360, 390]])("keeps what is under the pointer there, in and out again, from %s,%s", (px, py) => {
+    let camera: Camera = { ...limits.fit };
+    const [x, y] = under(camera, px, py);
+    for (let i = 0; i < 40; i++) {
+      camera = zoomAt(camera, px, py, 1.1, limits);
+      expect(under(camera, px, py)[0]).toBeCloseTo(x, 6);
+      expect(under(camera, px, py)[1]).toBeCloseTo(y, 6);
+      expect(camera.turn).toBe(0);
+    }
+    expect(camera.k).toBe(limits.max);
+    for (let i = 0; i < 60 && camera.k > limits.fit.k * 1.1; i++) {
+      camera = zoomAt(camera, px, py, 0.9, limits);
+      if (camera.k > limits.fit.k) expect(under(camera, px, py)[0]).toBeCloseTo(x, 6);
+    }
+    expect(zoomAt(camera, px, py, 0.5, limits)).toEqual(limits.fit);
+  });
+
+  it("frames the whole ring again without a jump, wherever the pointer and the ring are", () => {
+    let camera: Camera = { k: 30, x: 2600, y: -900, turn: 2.1 };
+    for (let i = 0; i < 400 && camera.k > limits.fit.k; i++) {
+      const next = zoomAt(camera, 420, 700, 0.98, limits);
+      // No faster than the pointer's own zoom and the turning explain.
+      expect(Math.hypot(next.x - camera.x, next.y - camera.y)).toBeLessThan(260);
+      camera = next;
+    }
+    expect(camera).toEqual(limits.fit);
   });
 
   it("sets the next ayah below the one being read", () => {
@@ -81,14 +103,15 @@ describe("camera", () => {
     expect(height(0)).toBeLessThan(height(1));
   });
 
-  it.each([[500, 60], [500, 400], [980, 780]])("starts the lines at the free edge when zooming from %s,%s", (px, py) => {
-    let camera = { ...limits.fit };
-    for (let i = 0; i < 40 && camera.k < limits.read; i++) camera = zoomAt(camera, px, py, 1.1, limits);
-    const lineStart = camera.x - limits.inner * camera.k;
-    expect(lineStart).toBeLessThan(limits.edge);
-    expect(lineStart).toBeGreaterThan(limits.edge - 60);
-    // The ring's left side, where lines are level, is at the height of the screen.
-    expect(Math.abs(camera.y - py)).toBeLessThan(limits.inner * camera.k * 0.6);
+  it.each([[540, 400], [980, 780]])("lands on words when the pointer is beside them, at %s,%s", (px, py) => {
+    let camera: Camera = { ...limits.fit };
+    const way = Math.atan2(py - camera.y, px - camera.x);
+    for (let i = 0; i < 40; i++) camera = zoomAt(camera, px, py, 1.1, limits);
+    const [x, y] = [px, py].map((p, i) => p - [camera.x, camera.y][i]);
+    expect(Math.atan2(y, x)).toBeCloseTo(way, 6); // the same ayah, not another side of the ring
+    const off = Math.hypot(x, y) / camera.k;
+    expect(off).toBeGreaterThan(limits.inner - 3);
+    expect(off).toBeLessThan(limits.outer + 11);
   });
 
   it("cannot be dragged out of sight", () => {

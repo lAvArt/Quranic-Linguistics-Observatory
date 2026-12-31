@@ -340,3 +340,30 @@ test.describe("table view", () => {
     await expect(page.locator(".viz-table tbody tr")).toHaveCount(7);
   });
 });
+
+test("zooming the surah ring keeps the ayah that is under the mouse", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.goto("/en?viz=radial-sura&surah=2");
+  const box = (await page.locator(".viz-canvas-stage canvas, canvas").first().boundingBox())!;
+  const title = page.locator(".viz-tooltip-title");
+  const y = box.y + box.height * 0.52;
+  // Come in from the right, the side the ring used to turn away from, until an ayah answers.
+  let x = 0;
+  await expect(async () => {
+    for (x = box.x + box.width - 40; x > box.x + box.width / 2; x -= 14) {
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(60);
+      if (await title.count()) break;
+    }
+    expect(await title.count()).toBe(1);
+  }).toPass({ timeout: 40_000 });
+  await page.mouse.move((x -= 30), y);
+  await page.waitForTimeout(400);
+  const ayah = await title.innerText();
+  for (let i = 0; i < 16; i++) await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(300);
+  await page.mouse.move(x + 1, y);
+  await page.mouse.move(x, y);
+  await page.waitForTimeout(400);
+  await expect(title).toHaveText(ayah);
+});
