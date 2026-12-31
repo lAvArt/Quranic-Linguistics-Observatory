@@ -153,7 +153,8 @@ test.describe("with movement", () => {
     await dive.click();
     await expect(page.locator(".dv-scrub")).toBeVisible();
     const down = page.getByRole("button", { name: "Down to the ground" });
-    if (await down.waitFor({ timeout: 25_000 }).then(() => true, () => false)) {
+    const came = await down.waitFor({ timeout: 25_000 }).then(() => true, () => false);
+    if (came) {
       await down.click();
       const up = page.getByRole("button", { name: "Back above the town" });
       await expect(up).toBeVisible();
@@ -163,6 +164,14 @@ test.describe("with movement", () => {
     await page.keyboard.press("Escape");
     await expect(dive).toBeVisible({ timeout: 10_000 });
     await expect(page.locator(".jr-real")).toHaveCount(0, { timeout: 10_000 });
+    // A town that was just left is still there, and nothing is asked for again.
+    if (came) {
+      const asked: string[] = [];
+      page.on("request", (r) => { if (r.url().includes("/rijal/real/")) asked.push(r.url()); });
+      await dive.click();
+      await expect(down).toBeVisible({ timeout: 10_000 });
+      expect(asked).toEqual([]);
+    }
     expect(wrong).toEqual([]);
   });
 });
