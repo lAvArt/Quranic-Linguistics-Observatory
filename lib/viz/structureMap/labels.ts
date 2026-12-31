@@ -36,6 +36,7 @@ export const ROOT_PX = 15;
 export const TIP_PX = 11;
 /** Drill mode: this many of the surah's commonest roots are labelled first. */
 const HEAVY_ROOTS = 14;
+const HEAVY_ROOTS_TIGHT = 8;
 const LINE = 1.3;
 const GAP_PX = 5;
 
@@ -220,10 +221,13 @@ export function computeLabels(input: LabelInput): LabelResult {
     const slot = slots.get(focusId);
     const profile = model.surahs[focusId - 1];
     const cell = gridCell(profile?.roots.length ?? 0);
-    if (slot && profile && cell * k >= 12) {
+    // Dots a few pixels apart, as on a phone, still leave room for the names of
+    // the commonest roots.
+    const named = cell * k >= 12 ? Infinity : cell * k >= 5 ? HEAVY_ROOTS_TIGHT : 0;
+    if (slot && profile && named > 0) {
       const cells = focusGrid(slot, profile.roots.length);
       const max = profile.roots[0]?.count ?? 1;
-      profile.roots.forEach((r, i) => {
+      profile.roots.slice(0, named).forEach((r, i) => {
         const c = cells[i];
         addRoot(`r${r.root}`, c.x, c.y, drillDotRadius(r.count, max, cell), r.root, r.count + (r.root === input.priorityRoot ? 1e6 : 0), i < HEAVY_ROOTS);
       });
