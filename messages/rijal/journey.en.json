@@ -53,6 +53,10 @@
     },
     "zoomIn": "Closer",
     "zoomOut": "Further",
+    "real": {
+        "down": "Down to the ground",
+        "up": "Back above the town"
+    },
     "whole": "The whole journey",
     "about": {
         "open": "About this map",

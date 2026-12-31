@@ -179,6 +179,62 @@ The order of undated stops stays the weakest part: a telling is not always in or
 
 The land in `public/rijal/world` holds no narrator data. `scripts/rijal/make-world.sh` makes it with Blender from the open sources listed in `public/rijal/world/CREDITS.md`; the download names it expects are at the top of `relief_prep.py`. A new journey needs a closer sheet for each of its towns; without one the page shows the whole map's detail there.
 
+### The dive
+
+The map is a painted paper map. A dive leaves it: the paper town washes out as before, and through the wash comes the same town as a real place in low sun (`components/rijal/journey/real`). It is on a canvas of its own over the map, and the map rests while it is covered. Nothing of it is downloaded before the first dive.
+
+- **What stands where** comes from the same plan as on the paper (`planOf` in `cityplans.ts`), at 200 m to a unit. The land, the plants and the wear of the walls are atmosphere. The note that the streets are only a pattern holds for both. The Kaaba is the plain one of the paper town. No people, no figures.
+- **Nothing stands in water** (`water.ts`, `water.test.ts`). The rivers of the plan are led in bends round whatever is built, narrower where walls are near, and on over the land; if a wall and the water still meet, the water gives way. The buildings stay where the plan has them. A city whose plan has a river takes no other water from the painted map.
+- **The land** is given in `LANDS` in `town.ts`: how green, how many dunes, the colour of the soil, and whether rocky hills stand about the town. Makka has such hills, an open valley and almost no plants, and nothing is put down near the Kaaba. Al-Madina has the hills and its palms. Houses in hills stand on level places cut for them (`terrace` in `ground.ts`); those that touch share one.
+- **Houses are only a pattern**, so they differ in height, clay, roof goods, yards and court trees. The great buildings of the record are not changed.
+- **Great buildings** (mosques, palaces, domes, towers) have models of their own, made from what `cities.json` states of each in that period; see the table below. Where the record is silent they stay plain, and nothing later is added. Which model stands where, and from which year, is in `kinds` in `built.ts`.
+- **Two views.** From the air, and from the ground at the edge of the town ("Down to the ground", or zooming in past the lowest point; "Back above the town", or zooming out). Where one stands is chosen in `eye.ts`: level ground, a gate in view if there is one, the sun on the near side, and above all a picture that the town fills (`filled`; `town.test.ts` holds every city to it). Where the middle is an open court, as in Makka, one looks to it along a lane.
+- **The hour is fixed**, shortly before evening. The hour of the map does not change it.
+- **Steps** (`QUALITY` in `place.ts`): `full` with a strong card, `even` with a weaker one, `light` with others and with WebGL 2. The device is judged once in `place.worker.ts`. If frames stay slow for two seconds it goes down a step by itself, and after the last one back to the paper town.
+- **Threads.** The page only sends what the hand does and is told where things are on the screen. One worker draws (`place.worker.ts`), and two workers, which know nothing of the graphics card, make what is drawn (`shop.worker.ts`): one the pictures, one the towns. So the map goes on answering while a town is made. The page starts all three itself; a worker that starts another does not work in a production build.
+- **In what order.** Land and houses first; as soon as these can be drawn the town may show. Plants follow, kind by kind. What only shows close by (`near.bin`, the houses in all their parts, the footprints) is brought when one goes down to the ground.
+- **A second visit.** A town that was left is kept for two and a half minutes. The same town is then there at once; another one uses what is loaded and only has its own land and houses made. Leaving the journey lets go of everything.
+- **Who keeps the paper town:** small screens, `prefers-reduced-motion`, data saving, no graphics card, no WebGL, browsers that cannot draw on another thread (Safari before 17), and anyone for whom loading fails.
+
+| File | Does |
+|---|---|
+| `dive.ts` | The page's side: starts the workers, takes hold of pointer and wheel, keeps a town for a second visit, lets go |
+| `place.worker.ts`, `place.ts` | The drawing thread. One town: light, shadows, the steps from light to picture |
+| `shop.worker.ts`, `shop.ts`, `hand.ts` | The workshop and the line to it: the land, the crowds and their shapes, as plain arrays |
+| `shape.ts` | What goes from thread to thread |
+| `town.ts` | Works out a town before anything is drawn: plan, land, houses, plants, where one stands |
+| `eye.ts` | Where one looks from, and how one moves |
+| `land.ts` | Measures and noise |
+| `water.ts` | Rivers, streams and coast: how far each place is from the shore |
+| `ground.ts` | Height of the land, hills, dunes, roads, what each spot sees of the sky |
+| `growth.ts` | Groves, reeds, bushes, stones, dead wood, and the foreground where one stands |
+| `built.ts` | Houses and walls, yards, what stands on the roofs. Pieces not modelled anew are taken from the map's kit (`kit.gz.bin`) |
+| `stuff.ts` | Sand, walls, leaves, stone, water, sky, as shaders |
+| `crowd.ts` | Many copies of one thing, each as fine as it is near |
+| `pack.ts` | Reads the `.bin` files |
+
+What the models of the great buildings add to the paper ones, and on what ground:
+
+| Model | Where | From the record | Plain or assumed |
+|---|---|---|---|
+| `mosque-first` | al-Madina to 29 | Roof of palm leaves and clay on palm trunks | Clay walls, three doorways, hall to the south |
+| `mosque-stone` | al-Madina from 29 | Walls and pillars of stone, roof of teak | Three rows of pillars, as on the map |
+| `mosque` | al-Madina from 91, Basra, Kufa, Fustat and others | Only that it stood; four towers at the corners in al-Madina | Walled court, hall of arches on columns, flat roof. No dome, no towers but those recorded |
+| `temple` | Damascus and Alexandria before the mosque | A walled temple ground | Bare walls and gates |
+| `umayyad` | Damascus from 96 | Court with porticoes, three long aisles crossed by a higher nave with the dome | Lead roofs, windows, doors. No towers, no mosaics |
+| `esplanade`, `rock`, `aqsa` | Jerusalem | An octagon under a dome (72); a mosque at the south (96) | Four doors, windows, a gilded dome; the hall of al-Aqsa as three plain roofs, no dome |
+| `palace`, `dome-green` | Baghdad, Wasit | Brick, a green dome | The great arch of its front |
+| `dome-plain` | Marw, the chamber in al-Madina | A dome | Its colour |
+| `towered`, `spiral` | Samarra | Wall with round towers, the winding tower | Halls on plain piers |
+| `aisles`, `minaret4` | Cordoba and the west | Eleven aisles (Cordoba only), square towers | The same hall stands in the other towns; no lantern on any tower |
+| `minaret3` | Qayrawan | Three stages | No dome |
+| `pharos` | Alexandria | Square, then eight-sided, then round | |
+| `porch`, `porch-marble` | Makka, markets | Porticoes (26), with columns of marble (169) | Low piers before 169. The Kaaba and its court are as they were |
+
+The citadel, tomb, bridges and wheels are still those of the paper map.
+
+The files in `public/rijal/real` are made by `scripts/rijal/real`; sources, terms and how to make them again are in `public/rijal/real/CREDITS.md`.
+
 ## Report codes
 
 Left out of the bundle:
