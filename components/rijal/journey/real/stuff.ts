@@ -159,8 +159,9 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
     n.assign(normalize(n.add(one.tilt.mul(0.13)).add(two.tilt.mul(0.1))));
     out.mulAssign(one.tone.add(two.tone).mul(0.045).add(1));
     // Where the sheet is coarse the river is painted on it.
-    const flood = smoothstep(-0.5, 0.5, shore).mul(smoothstep(264, 281, box)).toVar(), slow = tsl.time.mul(0.006), wave = texture(sheets.clouds, xz.div(23).add(slow)).ba.add(texture(sheets.clouds, xz.yx.div(9.3).sub(slow)).ba).sub(1).mul(0.12);
-    out.assign(mix(out, mix(vec3(0.1, 0.11, 0.075), vec3(0.02, 0.055, 0.058), smoothstep(0, 7, shore)), flood)); n.assign(normalize(mix(n, vec3(wave.x, 1, wave.y), flood)));
+    // The wide picture is coarse: a stream of a few metres is only a hint in it, so it is taken for deeper than it says.
+    const flood = smoothstep(-2.2, -0.4, shore).mul(smoothstep(264, 281, box)).toVar(), slow = tsl.time.mul(0.006), wave = texture(sheets.clouds, xz.div(23).add(slow)).ba.add(texture(sheets.clouds, xz.yx.div(9.3).sub(slow)).ba).sub(1).mul(0.12);
+    out.assign(mix(out, mix(vec3(0.1, 0.11, 0.075), vec3(0.018, 0.055, 0.06), smoothstep(-4, 4, shore)), flood)); n.assign(normalize(mix(n, vec3(wave.x, 1, wave.y), flood)));
     nLand.assign(n); wetness.assign(max(wet.mul(0.62), flood)); shut.assign(mix(float(1), 0.62, litter));
     return vec4(out, 1);
   })();
