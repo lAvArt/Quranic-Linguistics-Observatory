@@ -32,6 +32,8 @@ import type {
   Suggestion,
   Tier,
 } from "@/lib/search/engine/types";
+import { prepareTopics, type PreparedTopics } from "@/lib/search/topics/prepare";
+import type { TopicsFile } from "@/lib/search/topics/topicsFile";
 import type { PartsFile } from "@/lib/search/parts/partsFile";
 import { prepareParts, type PreparedParts } from "@/lib/search/parts/prepare";
 import { countOfPart, partsCalled, partsWritten } from "@/lib/search/parts/words";
@@ -72,6 +74,8 @@ interface Answer {
   readings?: Interpretation[];
   /** Per text: how often the letters asked for occur in it. */
   times?: Uint8Array;
+  /** Per ayah: how well it answers, where that is finer than a rank. */
+  score?: Float32Array;
 }
 
 type KeyTable = Map<string, number[]>;
@@ -553,6 +557,30 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     return { kind: "letter", hits, times, readings: [...partsWritten(text).map(partReading), ...variants] };
   }
 
+  // --- topics ---------------------------------------------------------------
+  let topics: PreparedTopics | null = null;
+
+  /** The verses about something, best first. */
+  function answerTopic(text: string, atLeast = 0): Answer | null {
+    const match = topics?.search(text);
+    if (!match?.found || match.share <= atLeast) return null;
+    const hits: Hits = { start: [], length: [], tier: [], rank: [] };
+    match.score.forEach((score, ayah) => {
+      if (!score) return;
+      hits.start.push(ayahStart[ayah]);
+      hits.length.push(0);
+      hits.tier.push(0);
+      hits.rank.push(1);
+    });
+    return { kind: "topic", hits, score: match.score, loosened: match.partial ? "some-words" : undefined };
+  }
+
+  const rootsMeaning = (text: string): Interpretation[] =>
+    (topics?.rootsMeaning(text) ?? []).flatMap(({ root, english, arabic }) => {
+      const r = roots.indexOf(root);
+      return r < 0 ? [] : [{ ...rootReading(r, "meaning"), detail: english, detailArabic: arabic }];
+    });
+
   // --- answering ------------------------------------------------------------
   const isEmpty = (hits: Hits) => hits.start.length === 0;
 
@@ -872,7 +900,16 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
         case "root": return answerRoot(main.text);
         case "lemma": return answerLemma(main.text);
         case "name": return answerName(main.text);
-        case "meaning": return hasArabic(main.text) ? { kind: "meaning", hits: NO_HITS, miss: "meaning-in-english" } : answerMeaning(main.text);
+        case "meaning": {
+          const sense = hasArabic(main.text) ? null : answerMeaning(main.text);
+          const about = answerTopic(main.text);
+          if (about) {
+            const byRoot = rootsMeaning(main.text);
+            const known = (sense?.loosened ? [] : sense?.readings ?? []).map((reading) => ({ ...byRoot.find(({ label }) => label === reading.label), ...reading }));
+            return { ...about, readings: [...known, ...byRoot.filter(({ label }) => !known.some((reading) => reading.label === label))] };
+          }
+          return sense ?? { kind: "meaning", hits: NO_HITS, miss: "no-meaning" };
+        }
         case "phrase": return answerPhrase(main.text);
         case "latin": return answerLatin(main.text, mode);
         case "letter": return answerLetter(main.text, query.filters?.at);
@@ -883,6 +920,13 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
         case "tag": return { kind: "tag", hits: collect(matchEntries((e) => classOf(tagOf(e)) === main.pos, 0), false) };
       }
     })();
+    if (mode === "all" && topics && (main.kind === "phrase" || main.kind === "word" || main.kind === "latin") && !("where" in main && main.where)) {
+      // Nothing is written like this, or only scattered: then the verses about it.
+      const about = isEmpty(result.hits) || result.loosened === "some-words" || result.loosened === "same-ayah" ? answerTopic(main.text, isEmpty(result.hits) ? 0 : 0.5)
+        // Gambling is not a misspelt moon.
+        : result.loosened === "spelling" ? answerTopic(main.text, 0.99) : null;
+      if (about) return { ...about, readings: result.readings, parsed };
+    }
     // ا ل م spelled out is a root too, but so are the letters that open a surah.
     if (main.kind === "root" && isEmpty(result.hits) && mode === "all") return { ...answerWord(main.text), parsed };
     return { ...result, parsed };
@@ -950,21 +994,28 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     const ayahRank = new Uint8Array(ayahSurah.length);
     const surahs = new Uint8Array(115);
     // Word classes and lemmas describe single words, not verses or phrases.
-    const perWord = found.kind !== "verse" && found.kind !== "surah" && found.kind !== "phrase";
+    const perWord = found.kind !== "verse" && found.kind !== "surah" && found.kind !== "phrase" && found.kind !== "topic";
+
+    // A verse found by its topic passes when any of its words does.
+    const holds = (w: number, test: (w: number, entry: number) => boolean) => {
+      if (found.kind !== "topic") return test(w, words[w]);
+      for (let at = w; at < ayahStart[wordAyah[w] + 1]; at++) if (test(at, words[at])) return true;
+      return false;
+    };
 
     for (let i = 0; i < hits.start.length; i++) {
       const w = hits.start[i];
       const entry = words[w];
-      if (fixed.length && !fixed.every((test) => test(w, entry))) continue;
+      if (fixed.length && !fixed.every((test) => holds(w, test))) continue;
       const surah = ayahSurah[wordAyah[w]];
       const makki = SURAH_NAMES[surah].revelationPlace === "makkah";
       const fails =
         (wantSurah && !wantSurah.has(surah) ? 1 : 0) |
         (wantPlace && (wantPlace === "makkah") !== makki ? 2 : 0) |
-        (wantTag && !wantTag.has(tagOf(entry)) ? 4 : 0) |
-        (wantLemma && !wantLemma.has(lemmaOf(entry)) ? 8 : 0) |
+        (wantTag && !holds(w, (_, e) => wantTag.has(tagOf(e))) ? 4 : 0) |
+        (wantLemma && !holds(w, (_, e) => wantLemma.has(lemmaOf(e))) ? 8 : 0) |
         (wantTier && hits.tier[i] !== wantTier ? 16 : 0) |
-        (wantParts?.verdict[parts!.patternOf[w]] ? 32 : 0);
+        (wantParts && !holds(w, (at) => !wantParts.verdict[parts!.patternOf[at]]) ? 32 : 0);
       // A facet counts what its own filter hides, and nothing the others hide:
       // that is what makes every number equal what choosing it will list.
       if (!(fails & ~1)) surahFacet[surah]++;
@@ -987,7 +1038,8 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     const order: number[] = [];
     ayahRank.forEach((rank, ayah) => { if (rank) order.push(ayah); });
     // Mushaf order so far, and the sort is stable.
-    if ((query.sort ?? "closest") === "closest") order.sort((a, b) => ayahRank[a] - ayahRank[b]);
+    const { score } = found;
+    if ((query.sort ?? "closest") === "closest") order.sort((a, b) => (score ? score[b] - score[a] : ayahRank[a] - ayahRank[b]));
 
     const facets: SearchFacets = {
       surah: counted(surahFacet),
@@ -1074,6 +1126,8 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
         ayah: ayahNumber[ayah],
         words: words.slice(first, end).map((entry) => texts[eText[entry]]),
         hits,
+        // Asked for by number in this mode, a verse shows what it was said to be about.
+        ...((result.kind === "topic" || result.query.mode === "meaning") && topics ? { topics: topics.of(ayah) } : {}),
       };
     });
   }
@@ -1140,7 +1194,12 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     last = null;
   }
 
-  return { search, page, suggest, coverage, useParts, letterCounts };
+  function useTopics(file: TopicsFile) {
+    topics = prepareTopics(file);
+    last = null;
+  }
+
+  return { search, page, suggest, coverage, useParts, useTopics, letterCounts };
 }
 
 function lowerBound(sorted: Int32Array, value: number): number {

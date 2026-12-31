@@ -130,7 +130,7 @@ test("asks for word meanings only when told to, and never for AI suggestions", a
   await expect(page.getByTestId("search-coverage")).toContainText("180");
   await expect(page.getByTestId("search-coverage")).toContainText("1,642");
   await input(page).fill("water");
-  await expect(page.getByTestId("search-summary")).toContainText("No meaning recorded for this yet");
+  await expect(page.getByTestId("search-topic-note")).toContainText("AI");
   await input(page).fill("2:255");
   await expect(page.getByTestId("search-result")).toHaveCount(1);
   expect(asked.filter(isQuranCom)).toEqual([]);
@@ -148,7 +148,8 @@ test("loads more ayahs until all are there", async ({ page }) => {
   const cards = page.getByTestId("search-result");
   await expect(async () => {
     const more = page.getByTestId("search-load-more");
-    if (await more.count()) await more.click();
+    // Scrolling to the button may load the rest itself, and then it is gone.
+    if (await more.count()) await more.click({ timeout: 1000 });
     await expect(cards).toHaveCount(113, { timeout: 500 });
   }).toPass();
   await expect(page.getByTestId("search-load-more")).toHaveCount(0);
@@ -196,9 +197,34 @@ test("fast typing is never undone by the address", async ({ page }) => {
 });
 
 test("a mode that finds nothing points to the ones that do", async ({ page }) => {
-  await open(page, "ar", { q: "رحمة", mode: "meaning" });
+  await open(page, "ar", { q: "رحمة", mode: "name" });
   await page.getByTestId("search-all-modes").click();
   await expect(total(page)).toHaveAttribute("data-total", "115");
+});
+
+test("a subject finds the ayahs about it, in both languages, and says who wrote the topics", async ({ page }) => {
+  for (const [locale, q, note] of [["en", "backbiting", "AI"], ["ar", "شكر النعمة", "الذكاء الاصطناعي"]] as const) {
+    await open(page, locale, { q, mode: "meaning" });
+    await expect(page.getByTestId("search-topic-note")).toContainText(note);
+    await expect(page.getByTestId("card-topics").first()).toBeVisible();
+    expect(await overflowing(page), locale).toEqual({ sideways: 0, wide: [] });
+  }
+  await page.getByTestId("card-topics").first().getByRole("link").first().click();
+  await param(page, "mode").toBe("meaning");
+  await expect(page.getByTestId("search-result").first()).toBeVisible();
+});
+
+test("words that no ayah has together fall back to what ayahs are about", async ({ page }) => {
+  await open(page, "en", { q: "kindness to parents" });
+  await expect(page.getByTestId("search-topic-note")).toBeVisible();
+  await expect(page.locator('[data-testid="search-result"][data-ref="17:23"]')).toBeVisible();
+});
+
+test("a word offers the ayahs about it", async ({ page }) => {
+  await open(page, "ar", { q: "صبر" });
+  await page.getByTestId("search-by-topic").click();
+  await param(page, "mode").toBe("meaning");
+  await expect(page.getByTestId("search-topic-note")).toBeVisible();
 });
 
 test("half a query is not called missing", async ({ page }) => {

@@ -149,6 +149,8 @@ export interface Database {
                     lemma: string | null;
                     pos: string | null;
                     morphology: Json | null;
+                    tag: string;
+                    part_codes: string[];
                     root_normalized: string | null;
                     lemma_normalized: string | null;
                 };
@@ -162,6 +164,8 @@ export interface Database {
                     lemma?: string | null;
                     pos?: string | null;
                     morphology?: Json | null;
+                    tag?: string;
+                    part_codes?: string[];
                 };
                 Update: {
                     root?: string | null;
@@ -169,6 +173,42 @@ export interface Database {
                     pos?: string | null;
                     morphology?: Json | null;
                 };
+                Relationships: [];
+            };
+            corpus_parts: {
+                Row: { token_id: string; part: number; text: string; codes: string[] };
+                Insert: { token_id: string; part: number; text: string; codes: string[] };
+                Update: { text?: string; codes?: string[] };
+                Relationships: [];
+            };
+            ayah_topics: {
+                Row: {
+                    ayah_id: string;
+                    topics_en: string[];
+                    topics_ar: string[];
+                    words_en: string[];
+                    words_ar: string[];
+                    origin: "ai" | "reviewed";
+                    search_en: string;
+                    search_ar: string;
+                };
+                Insert: {
+                    ayah_id: string;
+                    topics_en: string[];
+                    topics_ar: string[];
+                    words_en?: string[];
+                    words_ar?: string[];
+                    origin?: "ai" | "reviewed";
+                    search_en?: string;
+                    search_ar?: string;
+                };
+                Update: { origin?: "ai" | "reviewed" };
+                Relationships: [];
+            };
+            root_senses: {
+                Row: { root: string; sense_en: string; sense_ar: string; origin: "ai" | "reviewed" };
+                Insert: { root: string; sense_en: string; sense_ar: string; origin?: "ai" | "reviewed" };
+                Update: { sense_en?: string; sense_ar?: string; origin?: "ai" | "reviewed" };
                 Relationships: [];
             };
             ayahs: {

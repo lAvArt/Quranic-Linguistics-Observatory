@@ -386,7 +386,7 @@
             "word": "A word",
             "root": "A root, letter by letter",
             "name": "A name",
-            "meaning": "An English meaning",
+            "meaning": "A meaning or topic",
             "phrase": "A phrase",
             "verse": "A verse",
             "letter": "A letter",
@@ -412,7 +412,8 @@
             "verse": "{term}",
             "surah": "Surah {term}",
             "letter": "{n, plural, one {The letter} other {The letters}} <q>{term}</q>",
-            "part": "Words with: {term}"
+            "part": "Words with: {term}",
+            "topic": "Ayahs about “{typed}”"
         },
         "listSeparator": ", ",
         "tiers": {
@@ -446,7 +447,6 @@
         "coverage": "English meanings are recorded for {covered} of {total} roots, about {share} of the words. Other matches may exist.",
         "miss": {
             "unfinished": "Keep typing…",
-            "meaning-in-english": "Meanings are searched in English, like mercy.",
             "no-such-verse": "There is no such verse.",
             "no-meaning": "No meaning recorded for this yet.",
             "nothing": "Nothing found for “{typed}”.",
@@ -455,7 +455,6 @@
         },
         "missHint": {
             "unfinished": "A word, a verse like 2:255, or a root like ر ح م.",
-            "meaning-in-english": "Choose “All” to find the Arabic word itself.",
             "no-such-verse": "Write the surah and ayah numbers like 2:255. The Quran has 114 surahs.",
             "no-meaning": "Try the Arabic word, or how it sounds, like rahma.",
             "nothing": "Try fewer letters, or search by root.",
@@ -497,7 +496,8 @@
             "meaningsFailed": "The word meanings could not be fetched.",
             "meaningsCredit": "Word meanings from Quran.com",
             "noRoot": "No root",
-            "root": "Root {root}"
+            "root": "Root {root}",
+            "topics": "Topics, written with AI help"
         },
         "explore": {
             "title": "Explore this root",
@@ -660,7 +660,10 @@
                 "ۥ": "Small wāw",
                 "ۦ": "Small yāʾ"
             }
-        }
+        },
+        "topicInstead": "No direct match for these words. These ayahs are about the subject.",
+        "topicNote": "What each ayah is about was written with AI help. It can miss ayahs or be wrong.",
+        "aboutThis": "Ayahs about this"
     },
     "SearchWorkspace": {
         "kicker": "Search Workspace",

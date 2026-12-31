@@ -64,7 +64,7 @@ export default function FacetPanel({ result, onFilters, parts }: FacetPanelProps
         label={(tag) => tAll(tagLabelKey(tag))}
         onToggle={(tag) => onFilters({ ...filters, tag: toggle(filters.tag, tag) })}
       />
-      {result.kind === "phrase" ? null : (
+      {result.kind === "phrase" || result.kind === "topic" ? null : (
         <PartsFacet
           key={filters.parts?.length || result.query.mode === "part" ? "open" : "closed"}
           startOpen={Boolean(filters.parts?.length) || result.query.mode === "part"}

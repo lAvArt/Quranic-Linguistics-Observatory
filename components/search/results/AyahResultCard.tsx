@@ -7,7 +7,7 @@ import { spacedRoot } from "@/components/search/readingLabel";
 import { tagLabelKey } from "@/components/search/results/FacetPanel";
 import { quranApi } from "@/lib/api/quranApi";
 import { surahDisplayName } from "@/lib/data/surahData";
-import { graphHref } from "@/lib/search/engine/url";
+import { graphHref, searchHref } from "@/lib/search/engine/url";
 import type { HitWord, ResultAyah } from "@/lib/search/engine/types";
 import styles from "@/components/search/search.module.css";
 
@@ -18,7 +18,7 @@ function AyahResultCard({ entry }: { entry: ResultAyah }) {
   const t = useTranslations("SearchPage.card");
   const tAll = useTranslations();
   const locale = useLocale();
-  const { sura, ayah, words, hits } = entry;
+  const { sura, ayah, words, hits, topics } = entry;
   const marked = new Set(hits.map((hit) => hit.position));
   const marksAt = new Map(hits.map((hit) => [hit.position, hit.marks]));
   const reference = `${surahDisplayName(sura, locale)} ${sura}:${ayah}`;
@@ -56,6 +56,15 @@ function AyahResultCard({ entry }: { entry: ResultAyah }) {
               <span>{tAll(tagLabelKey(hit.tag))}</span>
             </li>
           ))}
+        </ul>
+      ) : null}
+
+      {topics?.length ? (
+        <ul className={styles.topics} aria-label={t("topics")} data-testid="card-topics">
+          {topics.map(({ english, arabic }) => {
+            const text = locale === "ar" ? arabic : english;
+            return <li key={text}><Link className={styles.topic} href={searchHref({ text, mode: "meaning" })} prefetch={false}>{text}</Link></li>;
+          })}
         </ul>
       ) : null}
 

@@ -41,7 +41,7 @@ function AddressWatcher({ onChange }: { onChange: () => void }) {
 
 /** What "this root" is for a result: its commonest root, or its word if it has none. */
 function subjectOf(result: SearchResult | null): ExploreSubject | null {
-  if (!result?.total || ["verse", "surah", "tag", "letter", "part"].includes(result.kind)) return null;
+  if (!result?.total || ["verse", "surah", "tag", "letter", "part", "topic"].includes(result.kind)) return null;
   const root = result.roots[0]?.root;
   const lemma = result.facets.lemma[0]?.[0];
   return root || lemma ? { root, lemma } : null;
@@ -51,7 +51,7 @@ export default function SearchWorkspace() {
   const t = useTranslations("SearchWorkspace");
   const tPage = useTranslations("SearchPage");
   const search = useCorpusSearch();
-  const { query, engine, status, result, ayahs, go, setFilters } = search;
+  const { query, engine, result, ayahs, go, setFilters } = search;
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
@@ -71,7 +71,7 @@ export default function SearchWorkspace() {
 
   const active = countFilters(query.filters);
   const canFilter = Boolean(result && (active || (result.kind !== "verse" && result.total > 1)));
-  const canSort = Boolean(result && result.kind !== "verse" && result.kind !== "surah" && result.tiers.filter(Boolean).length > 1);
+  const canSort = Boolean(result && result.kind !== "verse" && result.kind !== "surah" && (result.kind === "topic" || result.tiers.filter(Boolean).length > 1));
 
   const setMode = (mode: SearchMode) => {
     const { surah, place, tag, parts } = query.filters;
@@ -84,7 +84,7 @@ export default function SearchWorkspace() {
       <div className={styles.layout}>
         <SearchBox text={query.text} mode={query.mode} engine={engine} onType={search.type} onMode={setMode} onPick={go} />
 
-        {status === "failed" || (query.filters.parts?.length && search.parts.status === "failed") ? (
+        {search.failed ? (
           <div className={styles.message} role="alert" data-testid="search-failed">
             <h2 className={styles.lead}>{tPage("failed.title")}</h2>
             <p className={styles.note}>{tPage("failed.body")}</p>
@@ -138,7 +138,7 @@ export default function SearchWorkspace() {
               </div>
             </div>
             {sheetOpen && canFilter ? (
-              <FilterSheet onClose={closeSheet} words={tPage("count.words", { n: result.total })}>
+              <FilterSheet onClose={closeSheet} words={result.kind === "topic" ? tPage("suggestionAyahs", { n: result.ayahs }) : tPage("count.words", { n: result.total })}>
                 <FacetPanel result={result} onFilters={setFilters} parts={search.parts} />
               </FilterSheet>
             ) : null}

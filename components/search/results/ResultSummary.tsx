@@ -32,7 +32,7 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
   const { query, kind, tiers, interpretations, facets } = result;
   const filters = query.filters ?? {};
   const typed = query.text.trim();
-  const inAyahs = kind === "verse" || kind === "surah";
+  const inAyahs = kind === "verse" || kind === "surah" || kind === "topic";
 
   const numbers = t(result.times === null ? "numbers" : "numbersLetters", {
     times: t("count.times", { n: result.times ?? 0 }),
@@ -47,14 +47,16 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
 
   // One reading is already on screen unless it is of another kind, like a surah
   // that shares its name with a word.
-  const otherReadings = interpretations.length > 1 || missing || interpretations[0]?.kind === "part" || interpretations[0]?.kind === "letter" || (interpretations[0]?.kind === "surah" && !inAyahs)
+  const otherReadings = interpretations.length > 1 || missing || kind === "topic" || interpretations[0]?.kind === "part" || interpretations[0]?.kind === "letter" || (interpretations[0]?.kind === "surah" && !inAyahs)
     ? interpretations
     : [];
   const shownTiers = TIERS.filter((tier) => tiers[tier - 1] > 0);
   const showTiers = shownTiers.length > 1 || Boolean(filters.tier);
   // Only where the result is less than the whole root.
   const wholeRoots = kind === "word" || kind === "lemma" || kind === "name" || kind === "translit" ? result.roots.slice(0, 3) : [];
-  const aboutMeaning = kind === "meaning" || miss === "no-meaning" || query.mode === "meaning";
+  const aboutMeaning = kind === "meaning" || miss === "no-meaning";
+  // Words typed for themselves may also be a subject: orphans, and the word orphan.
+  const offerTopic = query.mode === "all" && ["word", "phrase", "lemma", "name", "translit", "meaning"].includes(kind) && !/[:*"]/.test(typed);
   const nf = new Intl.NumberFormat(locale);
   const percent = new Intl.NumberFormat(locale, { style: "percent" });
   const isActive = (reading: Interpretation) => {
@@ -78,6 +80,8 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
             </p>
           </>
         )}
+        {kind === "topic" && query.mode === "all" ? <p className={styles.note}>{t("topicInstead")}</p> : null}
+        {kind === "topic" || (kind === "verse" && query.mode === "meaning") ? <p className={styles.note} data-testid="search-topic-note">{t("topicNote")}</p> : null}
         {result.loosened && !missing ? <p className={styles.note} data-testid="search-loosened">{t(`loosened.${result.loosened}`)}</p> : null}
       </div>
 
@@ -85,6 +89,14 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
         <div className={styles.chipRow}>
           <button type="button" className={`${styles.chip} ${styles.chipLink}`} data-testid="search-all-modes" onClick={() => onGo({ text: query.text })}>
             {t("searchAll")} <Count n={result.elsewhere} />
+          </button>
+        </div>
+      ) : null}
+
+      {offerTopic ? (
+        <div className={styles.chipRow}>
+          <button type="button" className={`${styles.chip} ${styles.chipLink}`} data-testid="search-by-topic" onClick={() => onGo({ text: typed, mode: "meaning" })}>
+            {t("aboutThis")}
           </button>
         </div>
       ) : null}
@@ -152,7 +164,11 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
                 >
                   {reading.kind !== "lemma" ? <span className={styles.chipKind}>{t(`readingKinds.${reading.kind}`)}</span> : null}
                   <bdi className={label.arabic ? styles.arabicLabel : styles.plainLabel} lang={label.arabic ? "ar" : undefined}>{label.text}</bdi>
-                  {reading.detail && (reading.kind === "meaning" || reading.kind === "name") ? <bdi className={styles.chipKind} lang="en">{reading.detail}</bdi> : null}
+                  {reading.detail && (reading.kind === "meaning" || reading.kind === "name") ? (
+                    locale === "ar" && reading.detailArabic
+                      ? <bdi className={styles.chipKind} lang="ar">{reading.detailArabic}</bdi>
+                      : <bdi className={styles.chipKind} lang="en">{reading.detail}</bdi>
+                  ) : null}
                   <Count n={reading.count} />
                 </button>
               );
@@ -200,6 +216,8 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
         const senses = labelled("meaning");
         return senses.length ? rich("meaning", senses) : rich("described", labelled("name"));
       }
+      case "topic":
+        return t("lead.topic", { typed });
       case "name":
         return rich("name", labelled("name").length ? labelled("name") : facets.lemma.map(([lemma]) => lemma));
       case "lemma":

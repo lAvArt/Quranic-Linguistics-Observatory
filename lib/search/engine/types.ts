@@ -1,4 +1,5 @@
 import type { LetterPlace } from "@/lib/search/engine/letters";
+import type { TopicsFile } from "@/lib/search/topics/topicsFile";
 import type { PartsFile } from "@/lib/search/parts/partsFile";
 
 /** `letter` looks inside words. `part` answers like `all`; it is where the page offers word parts. */
@@ -47,16 +48,18 @@ export interface Interpretation {
   label: string;
   /** What the search box said this reading means, e.g. a root's recorded gloss. */
   detail?: string;
+  /** The same in Arabic, where it is known. */
+  detailArabic?: string;
   /** Words, or ayahs for a surah. Exactly what `query` returns. */
   count: number;
   query: SearchQuery;
 }
 
 /** What the listed results are. Decides the sentence above them. */
-export type ResultKind = "empty" | "verse" | "surah" | "word" | "phrase" | "root" | "lemma" | "name" | "translit" | "meaning" | "tag" | "letter" | "part";
+export type ResultKind = "empty" | "verse" | "surah" | "word" | "phrase" | "root" | "lemma" | "name" | "translit" | "meaning" | "tag" | "letter" | "part" | "topic";
 
 /** Why there is nothing to list, when that is more specific than "no results". */
-export type MissReason = "no-such-verse" | "no-meaning" | "meaning-in-english" | "letters-in-arabic" | "unfinished" | "nothing";
+export type MissReason = "no-such-verse" | "no-meaning" | "letters-in-arabic" | "unfinished" | "nothing";
 
 /** How the engine had to loosen the query before anything matched. */
 export type Loosened = "spelling" | "affix" | "prefix" | "same-ayah" | "some-words";
@@ -115,6 +118,8 @@ export interface ResultAyah {
   ayah: number;
   words: string[];
   hits: HitWord[];
+  /** What the verse is about, for a search by topic. AI-assisted. */
+  topics?: { english: string; arabic: string }[];
 }
 
 export interface Suggestion {
@@ -139,6 +144,8 @@ export interface SearchEngine {
   coverage: MeaningCoverage;
   /** Gives the engine the index of word parts, which is a separate download. */
   useParts(file: PartsFile): void;
+  /** Gives the engine what each verse is about, also a separate download. */
+  useTopics(file: TopicsFile): void;
   /** Words and times each letter of the boards occurs. Worked out on first use. */
   letterCounts(): ReadonlyMap<string, { words: number; times: number }>;
 }

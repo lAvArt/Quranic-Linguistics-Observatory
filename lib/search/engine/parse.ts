@@ -158,6 +158,11 @@ export function parseQuery(raw: string, mode: SearchMode): ParsedQuery {
   const quoted = QUOTED.exec(text);
   if (quoted && mode === "all") return { main: textQuery(quoted[1], "phrase") };
 
+  // By number only: "Joseph" there is a subject, not a surah.
+  if (mode === "meaning" && /\d/.test(text)) {
+    const verse = parseVerse(text);
+    if (verse) return { main: { kind: "verse", range: verse } };
+  }
   if (mode === "all") {
     const verse = parseVerse(text);
     if (verse) return { main: { kind: "verse", range: verse } };

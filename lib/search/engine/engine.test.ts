@@ -306,7 +306,7 @@ describe("filters and paging", () => {
   });
 
   it("says what the other modes would find", () => {
-    expect(engine.search({ text: "رحمة", mode: "meaning" })).toMatchObject({ miss: "meaning-in-english", elsewhere: 115 });
+    expect(engine.search({ text: "رحمة", mode: "meaning" })).toMatchObject({ miss: "no-meaning", elsewhere: 115 });
     expect(engine.search({ text: "mercy", mode: "word" })).toMatchObject({ miss: "nothing", elsewhere: 339 });
     expect(find("رحمة").elsewhere).toBe(0);
   });
