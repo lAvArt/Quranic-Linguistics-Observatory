@@ -80,7 +80,7 @@ export class Sheets {
     if (!has) this.own.set(name, has = image(`${name}.webp`).then((img) => { const map = tiled(new THREE.Texture(img)); map.flipY = !/^(leaf|clump|rock\d|stones|log|branch)/.test(name); if (colours) map.colorSpace = THREE.SRGBColorSpace; return map; }));
     return has;
   }
-  dispose() { for (const map of [this.land, this.landN, this.walls, this.wallsN, this.clouds]) map?.dispose(); for (const map of this.own.values()) void map.then((m) => m.dispose()); this.own.clear(); }
+  dispose() { for (const map of [this.land, this.landN, this.walls, this.wallsN, this.clouds]) if (map) { map.dispose(); (map.source as { data: unknown }).data = null; } for (const map of this.own.values()) void map.then((m) => m.dispose()); this.own.clear(); }
 }
 
 /** The pictures of one place, from above. */

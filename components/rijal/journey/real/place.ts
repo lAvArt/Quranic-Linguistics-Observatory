@@ -156,7 +156,7 @@ export class Place {
     for (const drop of this.townDrops) drop();
     scene.add(group);
     this.crowds = [...houses, ...plants]; this.growth = growth; this.roofs = built.roofs; this.ground = ground;
-    this.townDrops = [() => { scene.remove(group); for (const x of [...stuffs, ...shapes, ...this.crowds, built, growth]) x.dispose(); above.masks.dispose(); above.around.dispose(); above.wide.dispose(); }];
+    this.townDrops = [() => { scene.remove(group); cut(group); for (const x of [...stuffs, ...shapes, ...this.crowds, built, growth]) x.dispose(); above.masks.dispose(); above.around.dispose(); above.wide.dispose(); }];
     const reach = Math.max(70, ...built.roofs.map(([x, , z]) => Math.hypot(x, z)).sort((a, b) => a - b).slice(0, Math.max(1, Math.floor(built.roofs.length * 0.92))).slice(-1));
     this.eye = new Eye(this.camera, ground, stage, reach, this.still);
     this.sun.shadow.needsUpdate = this.lamp.shadow.needsUpdate = true;
@@ -346,7 +346,18 @@ export class Place {
     for (const pack of Object.values(this.packs)) pack?.dispose();
     this.sun.shadow.dispose(); this.lamp.shadow.dispose(); this.sun.dispose(); this.lamp.dispose();
     this.renderer.dispose();
+    // three remembers what it drew last until it draws again. So that no whole town hangs on that, the ties to it are cut.
+    this.renderer.onDeviceLost = () => {};
+    cut(this.scene);
+    this.packs = {}; this.crowds = []; this.growth = null; this.kit = null; this.town = null; this.ground = null; this.eye = null; this.townDrops = []; this.drops = []; this.passes = []; this.pipeline = null;
   }
+}
+
+/** Takes a tree of things apart, down to their shapes. */
+function cut(root: THREE.Object3D) {
+  const all: THREE.Object3D[] = [];
+  root.traverse((one) => all.push(one));
+  for (const one of all) { one.clear(); if ((one as THREE.Mesh).isMesh) (one as THREE.Mesh).geometry = new THREE.BufferGeometry(); }
 }
 
 /** The Kaaba: plain, as on the map, and nothing added to it. */
