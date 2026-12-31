@@ -214,7 +214,7 @@ export default function RadialSuraMap({
 
   const limits = useMemo(() => {
     if (!ring || !area.width) return null;
-    const fitK = Math.min(24, (Math.min(area.width, area.height) / 2 - 10) / ring.outer);
+    const fitK = Math.min(38, (Math.min(area.width, area.height) / 2 - 10) / (ring.outer + 0.5));
     const read = Math.max(16, Math.min(24, (area.width * 0.9) / Math.min(ring.lineLength, 44)));
     return {
       fit: { k: fitK, x: area.x + area.width / 2, y: area.y + area.height / 2, turn: 0 },
