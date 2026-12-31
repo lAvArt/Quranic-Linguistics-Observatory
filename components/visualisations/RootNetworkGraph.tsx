@@ -7,6 +7,7 @@ import { getNodeColor } from "@/lib/schema/visualizationTypes";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
 import { useZoom } from "@/lib/hooks/useZoom";
 import { useVisibleArea } from "@/lib/viz/useVisibleArea";
+import { MARK_LEAVE, MARK_REST, useRestingHover } from "@/lib/hooks/useRestingHover";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { useLocale, useTranslations } from "next-intl";
 import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
@@ -220,15 +221,17 @@ export default function RootNetworkGraph({
   }, [activeRoot, infoOf, shown]);
   const tied = useMemo(() => new Set(ties.map((tie) => tie.root)), [ties]);
 
+  const emitTokenHover = useRestingHover(onTokenHover);
   const hover = useCallback(
     (mark: Mark | null) => {
       setHovered(mark);
       const info = mark ? infoOf.get(mark.root) : undefined;
       const words = mark?.lemma ? info?.forms.find((form) => form.lemma === mark.lemma)?.tokens : info?.tokens;
-      onTokenHover(words?.[0]?.id ?? null);
+      emitTokenHover(words?.[0]?.id ?? null);
     },
-    [infoOf, onTokenHover]
+    [infoOf, emitTokenHover]
   );
+  const aim = useRestingHover<Mark>(hover, MARK_REST, MARK_LEAVE);
   const pick = useCallback(
     (mark: Mark) => {
       if (!mark.lemma) {
@@ -275,7 +278,7 @@ export default function RootNetworkGraph({
               data-active={hovered ? "" : undefined}
             >
               {from && (
-                <g className="rf-ties" pointerEvents="none">
+                <g key={`ties-${from.root}`} className="rf-ties" pointerEvents="none">
                   {ties.map((tie) => {
                     const to = placedOf.get(tie.root);
                     if (!to) return null;
@@ -298,7 +301,8 @@ export default function RootNetworkGraph({
                     isSelected={highlightRoot === placed.root}
                     isDim={Boolean(hovered) && activeRoot !== placed.root && !tied.has(placed.root)}
                     activeLemma={active?.root === placed.root ? active.lemma ?? null : null}
-                    onHover={hover}
+                    onHover={aim}
+                    onFocusChange={hover}
                     onPick={pick}
                   />
                 );
@@ -485,9 +489,8 @@ export default function RootNetworkGraph({
       )}
 
       <style jsx global>{`
-        .rf-group {
-          transition: opacity 160ms ease;
-        }
+        /* No transitions on single discs or lines here: a hover changes most of
+           them at once, and one transition each is what made it stutter. */
         .rf-group.is-dim {
           opacity: 0.25;
         }
@@ -517,7 +520,6 @@ export default function RootNetworkGraph({
           fill: none;
           stroke: transparent;
           stroke-width: 2;
-          transition: stroke 160ms ease;
         }
         .rf-root:hover .rf-halo {
           stroke: var(--ink-secondary);
@@ -557,12 +559,14 @@ export default function RootNetworkGraph({
           stroke: var(--selection);
           stroke-width: 2.5;
         }
+        .rf-ties {
+          animation: rf-tie 220ms ease-out backwards;
+        }
         .rf-ties path {
           fill: none;
           stroke: var(--selection);
           stroke-linecap: round;
           opacity: 0.32;
-          animation: rf-tie 220ms ease-out backwards;
         }
         @keyframes rf-tie {
           from {
@@ -628,11 +632,12 @@ interface RootGroupProps {
   isDim: boolean;
   activeLemma: string | null;
   onHover: (mark: Mark | null) => void;
+  onFocusChange: (mark: Mark | null) => void;
   onPick: (mark: Mark) => void;
 }
 
 /** One root with its forms. Memoised: a hover redraws only the discs it changes. */
-const RootGroup = memo(function RootGroup({ placed, info, index, countLabel, readable, isActive, isSelected, isDim, activeLemma, onHover, onPick }: RootGroupProps) {
+const RootGroup = memo(function RootGroup({ placed, info, index, countLabel, readable, isActive, isSelected, isDim, activeLemma, onHover, onFocusChange, onPick }: RootGroupProps) {
   const { root, x, y, r, fontSize, countInside } = placed;
   const rimWidth = Math.max(2.5, Math.min(6, r * 0.12));
   const showForms = isActive || placed.formPx * readable >= READABLE_PX;
@@ -669,9 +674,9 @@ const RootGroup = memo(function RootGroup({ placed, info, index, countLabel, rea
           }}
           // The keyboard shows a root's ties as the pointer does.
           onFocus={(event) => {
-            if (event.currentTarget.matches(":focus-visible")) onHover({ root });
+            if (event.currentTarget.matches(":focus-visible")) onFocusChange({ root });
           }}
-          onBlur={() => onHover(null)}
+          onBlur={() => onFocusChange(null)}
           {...bind({ root })}
         >
           <circle className="rf-halo" r={r + 4} />

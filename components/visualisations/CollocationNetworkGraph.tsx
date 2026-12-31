@@ -22,6 +22,7 @@ import {
 import { HelpIcon, VizExplainerDialog } from "@/components/ui/VizExplainerDialog";
 import { prefersReducedMotion } from "@/lib/viz/motionPrefs";
 import { useVisibleArea } from "@/lib/viz/useVisibleArea";
+import { MARK_LEAVE, MARK_REST, useRestingHover } from "@/lib/hooks/useRestingHover";
 import { corpusFrequencies, findCollocates } from "@/lib/viz/collocates";
 import { dominantPos, layoutCompanions, type PlacedCompanion } from "@/lib/viz/companions";
 
@@ -120,6 +121,7 @@ export default function CollocationNetworkGraph({
     const { svgRef, gRef, resetZoom } = useZoom<SVGSVGElement>({ minScale: 0.5, maxScale: 6, doubleClickZoom: false });
     const portalTarget = usePortalTarget("viz-sidebar-portal");
     const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
+    const aim = useRestingHover(setHoveredLabel, MARK_REST, MARK_LEAVE);
     const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
     /** A shared ayah the reader opened from the selected companion. */
     const [openRef, setOpenRef] = useState<string | null>(null);
@@ -292,6 +294,7 @@ export default function CollocationNetworkGraph({
 
     const rowOf = useCallback((label: string | null) => (label ? results.find((row) => row.label === label) ?? null : null), [results]);
     const active = rowOf(hoveredLabel) ?? rowOf(selectedLabel);
+    const activePlaced = active ? layout.companions.find((c) => c.label === active.label) : undefined;
     const selected = rowOf(selectedLabel);
 
     useEffect(() => {
@@ -328,13 +331,61 @@ export default function CollocationNetworkGraph({
     };
 
     /** "How much more often than chance", which is what PMI is the logarithm of. */
-    const sentence = (row: { label: string; count: number; pmi: number }) =>
-        t(windowType === "ayah" ? "captionAyah" : windowType === "surah" ? "captionSurah" : "captionDistance", {
-            word: `\u2068${row.label}\u2069`,
-            term: `\u2068${activeTargetValue}\u2069`,
-            count: row.count,
-            times: fmt(2 ** row.pmi),
-        });
+    const sentence = useCallback(
+        (row: { label: string; count: number; pmi: number }) =>
+            t(windowType === "ayah" ? "captionAyah" : windowType === "surah" ? "captionSurah" : "captionDistance", {
+                word: `\u2068${row.label}\u2069`,
+                term: `\u2068${activeTargetValue}\u2069`,
+                count: row.count,
+                times: fmt(2 ** row.pmi),
+            }),
+        [t, windowType, activeTargetValue, fmt]
+    );
+
+    // Kept between hovers, which only add the chosen companion on top.
+    const ties = useMemo(
+        () =>
+            layout.companions.map((c, i) => (
+                <path
+                    key={c.label}
+                    d={tiePath(c, layout.hubRadius)}
+                    stroke={`url(#cn-tie-${c.pos})`}
+                    strokeWidth={1 + (c.r / 24) * 3.2}
+                    style={{ "--rest": 0.2 + 0.5 * c.strength, "--i": i } as CSSProperties}
+                />
+            )),
+        [layout]
+    );
+    const nodes = useMemo(
+        () =>
+            layout.companions.map((c, i) => (
+                <g
+                    key={c.label}
+                    className={`cn-node${selectedLabel === c.label ? " is-selected" : ""}`}
+                    transform={`translate(${c.x},${c.y})`}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedLabel === c.label}
+                    aria-label={sentence(c)}
+                    onPointerEnter={(event) => {
+                        if (event.pointerType !== "touch") aim(c.label);
+                    }}
+                    onPointerLeave={() => aim(null)}
+                    onClick={() => pick(c.label)}
+                    onKeyDown={(event) => {
+                        if (event.key !== "Enter" && event.key !== " ") return;
+                        event.preventDefault();
+                        pick(c.label);
+                    }}
+                >
+                    <g className="cn-enter" style={{ "--dx": `${-c.x * 0.3}px`, "--dy": `${-c.y * 0.3}px`, "--i": i } as CSSProperties}>
+                        <rect x={-Math.max(c.r, 20) - 2} y={-c.r - 4} width={2 * Math.max(c.r, 20) + 4} height={2 * c.r + layout.labelPx * 1.4 + 6} fill="transparent" />
+                        <CompanionMark companion={c} labelPx={layout.labelPx} count={fmt(c.count)} />
+                    </g>
+                </g>
+            )),
+        [layout, selectedLabel, pick, sentence, fmt, aim]
+    );
 
     const hasPicture = Boolean(targetTerm) && layout.companions.length > 0;
     const isEmpty = !targetTerm || (results.length === 0 && tokens.length >= FULL_CORPUS_TOKEN_FLOOR);
@@ -415,17 +466,11 @@ export default function CollocationNetworkGraph({
                                 </g>
                                 <circle r={layout.hubRadius * 2.6} fill="url(#cn-hub-glow)" pointerEvents="none" />
                                 <g className="cn-ties" pointerEvents="none">
-                                    {layout.companions.map((c, i) => (
-                                        <path
-                                            key={c.label}
-                                            className={active?.label === c.label ? "is-on" : undefined}
-                                            d={tiePath(c, layout.hubRadius)}
-                                            stroke={`url(#cn-tie-${c.pos})`}
-                                            strokeWidth={1 + (c.r / 24) * 3.2}
-                                            style={{ "--rest": 0.2 + 0.5 * c.strength, "--i": i } as CSSProperties}
-                                        />
-                                    ))}
+                                    {ties}
                                 </g>
+                                {activePlaced && (
+                                    <path className="cn-tie-on" d={tiePath(activePlaced, layout.hubRadius)} stroke={`url(#cn-tie-${activePlaced.pos})`} strokeWidth={1 + (activePlaced.r / 24) * 3.2} pointerEvents="none" />
+                                )}
                                 <g className="cn-hub" pointerEvents="none">
                                     <circle r={layout.hubRadius} />
                                     <text className="arabic-text" y={targetCount ? -layout.hubRadius * 0.24 : 0} dy="0.35em" textAnchor="middle" style={{ fontSize: layout.hubRadius * 0.66 }}>
@@ -437,40 +482,13 @@ export default function CollocationNetworkGraph({
                                         </text>
                                     )}
                                 </g>
-                                {layout.companions.map((c, i) => (
-                                    <g
-                                        key={c.label}
-                                        className={`cn-node${active?.label === c.label ? " is-on" : ""}${selectedLabel === c.label ? " is-selected" : ""}`}
-                                        transform={`translate(${c.x},${c.y})`}
-                                        role="button"
-                                        tabIndex={0}
-                                        aria-pressed={selectedLabel === c.label}
-                                        aria-label={sentence(c)}
-                                        onPointerEnter={(event) => {
-                                            if (event.pointerType !== "touch") setHoveredLabel(c.label);
-                                        }}
-                                        onPointerLeave={() => setHoveredLabel(null)}
-                                        onClick={() => pick(c.label)}
-                                        onKeyDown={(event) => {
-                                            if (event.key !== "Enter" && event.key !== " ") return;
-                                            event.preventDefault();
-                                            pick(c.label);
-                                        }}
-                                    >
-                                        <g className="cn-enter" style={{ "--dx": `${-c.x * 0.3}px`, "--dy": `${-c.y * 0.3}px`, "--i": i } as CSSProperties}>
-                                            <rect x={-Math.max(c.r, 20) - 2} y={-c.r - 4} width={2 * Math.max(c.r, 20) + 4} height={2 * c.r + layout.labelPx * 1.4 + 6} fill="transparent" />
-                                            <circle className="cn-disc" r={c.r} fill={getNodeColor(c.pos)} />
-                                            {c.r >= COUNT_IN_DISC && (
-                                                <text className="cn-count" dy="0.35em" textAnchor="middle" fill={ON_COLOR}>
-                                                    {fmt(c.count)}
-                                                </text>
-                                            )}
-                                            <text className="cn-label arabic-text" y={c.r + layout.labelPx * 0.72} dy="0.35em" textAnchor="middle" style={{ fontSize: layout.labelPx }}>
-                                                {c.label}
-                                            </text>
-                                        </g>
+                                <g className="cn-nodes">{nodes}</g>
+                                {/* The chosen one again, over the dimmed rest: the rest dims as one group. */}
+                                {activePlaced && (
+                                    <g className={`cn-node-on${selectedLabel === activePlaced.label ? " is-selected" : ""}`} transform={`translate(${activePlaced.x},${activePlaced.y})`} pointerEvents="none" aria-hidden="true">
+                                        <CompanionMark companion={activePlaced} labelPx={layout.labelPx} count={fmt(activePlaced.count)} />
                                     </g>
-                                ))}
+                                )}
                             </g>
                         )}
                     </g>
@@ -805,23 +823,28 @@ export default function CollocationNetworkGraph({
                     fill: none;
                     stroke-linecap: round;
                     opacity: var(--rest);
-                    transition: opacity 160ms ease;
                     animation: cn-tie 420ms ease-out backwards;
                     animation-delay: calc(var(--i) * 9ms);
                 }
-                .cn-field[data-active] .cn-ties path {
-                    opacity: 0.07;
+                /* Whole groups fade, never single marks: one transition a mark is
+                   what makes a sweep of the pointer stutter. */
+                .cn-ties,
+                .cn-nodes {
+                    transition: opacity 160ms ease;
                 }
-                .cn-field[data-active] .cn-ties path.is-on {
-                    opacity: 1;
+                .cn-field[data-active] .cn-ties {
+                    opacity: 0.16;
+                }
+                .cn-field[data-active] .cn-nodes {
+                    opacity: 0.32;
+                }
+                .cn-tie-on {
+                    fill: none;
+                    stroke-linecap: round;
                 }
                 .cn-node {
                     cursor: pointer;
                     outline: none;
-                    transition: opacity 160ms ease;
-                }
-                .cn-field[data-active] .cn-node:not(.is-on) {
-                    opacity: 0.32;
                 }
                 .cn-enter {
                     animation: cn-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
@@ -830,12 +853,12 @@ export default function CollocationNetworkGraph({
                 .cn-disc {
                     stroke: var(--bg-0);
                     stroke-width: 1.5;
-                    transition: stroke 160ms ease;
                 }
-                .cn-node.is-on .cn-disc {
+                .cn-node-on .cn-disc {
                     stroke: var(--ink);
                 }
                 .cn-node.is-selected .cn-disc,
+                .cn-node-on.is-selected .cn-disc,
                 .cn-node:focus-visible .cn-disc {
                     stroke: var(--selection);
                     stroke-width: 3;
@@ -960,4 +983,22 @@ function tiePath({ x, y, r }: PlacedCompanion, hubRadius: number): string {
     const [ex, ey] = [x - ux * r, y - uy * r];
     const bend = distance * 0.12;
     return `M${sx.toFixed(1)},${sy.toFixed(1)}Q${((sx + ex) / 2 - uy * bend).toFixed(1)},${((sy + ey) / 2 + ux * bend).toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+}
+
+/** A companion's disc, its count where there is room, and its name. */
+function CompanionMark({ companion, labelPx, count }: { companion: PlacedCompanion; labelPx: number; count: string }) {
+    const { r, pos, label } = companion;
+    return (
+        <>
+            <circle className="cn-disc" r={r} fill={getNodeColor(pos)} />
+            {r >= COUNT_IN_DISC && (
+                <text className="cn-count" dy="0.35em" textAnchor="middle" fill={ON_COLOR}>
+                    {count}
+                </text>
+            )}
+            <text className="cn-label arabic-text" y={r + labelPx * 0.72} dy="0.35em" textAnchor="middle" style={{ fontSize: labelPx }}>
+                {label}
+            </text>
+        </>
+    );
 }
