@@ -43,9 +43,11 @@ Migration `009_search_index.sql` adds the parts, topics and root senses to Supab
 with `-- --apply` it writes what differs. It deletes nothing, and keeps rows that a
 person has marked as reviewed. The site does not need the database to search.
 
-State of the live project (2026-12-31): migration 009 is applied, and `corpus_parts`,
-`ayah_topics` and `root_senses` are filled (`--only=corpus_parts,ayah_topics,root_senses`).
-`corpus_tokens` still has its old rows: `text` holds page-font codes, and the new columns
-`tag` and `part_codes` are empty, so `search_corpus_parts` finds nothing until
-`--only=corpus_tokens --apply` is run. That overwrites 77,429 rows.
+State of the live project (2026-12-31): migration 009 is applied and all four tables agree
+with the files. `corpus_tokens` was overwritten that day (its `text` had page-font codes);
+the old rows are saved on the owner's computer, outside the repo.
+The views `collocations` (28,761 pairs of roots) and `cross_references` (6,214 ayahs) were
+filled the same day. They are computed, so refresh them (`refresh_corpus_views()`) whenever
+the roots in `corpus_tokens` change. No page uses them yet, only `/api/collocations` and
+`/api/cross-reference`.
 How to run a migration there: `docs/RIJAL_DATA.md`, "Migration 008".

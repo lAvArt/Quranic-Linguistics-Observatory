@@ -1078,7 +1078,7 @@
             "pronoun": "Pronoun"
         },
         "SurahDistribution": {
-            "selectedRoot": "Ring: contains the root {root}",
+            "selectedRoot": "Outlined: contains the root {root}",
             "sizeAyahs": "Dot size = ayahs",
             "heightWords": "Height = words",
             "xAxis": "Surah number",
@@ -1095,8 +1095,10 @@
                 "xAxisLabel": "Order",
                 "xAxisText": "Surahs run left to right in mushaf order, from 1 to 114.",
                 "highlightsLabel": "Selected root",
-                "highlightsText": "Select a root to ring the surahs it occurs in and count its words in each. Zoom in to see more counts, or open the table for all of them."
-            }
+                "highlightsText": "Select a root to outline the surahs it occurs in. Each dot then grows with the number of its words from that root. Zoom in to see more counts, or open the table for all of them."
+            },
+            "rootMost": ", more in {surah} than anywhere else ({count})",
+            "sizeRoot": "Dot size = words from the root"
         },
         "ArcFlow": {
             "title": "Arc Flow Diagram",
@@ -1155,7 +1157,7 @@
                 "wordsLabel": "Words",
                 "wordsText": "Each small stroke is a word, coloured by its type. Zoom in and the strokes become the words themselves.",
                 "arcsLabel": "Roots",
-                "arcsText": "Arcs inside the circle join ayahs where the same root returns. Choose a word to see everywhere its root appears in the surah.",
+                "arcsText": "Arcs inside the circle join ayahs where the same root returns, starting with the rarest: in a long surah those are the ones that reach across it. Choose a word to see everywhere its root appears in the surah.",
                 "navLabel": "Moving around",
                 "navText": "Select an ayah to read it, drag to turn the circle to the next ones, and choose Whole surah to go back."
             }
@@ -1173,9 +1175,9 @@
                 "title": "Words of an ayah",
                 "description": "Read a surah, and see each word’s root, type and form.",
                 "cardLabel": "About each word",
-                "cardText": "The word as written in the mushaf, then its type, its root and its lemma (the dictionary form). A dash means the corpus gives none, as for most particles. In English, a short gloss from Quran.com appears where its words match the corpus one for one.",
+                "cardText": "The word as written in the mushaf, underlined in the colour of its type. Under it stand the type, the root letter by letter, and the lemma (the dictionary form). Where the corpus gives no root or lemma, as for most particles, none is shown. In English, a short gloss from Quran.com appears where its words match the corpus one for one.",
                 "stepLabel": "Moving around",
-                "stepText": "Choose the surah’s name to go to another surah or ayah. On a wide screen, switch between word cards and the running text. Words of the selected root are marked."
+                "stepText": "Choose the surah’s name to go to another surah or ayah. Switch between the words and the running text on a wide screen. Point at a word to mark the others from the same root in this ayah. Words of the selected root are outlined."
             },
             "Reader": {
                 "hint": "Tap a word to see its root, type and lemma. The number at the end of an ayah does the same for the keyboard.",
@@ -1213,7 +1215,7 @@
             "total": "Total in Quran",
             "corpus": "Corpus",
             "architecture": "Architecture",
-            "stats": "{rootCount} Roots • {ayahCount} Ayahs",
+            "stats": "{rootCount, plural, one {# root} other {# roots}} · {ayahCount, plural, one {# ayah} other {# ayahs}}",
             "occurrences": "{count} occurrences",
             "selectedRoot": "Selected Root",
             "visibleLabel": "shown",
@@ -1262,7 +1264,7 @@
             "scopeQuran": "Whole Quran",
             "scopeSurah": "In {surah}",
             "startTitle": "Choose a root to see its forms",
-            "startBody": "The roots that occur most in {surah}:",
+            "startBody": "The roots that occur most in {surah}. Each bar is one root, split into its forms and coloured by word type.",
             "loading": "Loading the roots…",
             "wordCount": "{count, plural, one {# word} other {# words}}",
             "notInSurah": "The root {root} does not occur in {surah}.",
@@ -1282,28 +1284,23 @@
             "focusEntryTitle": "Focused view",
             "focusEntryDescription": "Showing this root with its {count} closest companions — roots that share verses with it.",
             "focusEntryExpand": "Show full network",
-            "availableRoots": "Total available roots:",
-            "dragPan": "Drag to pan - wheel to zoom",
-            "noTokens": "No token data loaded for this surah yet. Keep corpus loading, then retry this surah.",
-            "noMorphology": "Morphology data unavailable for this surah. Roots/lemmas require a full morphology dataset.",
-            "rootTrilateral": "Root",
-            "nounLemma": "Noun form",
-            "verbLemma": "Verb form",
-            "complexity": "Complexity",
-            "totalAvailable": "Total Available",
-            "rootNodes": "Root Nodes",
-            "lemmaNodes": "Lemma Nodes",
-            "tokenNodes": "Token Nodes",
             "Help": {
                 "title": "Root Network",
                 "description": "The commonest roots of the surah, each with its three commonest forms around it.",
                 "rootsLabel": "Roots and forms",
-                "rootsText": "The selected root sits in the centre, or the commonest one when none is selected. Smaller dots joined to a root are its forms; point at a root to name them.",
+                "rootsText": "The selected root is in the middle, or the commonest one when none is selected. The dots around a root are its commonest forms.",
                 "distanceLabel": "Position",
-                "distanceText": "More frequent roots sit nearer the centre. Distance between two roots carries no other meaning.",
+                "distanceText": "The commonest root is in the middle and the rarer ones towards the edge. Point at a root and lines show which others share its ayahs, and how many.",
                 "sizeLabel": "Size",
-                "sizeText": "A dot grows with the number of times its root or form occurs in the surah."
-            }
+                "sizeText": "A disc grows with the number of times its root occurs in the surah. The colours of its rim are the kinds of word it gives there: nouns, verbs, adjectives."
+            },
+            "caption": "{scope, select, surah {The {shown, plural, one {# commonest root} other {# commonest roots}} of {place}, out of {total, number}} other {The {shown, number} commonest roots of the Quran, out of {total, number}}}",
+            "captionFocus": "{scope, select, surah {{root} and the roots that share most ayahs with it in {place}} other {{root} and the roots that share most ayahs with it}}",
+            "captionTies": "{root} occurs {count, plural, one {once} other {# times}}, most often in the same ayahs as {near}",
+            "captionAlone": "{root} occurs {count, plural, one {once} other {# times}}",
+            "legendDisc": "Disc size: how often the root occurs. Its rim is shared out between the kinds of word it gives.",
+            "legendDiscPlain": "Disc size: how often the root occurs.",
+            "legendTies": "Lines join roots that share ayahs; the number says how many."
         },
         "KnowledgeGraph": {
             "empty": {
@@ -1343,50 +1340,41 @@
             "pairWindowsA": "A windows: {count}",
             "pairWindowsB": "B windows: {count}",
             "pairSharedWindows": "Shared windows: {count}",
-            "pmi": "PMI (Pointwise Mutual Information) Score",
             "rawCount": "Co-occurrence count",
             "noData": "Select a root (from search or graph) to display collocations.",
             "noneFound": "{term} does not occur with any other word often enough to draw a network.",
             "targetNode": "Target Root",
-            "collocateNode": "Secondary collocate",
+            "collocateNode": "Companion",
             "lemmasLabel": "Lemma samples",
-            "tertiaryNode": "Tertiary context node",
-            "contextWindowRef": "Context Window Reference (Marja Nafithat al-Siyaq)",
-            "contextWindowRefFormat": "Reference format",
-            "ayahText": "Ayah text",
-            "contextWindowRefFormatAyah": "surah:ayah",
-            "contextWindowRefFormatDistance": "surah:ayah:position",
-            "contextWindowRefHelpAyah": "This points to the ayah where the tertiary context co-occurs with the selected root.",
-            "contextWindowRefHelpDistance": "This points to the exact token position used as the center of the word-distance window.",
-            "highPmiCollocate": "Higher-PMI collocate",
-            "lowPmiCollocate": "Lower-PMI collocate",
             "legendTitle": "Legend",
-            "pmiHigher": "Higher PMI (stronger than expected association)",
-            "pmiLower": "Lower PMI (weaker association)",
-            "lemmaLayerHint": "Hover or tap a collocate to reveal lemma samples.",
             "SeededExample": {
-                "title": "Example — words that travel with {root}",
-                "subtitle": "Search or pick any root to see its own neighborhood."
+                "title": "An example: roots that travel with {root}. Pick any root to see its own."
             },
             "HeuristicBadge": {
                 "label": "Heuristic estimate",
                 "tooltip": "Co-occurrence strength is a statistical estimate (PMI) based on word proximity. Pairs seen together fewer than {n} times are excluded."
             },
-            "nodeCapDisclosure": "Showing top {n} by strength",
+            "nodeCapDisclosure": "Showing the {n} strongest. The table lists them all.",
             "Help": {
                 "title": "Collocation Network",
-                "description": "Maps the semantic neighborhood of a selected root using statistical co-occurrence.",
+                "description": "Shows which words come together with a root more often than chance would bring them.",
                 "pmiLabel": "PMI (Pointwise Mutual Information)",
                 "pmiText": "PMI highlights unexpectedly strong associations, not just frequent words.",
                 "graphLabel": "What This Graph Shows",
-                "graphText": "Center node = selected root. Secondary nodes = collocates. Tertiary nodes = sampled context references.",
+                "graphText": "The chosen root is in the middle. Around it are the words that share its ayahs: the nearer, the stronger the tie; the larger, the more ayahs they share. Each kind of word has its own colour and side.",
                 "windowLabel": "Context Window",
                 "windowText": "Use Same Ayah for broader theme-level context, or Nearby Words for phrase-level context."
             },
             "surahWindow": "Same Surah (Chapter Context)",
             "windowTypeHintSurah": "Uses all words in the same surah, highlighting chapter-level thematic association.",
-            "contextWindowRefFormatSurah": "surah",
-            "contextWindowRefHelpSurah": "This points to the surah where the tertiary context co-occurs with the selected term."
+            "caption": "The nearer to {term}, the stronger the tie",
+            "captionAyah": "{word} shares {count, plural, one {# ayah} other {# ayahs}} with {term}: {times} times what chance would give",
+            "captionSurah": "{word} shares {count, plural, one {# surah} other {# surahs}} with {term}: {times} times what chance would give",
+            "captionDistance": "{word} is near {term} {count, plural, one {# time} other {# times}}: {times} times what chance would give",
+            "sharedAyahs": "{shown, number} of the {total, number} they share:",
+            "nearerNote": "Nearer means a stronger tie. ×8 means eight times more often than chance. Colour: the kind of word it mostly is.",
+            "sizeNoteAyah": "Disc size and number: ayahs they share.",
+            "sizeNote": "Disc size and number: how often they meet."
         },
         "ConcordanceRings": {
             "title": "Concordance Rings",
@@ -1736,7 +1724,7 @@
             "legend": {
                 "makki": "Makki surah",
                 "madani": "Madani surah",
-                "rootFrequency": "Ring: contains the selected root"
+                "rootFrequency": "Outlined: contains the selected root"
             },
             "hint": {
                 "hover": "Hover or tap a dot to see the surah's name and length.",
@@ -1782,7 +1770,7 @@
         "dependency-tree": {
             "summary": "The words of one ayah in reading order, each with its root, type and form.",
             "legend": {
-                "word": "Word (dot colour shows its type)",
+                "word": "Word (the line under it shows its type)",
                 "root": "Word of the selected root"
             },
             "hint": {
@@ -1810,14 +1798,14 @@
         "root-network": {
             "summary": "The commonest roots of a surah, each with its commonest forms around it.",
             "legend": {
-                "root": "Root",
+                "root": "Root, sized by how often it occurs",
                 "lemma": "Form of the root",
-                "link": "Joins a form to its root"
+                "link": "Two roots that share ayahs"
             },
             "hint": {
-                "hover": "Hover or tap a root to see its count and name its forms.",
+                "hover": "Hover or tap a root to see which roots share its ayahs.",
                 "click": "Click a root to centre it among the roots that share ayahs with it.",
-                "drag": "Drag a dot to move it; double-click to release it."
+                "drag": "Drag to move; scroll or pinch to zoom."
             },
             "purpose": "See which roots a surah leans on, and the forms they take there.",
             "claim": "The roots a surah uses most, and their forms."
@@ -1838,19 +1826,19 @@
             "claim": "One root, and how often each of its forms occurs."
         },
         "collocation-network": {
-            "summary": "A network of root pairs that frequently appear near each other.",
+            "summary": "One root in the middle, and around it the roots that share its ayahs. Nearer means a stronger tie, larger means more shared ayahs.",
             "legend": {
                 "root": "Root",
-                "collocate": "Collocate",
-                "pmi": "PMI strength"
+                "collocate": "Companion, coloured by the kind of word it mostly is",
+                "pmi": "×8: eight times more often than chance"
             },
             "hint": {
-                "hover": "Hover or tap an edge to see collocation strength.",
-                "click": "Click a node to filter to that root's collocations.",
-                "drag": "Drag nodes to rearrange the network."
+                "hover": "Hover or tap a root to see how many ayahs they share.",
+                "click": "Click a root to list the shared ayahs; click it again to put it in the middle.",
+                "drag": "Drag to move; scroll or pinch to zoom."
             },
-            "purpose": "Find statistically significant root pairings in the text.",
-            "claim": "Which words travel together in the text."
+            "purpose": "Find the roots that keep company with another root.",
+            "claim": "Which roots travel with a root, and how closely."
         },
         "knowledge-graph": {
             "summary": "An interactive map of tracked roots and studied topics.",

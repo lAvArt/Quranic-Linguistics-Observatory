@@ -28,7 +28,7 @@ _Status: built as viz mode `concordance-rings`. Written 2026-09-28._
 | Meeting | A cream tick where every chosen root occurs in the same ayah. |
 | Thread | A faint line from each meeting to the nearest meeting on the next ring out, so drift in position between surahs is visible. |
 | Outer scale and histogram | 0 to 100 through the surah, with a histogram of where meetings fall. |
-| Centre | The chosen roots with their glosses, and the number of surahs and meetings. |
+| Centre | The chosen roots with their glosses (English interface only: they are English), and the number of surahs and meetings. With one root nothing meets, so its ayahs keep the root's colour and are counted as ayahs. |
 
 The **Roots meet in** switch sets which surahs qualify. With **one ayah**, a surah needs at least one meeting. With **one surah**, it only needs every root somewhere in it.
 

@@ -29,14 +29,14 @@ the sidebar portal (see Shell anatomy).
 | Mode id | Component | What it draws |
 | --- | --- | --- |
 | `radial-sura` | `RadialSuraMap.tsx` | The words of one surah written around a circle: strokes from afar, readable text up close; arcs join the ayahs that share a root (below). |
-| `root-network` | `RootNetworkGraph.tsx` | Orbital system: root "planets" on canvas-scaled orbits (1 ring ≤24 roots, 2 frequency bands above) with lemma "moons" hugging their root; stellar-core center; sim pre-ticks before paint (no settle tangle); root-limit slider (advanced). |
+| `root-network` | `RootNetworkGraph.tsx` | The surah's commonest roots as discs: area = words, rim = the kinds of word they are, the commonest in the middle, each with up to three forms fanned outward. Hovering or choosing a root ties it to the roots it shares ayahs with, thickness and number = shared ayahs (below). |
 | `arc-flow` | `ArcFlowDiagram.tsx` | Grouped arc fan (group by root/POS/ayah) with frequency bars; root-mode arcs = ayah co-occurrence (weight = shared verses, scope-normalized widths, hover tooltip). |
-| `dependency-tree` | `AyahDependencyGraph.tsx` | The words of one ayah with their roots, lemmas and types (word analysis, not grammar: the corpus has no syntax annotation); surah/ayah stepper controls in sidebar. |
-| `sankey-flow` | `RootFlowSankey.tsx` | Root → word-form ribbons for the scoped surah; on-canvas chips carry scope/coverage. |
-| `surah-distribution` | `SurahDistributionGraph.tsx` | All 114 surahs, x = surah index, dot = surah (revelation place color, size = ayahs). |
+| `dependency-tree` | `AyahDependencyGraph.tsx` | One ayah set as a line of the mushaf would be, as large as the canvas allows (`wordSizeFor`), each word over a line in the colour of its type with the type, root and lemma beneath (word analysis, not grammar: the corpus has no syntax annotation). On a phone, and on request, the surah as running text. |
+| `sankey-flow` | `RootFlowSankey.tsx` | One root → its forms, as ribbons that leave in the root's cream and arrive in the colour of the word type; a form that takes much of the root is also written larger. Without a root: the surah's 12 commonest, each a bar split into its forms. |
+| `surah-distribution` | `SurahDistributionGraph.tsx` | All 114 surahs, x = order, height = words, a stem down to the axis, colour = revelation place, dot size = ayahs. With a root chosen the dot's area becomes its words from that root, and the five richest surahs are named instead of the five longest. |
 | `corpus-architecture` | `CorpusArchitectureMap.tsx` | The Quran structure map: 114 surah arcs (Makki/Madani), each surah's length as an inward bar, its roots outward. Three readings: overview (top five roots per surah), drill (one surah opens into a sector holding all its roots) and occurrences (a selected root's ayahs stacked on every surah that holds it). Rebuilt 2026-09-28; details below. |
 | `knowledge-graph` | `KnowledgeGraphViz.tsx` | Personal tracked-roots network; ghost/empty state when nothing tracked. |
-| `collocation-network` | `CollocationNetworkGraph.tsx` | PMI-weighted collocates orbiting a target root; "Heuristic estimate" badge = derived, not corpus-annotated. Strongest default view of the SVG modes. |
+| `collocation-network` | `CollocationNetworkGraph.tsx` | The words that keep a root company: nearer = more often together than chance (PMI, with dashed ×N lines), larger = more shared ayahs, side and colour = word type (below). The "Heuristic estimate" badge says it is derived, not annotated. |
 | `concordance-rings` | `ConcordanceRings.tsx` | 2–3 roots across all 114 surahs: a ring per surah, a tick per ayah, cream where every root meets in one ayah. Canvas + WebGL2, with motion; details below. |
 
 **The catalogue.** `lib/config/vizCatalog.ts` is the one list of modes: group (the whole
@@ -50,6 +50,32 @@ Adding a mode means one entry there and one message block.
 `components/ui/VisualizationSwitcher.tsx` ("What do you want to see?") asks by question,
 with the name second. Every listed mode is open to every reader: the experience level
 only gates advanced controls inside a view, never the view.
+
+### `root-network` and `collocation-network`
+
+Both were force layouts: they moved while they loaded, came out differently each time and
+gave position no meaning. Since 2026-12-31 both are placed once, by pure functions, before
+the first paint:
+
+- `lib/viz/rootField.ts` `layoutRootField`: disc area = count; the commonest (or the
+  chosen) root in the middle, the rest outwards in order of count by the golden angle, or
+  on one ring when there are nine or fewer. A form's name is shown where it is clear of
+  every disc and of commoner names. `sharedAyahs` counts the ties; they are drawn for one
+  root at a time, never all at once.
+- `lib/viz/companions.ts` `layoutCompanions`: distance from the middle = PMI among the
+  companions shown, one sector per word type, the strongest first within it.
+- `lib/viz/collocates.ts`: the counts behind the companions view, the same numbers as
+  `lib/search/collocation` (a test compares them over the whole corpus) without the long
+  task: one pass without a set of ayahs per root, and only the ayahs that hold the root.
+- `lib/viz/spread.ts` `separateBoxes`: parts overlapping marks (disc and name as one box),
+  each as little as it can, inside the canvas. Deterministic.
+
+There is no dragging of nodes any more: a position that means something must not be moved
+by hand. In the companions view the first press shows the ayahs two words share, the
+second makes that word the new centre.
+
+`.arabic-text` sets `direction: rtl` in CSS, which beats the SVG attribute: a label with
+that class whose anchor is computed left to right needs the direction in its `style`.
 
 ### `concordance-rings`
 
@@ -104,7 +130,7 @@ layers, nothing in React state during a gesture.
 | --- | --- |
 | Data | `public/data/concordance.json` (the rings' payload: every word's root index, ayah by ayah) → `lib/viz/structureMap/model.ts` (`buildStructureModel`: per-surah words and root counts; `occurrencesOf`; `surahsWithRoot`). Complete the moment the file arrives, no corpus stream, same counts as the rings. `tokens` is used only to turn a clicked ayah into a real token id (a synthesised `sura:ayah:word` id resolves once that ayah streams in). |
 | Geometry | `lib/viz/structureMap/layout.ts`: 114 slots clockwise from 12 o'clock (`ringSlots`); a drilled surah opens to `focusSpan(roots)` (60–150°) around its resting angle and the other 113 share the rest; `focusGrid` gives every root a cell (rows fill inside-out, heaviest centre-out; cell 48/38/30 by root count); `occurrencePositions` stacks ayahs outward, compressed past 380 units. |
-| Labels | `lib/viz/structureMap/labels.ts` `computeLabels`, run when the view settles, never per frame. Names and occurrence tips run along their spokes and are placed by `admitRadialLabels` (exact spoke-vs-spoke test: r·sin Δθ where the radial extents overlap). Root labels sit beside, above or below their dot by `admitLabels` (grid-bucketed boxes, alternatives in order). The commonest roots in view (`HEAVY_ROOTS`, and each overview stack's first) are placed first and may cover a lesser dot; the rest must clear every dot that reads as a mark. Nothing overlaps; more appear as you zoom. On a small screen the ring shows numbers until names fit. |
+| Labels | `lib/viz/structureMap/labels.ts` `computeLabels`, run when the view settles, never per frame. Names and occurrence tips run along their spokes and are placed by `admitRadialLabels` (exact spoke-vs-spoke test: r·sin Δθ where the radial extents overlap). Root labels sit beside, above or below their dot by `admitLabels` (grid-bucketed boxes, alternatives in order). The commonest roots in view (`HEAVY_ROOTS`, and each overview stack's first) are placed first and may cover a lesser dot; the rest must clear every dot that reads as a mark. Nothing overlaps; more appear as you zoom. On a small screen the ring shows numbers until names fit, and an opened surah names its eight commonest roots. Anchors are computed left to right, so the label text sets `direction="ltr"`: on the Arabic page it used to inherit rtl, which swapped start and end and wrote every name back over its own dots. |
 | Rendering | `components/visualisations/structureMap/layers.tsx`: `RingLayer` (arcs, bars), `OverviewRootsLayer`, `DrillLayer`, `OccurrenceLayer`, `OverlayLayer` (hover/selection outlines, rings, presence ticks), `LabelLayer`. Labels keep a constant screen size: `--sm-u` (1/zoom) is written on the label and centre groups each zoom frame; CSS multiplies every size by it (`.sm-label`, and `max()` floors on the centre text). |
 | Interaction | JS hit-testing on the geometry (`hitAt`: polar lookup → slot → dot), one pointermove handler, state set only when the target changes. Tooltip positioned imperatively. Click a surah to drill (click it again, or the centre, or Esc to return); click a root to follow it; click an ayah dot to focus that word. d3's double-click zoom is off (`useZoom({ doubleClickZoom: false })`), since clicks toggle. |
 | Motion | Drilling animates the ring opening (`interpolateSlots`, 700 ms, the same as the camera's fit); content layers wait for the ring to settle and fade in. Reduced motion: instant. |
@@ -131,14 +157,22 @@ The words of the surah written around a circle, drawn on one canvas. Three modul
   picture (`FarPicture`) and the lines of text (`LineImages`) are moved as images, then
   redrawn sharp 90 ms after the hand rests.
 
+The web inside shows at most `WEB_CAP` arcs, the rarest repeated roots first: the
+commonest join each ayah to the next, which left a long surah with a fringe and an empty
+middle. A surah of up to 14 lines gets a smaller hub and so larger words; one under 40
+ayahs has its slices drawn, and the ayah being looked at has its slice lit in any surah.
+
 Hover and camera never go through React; only a settled hover does, for the card. The
 earlier SVG version mounted about 15,000 nodes when zoomed into Al-Baqarah and panned at
-7 frames a second; this one holds 60 in the same test. Image export goes through
+7 frames a second; this one holds 60 in the same test. During a gesture the kept
+picture is stretched up to `FAR_STRETCH` before it is drawn again, and sharp once at rest. Image export goes through
 `lib/export/canvasExport.ts`.
 
 Both maps pass word hovers up through `useRestingHover` (90 ms): the inspector
 re-renders its whole card per hovered word, and a sweep across a ring used to
-re-render it for every ayah passed.
+re-render it for every ayah passed. The two root pictures use it for themselves as well
+(`MARK_REST` 40 ms, `MARK_LEAVE` 80 ms): their marks are large, so one sweep crosses
+dozens, and each answer redraws most of the picture.
 
 ## Shell anatomy (AppShell)
 
@@ -246,21 +280,33 @@ onboarding localStorage `quran-corpus-onboarding`.
   count as an inline inset), StatusBar pill top, GraphToolbar bottom. LTR/RTL aware;
   joint clamps keep ≥40% width / ≥55% height free. Any new viz should use this rather
   than raw viewport math.
-- **Per-tick geometry must be plain SVG** (the collocation pattern). Anything whose
+- **Per-tick geometry must be plain SVG**. Anything whose
   transform/`d` changes every simulation tick renders as plain `<g>`/`<path>` — React
   patches them in one fast commit. framer-motion is reserved for decorative elements
   whose geometry doesn't tick (pulse rings, sun breathing) and for ONE layer-level
   entrance/settle fade per layer (keyed by topology, namespaced sibling keys). Wrapping
   each node/edge in `motion.g` caused bursty frame pacing users read as "wires lagging"
-  (measured: 78.6%→94.4% frame-advance under 2× CPU throttle after the fix).
+  (measured: 78.6%→94.4% frame-advance under 2× CPU throttle after the fix). Better
+  still, do not tick at all: no listed mode runs a simulation now.
+- **SVG text that grows with the camera is shaped again at every step of a zoom**
+  unless it is `text-rendering: geometricPrecision` (`.root-field`, `.companions` in
+  `globals.css`). That was 80% of a zoom over the surah roots: 37 frames a second at 4x
+  CPU slowdown against 98. Labels held at one size on screen (the surah map, surah
+  lengths, root forms) must NOT have it: their font size changes each step, and it made
+  them slower.
+- **While the scale changes, `useZoom` sets `data-zooming` on the svg** and
+  `globals.css` takes the marks of those same two views out of the pointer's reach, so
+  what slides past a still pointer is not hovered. Not for drags: a press may still become a click.
+- **Dim groups, not marks.** One `transition` per node or line sends React three
+  transition events each per hover. The companions view fades two groups and draws the
+  chosen companion again on top; the surah roots dim without a transition.
 - **Never `transition: all` on classes applied to SVG geometry.** In Chromium, `d`,
   `cx/cy`, `x/y` are CSS-animatable presentation attributes, so `all` makes the browser
   EASE every per-tick geometry write — DOM attributes update instantly (probes reading
   attributes see 0 gap) while the render trails by the transition duration (users see
   rubber-band wires; measured 8px sustained gap in 86% of drag frames before the fix,
   0.00px after). Use explicit property lists (stroke, stroke-width, fill, opacity,
-  filter, transform-for-hover) — see `.edge`/`.node-circle`/`.radial-arc` in
-  `styles/dark-theme.css`. Key edges by pair identity, never array index.
+  filter, transform-for-hover) — see `.radial-arc` in `styles/dark-theme.css`. Key edges by pair identity, never array index.
 - **Selection is global and bidirectional.** `useSelectionState` (via
   `useHomePageController`) owns surah/ayah/root/lemma; every mode ADOPTS the shared
   root/surah when the prop changes (ref-track the previous prop; adoption never calls
@@ -337,9 +383,7 @@ Related mechanics added the same day:
   and hover must show at every zoom). The mesh is now always on (see Radial LOD
   above); highlighted-root arcs + count-scaled match ticks + ayah milestones
   remain at every zoom. Bars/root dots are still the only zoom-gated layer.
-- **Sticky node drag (root-network)**: d3-drag subject carries node x/y (grab
-  offset), drop keeps fx/fy (no orbit snap-back), dblclick unpins. Never null
-  fx/fy on drag end while a strong radial force exists.
+- **Sticky node drag (root-network)** — RETIRED 2026-12-31 with the force layout.
 - **Streaming honesty**: inspector occurrence card shows a pulsing "still
   counting" cue while `isLoadingCorpus` (prop chain AppShell → ContextDrawer →
   MorphologyInspector); StatusBar shows N/114 · % with a sheen.

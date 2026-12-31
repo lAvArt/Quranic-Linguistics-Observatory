@@ -56,6 +56,85 @@ test.describe("words of an ayah", () => {
   });
 });
 
+test.describe("what the drawings say", () => {
+  test("a short ayah stands on one line, large, with no dashes for missing roots", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/ar?viz=dependency-tree&surah=108&ayah=1");
+    const words = page.getByTestId("ayah-words").locator(".ayah-word");
+    await expect(words).toHaveCount(3);
+    const tops = await words.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    expect(await words.first().locator(".ayah-word-text").evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(48);
+    await expect(page.getByTestId("ayah-words")).not.toContainText("—");
+  });
+
+  test("the start of root forms splits each root into forms that add up", async ({ page }) => {
+    await page.goto("/ar?viz=sankey-flow&surah=2");
+    const starters = page.getByTestId("sankey-starter-roots").getByRole("button");
+    await expect(starters).toHaveCount(12);
+    const bars = await starters.evaluateAll((els) =>
+      els.map((el) => ({
+        count: Number(el.querySelector(".root-forms-start-count [aria-hidden]")!.textContent!.replace(/\D/g, "")),
+        forms: [...el.querySelectorAll<HTMLElement>(".root-forms-bar > span")].reduce((sum, part) => sum + Number(part.style.flexGrow), 0),
+        width: el.querySelector(".root-forms-bar")!.getBoundingClientRect().width,
+      }))
+    );
+    for (const bar of bars) {
+      expect(bar.forms).toBe(bar.count);
+      expect(bar.width / bars[0].width).toBeCloseTo(bar.count / bars[0].count, 1);
+    }
+  });
+
+  test("companions: a first press shows the shared ayahs, a second moves to that root", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/en?viz=collocation-network&root=${ROOT}`);
+    const node = page.locator(".cn-node").first();
+    await expect(node).toBeVisible();
+    await node.press("Enter");
+    await expect(page.locator(".cn-shared-refs button").first()).toBeVisible();
+    await expect(page.getByTestId("collocation-target-input")).toHaveValue("علم");
+    await node.press("Enter");
+    await expect(page.getByTestId("collocation-target-input")).not.toHaveValue("علم");
+  });
+
+  test("surah roots: choosing a root ties it to the ones it shares ayahs with", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/en?viz=root-network&surah=2");
+    await expect(page.locator(".rn-node").nth(5)).toBeVisible();
+    await expect(page.locator(".rf-ties path")).toHaveCount(0);
+    await page.locator(".rf-root").nth(1).focus();
+    await expect(page.locator(".rf-ties path").first()).toBeAttached();
+    await expect(page.locator(".rf-shared text").first()).toHaveText(/^\d+$/);
+  });
+
+  test("the Arabic map writes surah names outside their dots", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/ar?viz=corpus-architecture");
+    await expect(page.locator(".sm-label--surah").nth(10)).toBeVisible();
+    const outward = await page.locator(".sm-label--surah").evaluateAll((els) => {
+      const centre = document.querySelector(".sm-centre")!.getBoundingClientRect();
+      const [cx, cy] = [centre.left + centre.width / 2, centre.top + centre.height / 2];
+      return els.map((el) => {
+        const at = (el as SVGGraphicsElement).getScreenCTM()!;
+        const box = el.getBoundingClientRect();
+        return Math.hypot(box.left + box.width / 2 - cx, box.top + box.height / 2 - cy) - Math.hypot(at.e - cx, at.f - cy);
+      });
+    });
+    for (const distance of outward) expect(distance).toBeGreaterThan(5);
+  });
+
+  test("English glosses stay out of the Arabic interface", async ({ page }) => {
+    await page.goto(`/ar?viz=concordance-rings&roots=${ROOT}`);
+    await expect(page.locator(".cr-centre-roots")).toBeVisible();
+    await expect(page.locator(".cr-centre")).not.toContainText(/[A-Za-z]/);
+    await page.goto(`/ar?viz=corpus-architecture&root=${ROOT}`);
+    await expect(page.locator(".sm-centre")).toContainText("علم");
+    await expect(page.locator(".sm-centre")).not.toContainText(/[A-Za-z]/);
+    await page.goto(`/en?viz=concordance-rings&roots=${ROOT}`);
+    await expect(page.locator(".cr-centre-gloss")).toHaveText("to know");
+  });
+});
+
 test.describe("phone controls", () => {
   test.use({ viewport: PHONE });
   for (const mode of [
