@@ -89,11 +89,20 @@ export class Ground {
     const even = blur(high.slice(), PX, 15), about = blur(this.built.map((v) => (v > 0.04 ? 1 : 0)), PX, 7);
     // The open middle is as level as it always was.
     if (plan.court) { const [x, z, r] = plan.court, own = plan.lie(x, z) * METRES; this.near(x * METRES, z * METRES, r * METRES, (k, d) => { const w = 1 - smooth(0, 8, d - r * METRES); even[k] = even[k] * (1 - w) + own * w; level[k] = Math.max(level[k], w); sum[k] += own * w ** 20; all[k] += w ** 20; }, 8); }
-    for (const { piece, at } of plan.parts) {
-      if (/tell|tree|palm|bridge|boats|wheel|porch/.test(piece)) continue;
-      const e = at.elements, x = e[12] * METRES, z = e[14] * METRES, turn = Math.atan2(-e[2], e[0]), [w, d] = FOOT[piece] ?? [0.46, 0.46], a = Math.hypot(e[0], e[1], e[2]) * METRES * w + 0.6, b = Math.hypot(e[8], e[9], e[10]) * METRES * d + 0.6, c = Math.cos(turn), s = Math.sin(turn), own = read(even, PX, REACH, x, z);
-      this.near(x, z, Math.hypot(a, b), (k, _, dx, dz) => { const far = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - a), Math.max(0, Math.abs(dx * s + dz * c) - b)), v = 1 - smooth(0, 4, far); if (v <= 0) return; level[k] = Math.max(level[k], v); sum[k] += own * v ** 20; all[k] += v ** 20; }, 6);
-    }
+    const pads = plan.parts.filter(({ piece }) => !/tell|tree|palm|bridge|boats|wheel|porch/.test(piece)).map(({ piece, at }) => {
+      const e = at.elements, x = e[12] * METRES, z = e[14] * METRES, turn = Math.atan2(-e[2], e[0]), [w, d] = FOOT[piece] ?? [0.46, 0.46];
+      return { x, z, a: Math.hypot(e[0], e[1], e[2]) * METRES * w + 0.6, b: Math.hypot(e[8], e[9], e[10]) * METRES * d + 0.6, c: Math.cos(turn), s: Math.sin(turn), own: read(even, PX, REACH, x, z) };
+    });
+    // Houses that run into one another stand on one level place.
+    const off = (p: (typeof pads)[0], dx: number, dz: number) => Math.hypot(Math.max(0, Math.abs(dx * p.c - dz * p.s) - p.a), Math.max(0, Math.abs(dx * p.s + dz * p.c) - p.b));
+    const meet = (p: (typeof pads)[0], q: (typeof pads)[0]) => [-1, 0, 1].some((u) => [-1, 0, 1].some((v) => off(p, q.x + u * q.a * q.c + v * q.b * q.s - p.x, q.z + v * q.b * q.c - u * q.a * q.s - p.z) === 0));
+    const one = pads.map((_, i) => i), head = (i: number): number => (one[i] === i ? i : (one[i] = head(one[i])));
+    pads.forEach((p, i) => { for (let j = 0; j < i; j++) if (Math.hypot(p.x - pads[j].x, p.z - pads[j].z) < p.a + p.b + pads[j].a + pads[j].b && (meet(p, pads[j]) || meet(pads[j], p))) one[head(i)] = head(j); });
+    const heights = new Map<number, number[]>(); pads.forEach((p, i) => heights.set(head(i), [...(heights.get(head(i)) ?? []), p.own]));
+    pads.forEach((p, i) => {
+      const all_ = heights.get(head(i))!, own = all_.reduce((t, v) => t + v, 0) / all_.length;
+      this.near(p.x, p.z, Math.hypot(p.a, p.b), (k, _, dx, dz) => { const v = 1 - smooth(0, 4, off(p, dx, dz)); if (v <= 0) return; level[k] = Math.max(level[k], v); sum[k] += own * v ** 20; all[k] += v ** 20; }, 6);
+    });
     for (let k = 0; k < n; k++) { const t = smooth(0.12, 0.6, about[k]), base = high[k] * (1 - t) + even[k] * t; high[k] = all[k] > 0 ? base * (1 - level[k]) + (sum[k] / all[k]) * level[k] : base; }
     this.cut = { high, level };
   }

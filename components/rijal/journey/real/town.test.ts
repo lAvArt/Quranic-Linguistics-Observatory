@@ -29,7 +29,7 @@ describe("the towns as real places", () => {
       const { ground, built } = await layOut({ place, year, look: "town", dry: () => true }, kit, 0.3, sun);
       for (const b of built.bulks) {
         const c = Math.cos(b.turn), s = Math.sin(b.turn), high = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([u, v]) => ground.height(b.x + u * b.w * c + v * b.d * s, b.z + v * b.d * c - u * b.w * s));
-        if (Math.max(...high) - Math.min(...high) > 1.8) steep.push(`${place} ${Math.round(b.x)},${Math.round(b.z)} ${(Math.max(...high) - Math.min(...high)).toFixed(1)}`);
+        if (Math.max(...high) - Math.min(...high) > 1.2) steep.push(`${place} ${Math.round(b.x)},${Math.round(b.z)} ${(Math.max(...high) - Math.min(...high)).toFixed(1)}`);
       }
       expect(Math.abs(ground.height(0.1 * METRES, 0) - ground.height(0, 0))).toBeLessThan(0.6);
     }
