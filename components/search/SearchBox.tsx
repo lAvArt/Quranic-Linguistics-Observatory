@@ -29,7 +29,7 @@ export default function SearchBox({ text, mode, engine, onType, onMode, onPick }
   // else it could be or become.
   const typed = useDeferredValue(text);
   const suggestions = useMemo(
-    () => (open && engine && mode === "all"
+    () => (open && engine && (mode === "all" || mode === "part")
       ? engine.suggest(typed, 8).filter((item) => item.kind !== "word" && item.kind !== "verse").slice(0, 5)
       : []),
     [open, engine, mode, typed],

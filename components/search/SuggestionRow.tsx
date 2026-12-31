@@ -1,7 +1,8 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
-import { readingLabel, spacedRoot } from "@/components/search/readingLabel";
+import { useTranslations } from "next-intl";
+import { useReadingLabel } from "@/components/search/partLabel";
+import { spacedRoot } from "@/components/search/readingLabel";
 import type { Suggestion } from "@/lib/search/engine/types";
 import styles from "@/components/search/search.module.css";
 
@@ -16,8 +17,7 @@ interface SuggestionRowProps {
 /** One engine suggestion with its exact count, as every search box shows it. */
 export default function SuggestionRow({ id, suggestion, active, onActive, onPick }: SuggestionRowProps) {
   const t = useTranslations("SearchPage");
-  const locale = useLocale();
-  const { text, arabic } = readingLabel(suggestion, locale);
+  const { text, arabic } = useReadingLabel()(suggestion);
   const inAyahs = suggestion.kind === "surah" || suggestion.kind === "verse";
   const kind = suggestion.kind === "word" ? "lemma" : suggestion.kind === "verse" ? "surah" : suggestion.kind;
   // A lemma's detail is its root; a gloss is English and must not flip direction.
