@@ -1,7 +1,7 @@
 import * as THREE from "three/webgpu";
 import { HILL_REACH, type Plan } from "../cityplans";
 import { hash, layered, METRES, REACH, ridged, smooth } from "./land";
-import { blur, FAR, FPX, read, Water, type Bank } from "./water";
+import { blur, FAR, FOOT, FPX, read, Water, type Bank } from "./water";
 
 /**
  * The lie of the land about a town, in metres, worked out once when one arrives: its height,
@@ -58,6 +58,7 @@ export class Ground {
     for (const [x, z, r, built] of plan.shade) if (built) { this.dab(this.built, x * METRES, z * METRES, r * METRES * 0.95, 1); rim = Math.max(rim, Math.hypot(x, z) * METRES); }
     this.rim = Math.min(190, rim);
     blur(this.built, PX, 7);
+    if (plan.hills) this.terrace();
     this.lay();
   }
   private dab(field: Float32Array, x: number, z: number, r: number, v: number, px = PX, reach = REACH) {
@@ -76,7 +77,31 @@ export class Ground {
   /** 0 to 1: open ground that is strewn with stones. */
   stony = (x: number, z: number) => smooth(0.56, 0.7, layered(x / 44 + this.seed, z / 44 + 21, 3)) * (1 - smooth(0.02, 0.12, this.town(x, z))) * (1 - smooth(-12, -4, this.shore(x, z)));
   /** 0 to 1: bare rock. */
-  rock = (x: number, z: number) => (this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) : 0);
+  rock = (x: number, z: number) => (this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) * (1 - this.levelled(x, z)) : 0);
+  private levelled = (x: number, z: number) => (this.cut && Math.abs(x) < REACH - 2 && Math.abs(z) < REACH - 2 ? read(this.cut.level, PX, REACH, x, z) : 0);
+
+  /** The hills of the plan once the town has been cut into them: how high, and how much of each place is level. */
+  private cut: { high: Float32Array; level: Float32Array } | null = null;
+  /** No house stands on a slope or against a cliff: each has a level place of its own, and the slope between them is evened. */
+  private terrace() {
+    const { plan } = this, n = PX * PX, cell = (2 * REACH) / PX, high = new Float32Array(n), level = new Float32Array(n), sum = new Float32Array(n), all = new Float32Array(n);
+    for (let j = 0; j < PX; j++) for (let i = 0; i < PX; i++) high[j * PX + i] = plan.lie(((i + 0.5) * cell - REACH) / METRES, ((j + 0.5) * cell - REACH) / METRES) * METRES;
+    const even = blur(high.slice(), PX, 15), about = blur(this.built.map((v) => (v > 0.04 ? 1 : 0)), PX, 7);
+    // The open middle is as level as it always was.
+    if (plan.court) { const [x, z, r] = plan.court, own = plan.lie(x, z) * METRES; this.near(x * METRES, z * METRES, r * METRES, (k, d) => { const w = 1 - smooth(0, 8, d - r * METRES); even[k] = even[k] * (1 - w) + own * w; level[k] = Math.max(level[k], w); sum[k] += own * w ** 20; all[k] += w ** 20; }, 8); }
+    for (const { piece, at } of plan.parts) {
+      if (/tell|tree|palm|bridge|boats|wheel|porch/.test(piece)) continue;
+      const e = at.elements, x = e[12] * METRES, z = e[14] * METRES, turn = Math.atan2(-e[2], e[0]), [w, d] = FOOT[piece] ?? [0.46, 0.46], a = Math.hypot(e[0], e[1], e[2]) * METRES * w + 0.6, b = Math.hypot(e[8], e[9], e[10]) * METRES * d + 0.6, c = Math.cos(turn), s = Math.sin(turn), own = read(even, PX, REACH, x, z);
+      this.near(x, z, Math.hypot(a, b), (k, _, dx, dz) => { const far = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - a), Math.max(0, Math.abs(dx * s + dz * c) - b)), v = 1 - smooth(0, 4, far); if (v <= 0) return; level[k] = Math.max(level[k], v); sum[k] += own * v ** 20; all[k] += v ** 20; }, 6);
+    }
+    for (let k = 0; k < n; k++) { const t = smooth(0.12, 0.6, about[k]), base = high[k] * (1 - t) + even[k] * t; high[k] = all[k] > 0 ? base * (1 - level[k]) + (sum[k] / all[k]) * level[k] : base; }
+    this.cut = { high, level };
+  }
+  /** Every cell of the near pictures within `r` and `more` of a place. */
+  private near(x: number, z: number, r: number, each: (k: number, far: number, dx: number, dz: number) => void, more: number) {
+    const k = PX / (2 * REACH), u = (x + REACH) * k, v = (z + REACH) * k, s = (r + more) * k;
+    for (let j = Math.max(0, Math.floor(v - s)); j <= Math.min(PX - 1, v + s); j++) for (let i = Math.max(0, Math.floor(u - s)); i <= Math.min(PX - 1, u + s); i++) { const dx = (i + 0.5 - u) / k, dz = (j + 0.5 - v) / k; each(j * PX + i, Math.hypot(dx, dz), dx, dz); }
+  }
 
   /** Roads that leave by the gates, or where the streets end, and wander off over the land. */
   private lay() {
@@ -105,7 +130,7 @@ export class Ground {
   private hill(x: number, z: number): number {
     if (!this.rocky) return 0;
     const { hills } = this.plan, edge = HILL_REACH * METRES * 0.985, r = Math.hypot(x, z), m = Math.max(Math.abs(x), Math.abs(z)), k = m > edge ? edge / m : 1;
-    const own = hills ? this.plan.lie((x * k) / METRES, (z * k) / METRES) * METRES * Math.exp(-Math.max(0, m - edge) / 90) : 0;
+    const own = !hills ? 0 : this.cut && m < REACH - 2 && k === 1 ? read(this.cut.high, PX, REACH, x, z) : this.plan.lie((x * k) / METRES, (z * k) / METRES) * METRES * Math.exp(-Math.max(0, m - edge) / 90);
     if (r < 130) return own;
     const a = Math.atan2(z, x) + 0.5 * Math.sin(r / 260 + this.seed), side = Math.abs(Math.sin(a - 1.15 - (this.seed % 5) * 0.13)), open = 0.1 + 0.9 * smooth(0.22, 0.75, side + (layered(x / 160, z / 160 + 5, 2) - 0.5) * 0.5);
     const rise = smooth(150, 430, r) * 0.62 + smooth(380, 1300, r) * 0.75;
@@ -125,7 +150,7 @@ export class Ground {
     }
     if (r > 500) h += smooth(500, 1500, r) * (layered(x / 620 + s, z / 620, 4) - 0.42) * 60 * (0.3 + this.dunes) + smooth(2300, 4300, r) * Math.max(0, layered(x / 1500 + 3, z / 1500 + s, 5) - 0.44) * 900 * Math.max(this.dunes, this.rocky ? 0.9 : 0);
     if (this.rocky) {
-      const hill = this.hill(x, z), bare = smooth(1.5, 9, hill) * (1 - smooth(0.02, 0.2, town) * 0.96);
+      const hill = this.hill(x, z), bare = smooth(1.5, 9, hill) * (1 - smooth(0.02, 0.2, town) * 0.96) * (1 - this.levelled(x, z));
       h = h * (1 - smooth(1, 6, hill) * 0.7) + hill;
       if (bare > 0.01) h += bare * ((ridged(x / 47 + s, z / 47, 3) - 0.42) * 15 + (ridged(x / 13 + 2, z / 13 + s, 2) - 0.45) * 3.6 * (1 - smooth(260, 420, r)));
     }

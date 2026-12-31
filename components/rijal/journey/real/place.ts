@@ -3,16 +3,14 @@ import * as tsl from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
-import { planOf } from "../cityplans";
-import { dice } from "../atmosphere";
 import { readKit, type Kit } from "../towns";
-import { Built } from "./built";
 import { FAR_SHADE, NEAR_SHADE, type Crowd } from "./crowd";
-import { Eye, standing, type View } from "./eye";
-import { Ground } from "./ground";
-import { Growth } from "./growth";
+import { Eye, type View } from "./eye";
+import type { Ground } from "./ground";
+import type { Growth } from "./growth";
 import { METRES } from "./land";
 import { Pack } from "./pack";
+import { layOut, type Where } from "./town";
 import { type Above, DIR, landStuff, Light, Sheets, skyStuff, wallStuff, waterStuff } from "./stuff";
 
 /** A town as a real place: its plan is the one the map uses, everything else is light, sand, clay and leaves. */
@@ -28,18 +26,10 @@ export const QUALITY: Record<"full" | "even" | "light", Quality> = {
   even: { name: "even", scale: 0.85, sheet: 1024, shade: 2048, much: 0.65, finer: 0.7, near: true, ao: true, bloom: true },
   light: { name: "light", scale: 0.72, sheet: 512, shade: 2048, much: 0.45, finer: 0.5, near: false, ao: false, bloom: false },
 };
-export interface Where { place: string; year: number; province?: string; look: "town" | "open" | "village"; dry: (x: number, z: number) => boolean }
+export type { Where };
 export interface Told { frame?: () => void; ready?: () => void; slow?: () => void; lost?: () => void; view?: (view: View) => void }
 
 const rest = () => new Promise<void>((go) => setTimeout(go, 0));
-/** How green the land of a region is, and how much of it is dunes. */
-const LANDS: [RegExp, green: number, dunes: number, soil: [number, number, number], rocky?: boolean][] = [
-  // Makka lies in a dry valley between bare dark hills, al-Madina on a plain with such hills about it.
-  [/^MAKKA/, 0.01, 0.1, [0.4, 0.3, 0.215], true], [/^MADINA/, 0.35, 0.15, [0.43, 0.3, 0.2], true],
-  [/مصر|FUSTAT|QAHIRA/, 0.35, 0.9, [0.52, 0.375, 0.225]], [/شام|الجزيرة|DIMASHQ/, 0.75, 0.35, [0.49, 0.32, 0.19]], [/عراق|BAGHDAD|BASRA|KUFA/, 0.6, 0.35, [0.49, 0.36, 0.235]],
-  [/خراسان|ما وراء|طبرستان|جرجان/, 0.7, 0.45, [0.5, 0.32, 0.185]], [/حجاز|MAKKA|MADINA/, 0.2, 0.6, [0.5, 0.305, 0.175]],
-];
-
 export class Place {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(31, 1, 1, 9000);
@@ -123,14 +113,8 @@ export class Place {
   async show({ place, year, province, look, dry }: Where): Promise<void> {
     const mine = ++this.round, { kit, quality, light, scene, sheets, renderer } = this;
     if (!kit) return;
-    const misr = /^(FUSTAT|QAHIRA|region:مصر)/.test(place), plan = planOf(kit.hills(place), dice(misr ? "misr" : place), place, year, look, province ?? ""), seed = Math.floor(dice(place)() * 1e6);
-    const [, green, dunes, soil, rocky = false] = LANDS.find(([name]) => name.test(`${place} ${province ?? ""}`)) ?? [null, 0.5, 0.6, [0.51, 0.325, 0.185], false] as const;
-    (light.soil.value as THREE.Color).setRGB(...(soil as [number, number, number]), THREE.LinearSRGBColorSpace);
-    const ground = new Ground(plan, place, seed % 97, dry, { dunes, rocky });
-    await rest();
-    const built = new Built(plan, ground, kit), growth = new Growth(ground, plan, seed, green, quality.much, /^MAKKA/.test(place) ? 46 : 0), stage = standing(ground, light.sun, built.bulks, growth.bulks, built.where.get("gate"));
-    growth.gardens(built.bulks, built.courts);
-    growth.dress(stage);
+    const { plan, ground, built, growth, stage, rocky, soil } = await layOut({ place, year, province, look, dry }, kit, quality.much, light.sun, rest);
+    (light.soil.value as THREE.Color).setRGB(...soil, THREE.LinearSRGBColorSpace);
     await rest();
     const above: Above = { masks: ground.masks(), around: ground.around([...built.bulks, ...growth.bulks], light.sun), wide: ground.wide() };
     if (rocky) { const [map, tilt] = await Promise.all([sheets.one("rock"), sheets.one("rock-n", false)]); above.rock = { map, tilt }; }

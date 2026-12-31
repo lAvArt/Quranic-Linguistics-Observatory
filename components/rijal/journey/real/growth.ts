@@ -169,26 +169,28 @@ export class Growth {
   /** What stands before whoever stands at the edge of the town: a tree to look past, dead wood, stones, grass, and room between them. */
   dress({ x, z, way }: Stage) {
     const { roll } = this, hand = this.start % 2 ? 1 : -1, at = (ahead: number, side: number) => { const right = side * hand; return [x + Math.cos(way) * ahead - Math.sin(way) * right, z + Math.sin(way) * ahead + Math.cos(way) * right] as const; }, open = (d: number, side: number) => Math.abs(side) < 1.6 + d * 0.13;
+    // In a lane between houses there is room for grass and small stones only.
+    const inside = this.ground.town(x, z) > 0.1, put = (...one: Parameters<Growth["put"]>) => (inside && wideOf(one[0]) > 0.4 ? false : this.put(...one));
     // Nothing large may stand at one's feet, and no tree in the middle of the view.
     const free = (px: number, pz: number, r: number, more = 0) => { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz), ahead = dx * Math.cos(way) + dz * Math.sin(way), side = Math.abs(dz * Math.cos(way) - dx * Math.sin(way)); return d > r && !(ahead > 0 && ahead < 70 && side < 3 + more + Math.min(ahead, 34) * 0.16); };
     for (const [kind, list] of this.where) if (TREES.includes(kind) || /^(rock|log|open|dome2|dry2)/.test(kind)) this.where.set(kind, list.filter((one) => free(one.x, one.z, TREES.includes(kind) ? 10 : 13, TREES.includes(kind) ? 2.6 : 0)));
     for (const [kind, list] of this.where) if (/^(dome|low|dry|scrub|branch)/.test(kind)) this.where.set(kind, list.filter((one) => { const dx = one.x - x, dz = one.z - z, ahead = dx * Math.cos(way) + dz * Math.sin(way); return Math.hypot(dx, dz) > 4 && (ahead < 0 || ahead > 13 || Math.abs(dz * Math.cos(way) - dx * Math.sin(way)) > 1.5 + ahead * 0.45); }));
     this.bulks.splice(0, this.bulks.length, ...this.bulks.filter((b) => free(b.x, b.z, 10)));
-    if (this.green >= 0.05) this.put("hero", ...at(6.4, -4.9), [1.55, 1.45, 1.55], 0, way + 2.2);
-    this.put("log", ...at(5.4, 1.5), [0.82, 0.62, 0.8], 0, -way + 1.3, 0.1);
-    this.put("log", ...at(8.8, -2.4), [0.62, 0.5, 0.62], 0, -way + 2.0, 0.08);
+    if (this.green >= 0.05) put("hero", ...at(6.4, -4.9), [1.55, 1.45, 1.55], 0, way + 2.2);
+    put("log", ...at(5.4, 1.5), [0.82, 0.62, 0.8], 0, -way + 1.3, 0.1);
+    put("log", ...at(8.8, -2.4), [0.62, 0.5, 0.62], 0, -way + 2.0, 0.08);
     if (this.green < 0.05) {
       // A dry valley: thorn trees and saltbush, far between.
-      for (const [a, b, k, s] of [[17, -9, "acacia", 0.6], [31, 12, "acacia", 0.7], [9.5, 5.6, "low1", 1], [12, -4.6, "scrub1", 1.1], [15, 6.4, "dry2", 0.7], [7.4, -3.6, "low1", 1], [21, -7, "low1", 1.1], [24, 8, "scrub1", 1.2], [27, -9, "dry1", 1]] as [number, number, string, number][]) this.put(k, ...at(a, b), s, 0.2, undefined, 0.05);
+      for (const [a, b, k, s] of [[17, -9, "acacia", 0.6], [31, 12, "acacia", 0.7], [9.5, 5.6, "low1", 1], [12, -4.6, "scrub1", 1.1], [15, 6.4, "dry2", 0.7], [7.4, -3.6, "low1", 1], [21, -7, "low1", 1.1], [24, 8, "scrub1", 1.2], [27, -9, "dry1", 1]] as [number, number, string, number][]) put(k, ...at(a, b), s, 0.2, undefined, 0.05);
     } else
     // Low bushes to both sides, larger ones behind them, and trees over these.
     for (const [a, b, k, s] of [[4.9, -3.3, "dome1", 0.8], [6.1, -4.4, "dry1", 0.9], [8.6, -5.6, "open1", 0.95], [10.4, -4.2, "low1", 0.9], [12.8, -5.4, "dome2", 0.85], [14.8, -7.6, "open3", 0.8], [18.6, -6, "dry2", 1], [21, -9, "open2", 1], [24, -13, "orchard", 0.95], [27.5, -8.6, "open3", 0.95], [32, -14, "tamarisk", 1.05], [26, -18, "olive", 1.1],
       [8.8, 5.2, "low1", 0.9], [10.6, 6.6, "open1", 1], [12.6, 5, "dome3", 1.1], [14.4, 8.4, "open2", 0.85], [16.8, 6, "dome2", 0.85], [19.5, 10.4, "open3", 0.95], [21.5, 7.2, "dry2", 1], [24, 13.5, "orchard", 1], [27, 9.4, "open1", 1.15], [30, 12.6, "open2", 1.05], [35, 17, "tamarisk", 1.1],
-      [10.8, 3.5, "low1", 0.9], [14.5, -3.6, "low1", 0.9], [15.6, 3.3, "dry1", 0.8], [19.5, -4.1, "dome3", 1.1], [23, 4.8, "dome1", 1], [26, -5, "low1", 1]] as [number, number, string, number][]) this.put(k, ...at(a, b), s, 0.2, undefined, 0.02);
-    for (const [a, b, k, s] of [[11, -3, "rock1", 0.9], [12.2, -2.1, "rock4", 1], [9.6, 1.4, "rock3", 0.55], [18, 5.5, "rock2", 1], [17, -7.6, "rock1", 1.3], [5.9, 3.6, "branch1", 1.2], [8.4, 5, "branch2", 1.5], [13.6, 0.8, "rock4", 0.9]] as [number, number, string, number][]) this.put(k, ...at(a, b), [s, s * 0.6, s], 0.2, undefined, s * 0.12);
-    for (let i = 0; i < 420; i++) { const d = 2.6 + roll() ** 1.4 * 32, side = (roll() * 2 - 1) * (3 + d * 0.62), [u, v] = at(d, side); if (layered(u / 3.4, v / 3.4, 2) > (open(d, side) ? 0.6 : 0.45)) this.put(this.any(GRASS), u, v, 0.45 + roll() * 0.6, 0); }
-    for (let i = 0; i < 160; i++) { const d = 2.4 + roll() ** 1.5 * 24, side = (roll() * 2 - 1) * (3 + d * 0.6); this.put(this.any(["stone1", "stone2", "stone3", "stone4"]), ...at(d, side), 0.12 + roll() ** 3 * 0.9, 0, undefined, 0.01); }
-    for (let i = 0; i < (this.green < 0.05 ? 14 : 70); i++) { const d = 9 + roll() * 30, side = (roll() * 2 - 1) * (4 + d * 0.62); if (!open(d, side)) this.put(roll() < 0.55 ? this.any(SMALL) : this.any(["scrub1", "scrub2", "dome3", "dry1"]), ...at(d, side), 0.55 + roll() * 0.55, 0.4, undefined, 0.05); }
+      [10.8, 3.5, "low1", 0.9], [14.5, -3.6, "low1", 0.9], [15.6, 3.3, "dry1", 0.8], [19.5, -4.1, "dome3", 1.1], [23, 4.8, "dome1", 1], [26, -5, "low1", 1]] as [number, number, string, number][]) put(k, ...at(a, b), s, 0.2, undefined, 0.02);
+    for (const [a, b, k, s] of [[11, -3, "rock1", 0.9], [12.2, -2.1, "rock4", 1], [9.6, 1.4, "rock3", 0.55], [18, 5.5, "rock2", 1], [17, -7.6, "rock1", 1.3], [5.9, 3.6, "branch1", 1.2], [8.4, 5, "branch2", 1.5], [13.6, 0.8, "rock4", 0.9]] as [number, number, string, number][]) put(k, ...at(a, b), [s, s * 0.6, s], 0.2, undefined, s * 0.12);
+    for (let i = 0; i < 420; i++) { const d = 2.6 + roll() ** 1.4 * 32, side = (roll() * 2 - 1) * (3 + d * 0.62), [u, v] = at(d, side); if (layered(u / 3.4, v / 3.4, 2) > (open(d, side) ? 0.6 : 0.45)) put(this.any(GRASS), u, v, 0.45 + roll() * 0.6, 0); }
+    for (let i = 0; i < 160; i++) { const d = 2.4 + roll() ** 1.5 * 24, side = (roll() * 2 - 1) * (3 + d * 0.6); put(this.any(["stone1", "stone2", "stone3", "stone4"]), ...at(d, side), 0.12 + roll() ** 3 * 0.9, 0, undefined, 0.01); }
+    for (let i = 0; i < (this.green < 0.05 ? 14 : 70); i++) { const d = 9 + roll() * 30, side = (roll() * 2 - 1) * (4 + d * 0.62); if (!open(d, side)) put(roll() < 0.55 ? this.any(SMALL) : this.any(["scrub1", "scrub2", "dome3", "dry1"]), ...at(d, side), 0.55 + roll() * 0.55, 0.4, undefined, 0.05); }
   }
 
   private readonly tufts = new Map<string, THREE.BufferGeometry>();
