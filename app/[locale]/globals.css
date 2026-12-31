@@ -2407,6 +2407,20 @@ body {
   touch-action: none;
 }
 
+/* Labels that grow with the camera: their shaped outlines are scaled, where the
+   browser would otherwise shape every one again at each step of a zoom. Not for a
+   view that holds its labels at one size on screen: there it is the slower way. */
+.root-field text,
+.companions text {
+  text-rendering: geometricPrecision;
+}
+
+/* Set by useZoom while the scale is changing: the marks sliding past the pointer
+   are not being pointed at. */
+svg[data-zooming] > g {
+  pointer-events: none;
+}
+
 /* ============================================================================
    Theme Text Color Consistency
    ============================================================================ */

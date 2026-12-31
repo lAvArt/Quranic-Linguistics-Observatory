@@ -43,10 +43,16 @@ export function useZoom<SVGType extends SVGSVGElement>({
         // Prevent browser from intercepting touch gestures (pinch-to-zoom)
         svgRef.current.style.touchAction = "none";
 
+        let scale = initialScale;
         const zoom = d3
             .zoom<SVGType, unknown>()
             .scaleExtent([minScale, maxScale])
             .on("zoom", (event) => {
+                // While the scale changes, marks slide past a pointer that is not
+                // pointing at them: globals.css takes them out of its reach. Never
+                // for a drag, which may still turn out to be a click.
+                if (event.sourceEvent && event.transform.k !== scale) svgRef.current?.setAttribute("data-zooming", "");
+                scale = event.transform.k;
                 d3.select(gRef.current).attr("transform", event.transform);
                 onZoomRef.current?.(event.transform, event);
             });
@@ -54,6 +60,7 @@ export function useZoom<SVGType extends SVGSVGElement>({
         zoomInstanceRef.current = zoom;
 
         zoom.on("end", (event) => {
+            svgRef.current?.removeAttribute("data-zooming");
             onZoomEndRef.current?.(event.transform);
         });
 

@@ -164,12 +164,15 @@ ayahs has its slices drawn, and the ayah being looked at has its slice lit in an
 
 Hover and camera never go through React; only a settled hover does, for the card. The
 earlier SVG version mounted about 15,000 nodes when zoomed into Al-Baqarah and panned at
-7 frames a second; this one holds 60 in the same test. Image export goes through
+7 frames a second; this one holds 60 in the same test. During a gesture the kept
+picture is stretched up to `FAR_STRETCH` before it is drawn again, and sharp once at rest. Image export goes through
 `lib/export/canvasExport.ts`.
 
 Both maps pass word hovers up through `useRestingHover` (90 ms): the inspector
 re-renders its whole card per hovered word, and a sweep across a ring used to
-re-render it for every ayah passed.
+re-render it for every ayah passed. The two root pictures use it for themselves as well
+(`MARK_REST` 40 ms, `MARK_LEAVE` 80 ms): their marks are large, so one sweep crosses
+dozens, and each answer redraws most of the picture.
 
 ## Shell anatomy (AppShell)
 
@@ -285,6 +288,18 @@ onboarding localStorage `quran-corpus-onboarding`.
   each node/edge in `motion.g` caused bursty frame pacing users read as "wires lagging"
   (measured: 78.6%→94.4% frame-advance under 2× CPU throttle after the fix). Better
   still, do not tick at all: no listed mode runs a simulation now.
+- **SVG text that grows with the camera is shaped again at every step of a zoom**
+  unless it is `text-rendering: geometricPrecision` (`.root-field`, `.companions` in
+  `globals.css`). That was 80% of a zoom over the surah roots: 37 frames a second at 4x
+  CPU slowdown against 98. Labels held at one size on screen (the surah map, surah
+  lengths, root forms) must NOT have it: their font size changes each step, and it made
+  them slower.
+- **While the scale changes, `useZoom` sets `data-zooming` on the svg** and
+  `globals.css` takes the marks out of the pointer's reach, so what slides past a still
+  pointer is not hovered. Not for drags: a press may still become a click.
+- **Dim groups, not marks.** One `transition` per node or line sends React three
+  transition events each per hover. The companions view fades two groups and draws the
+  chosen companion again on top; the surah roots dim without a transition.
 - **Never `transition: all` on classes applied to SVG geometry.** In Chromium, `d`,
   `cx/cy`, `x/y` are CSS-animatable presentation attributes, so `all` makes the browser
   EASE every per-tick geometry write — DOM attributes update instantly (probes reading

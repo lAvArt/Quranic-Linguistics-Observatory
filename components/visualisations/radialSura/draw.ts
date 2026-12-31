@@ -46,17 +46,22 @@ export interface FarPicture {
 }
 /** Largest side of the kept picture, in device pixels; nearer than this, culling is cheaper. */
 const FAR_LIMIT = 2600;
+/** How far the kept picture is stretched or shrunk within one gesture before it is drawn again. */
+const FAR_STRETCH = 2.4;
 
 export function drawFar(kept: FarPicture | null, ratio: number, camera: Camera, scene: RingScene, state: RingState, moving: boolean): FarPicture | null {
+  const same = !!kept && kept.scene === scene && sameState(kept.state, state);
+  // A little soft while the hand moves, and sharp again as soon as it rests: all
+  // the strokes and the web, drawn anew at every step of a zoom, cannot keep up.
+  if (kept && same && moving && camera.k < TEXT_FROM) {
+    const scale = camera.k / kept.camera.k;
+    if (scale > 1 / FAR_STRETCH && scale < FAR_STRETCH) return kept;
+  }
   if (camera.k >= STROKE_UNTIL) return null;
   const half = (scene.ring.outer + 1) * camera.k + 4;
   const side = Math.ceil(half * 2 * ratio);
   if (side > FAR_LIMIT) return null;
-  if (kept && kept.scene === scene && sameState(kept.state, state)) {
-    const scale = camera.k / kept.camera.k;
-    const turned = Math.abs(camera.turn - kept.camera.turn);
-    if ((scale === 1 && turned === 0) || (moving && scale > 0.7 && scale < 1.4)) return kept;
-  }
+  if (kept && same && camera.k === kept.camera.k && camera.turn === kept.camera.turn) return kept;
   const canvas = kept?.canvas ?? document.createElement("canvas");
   canvas.width = side;
   canvas.height = side;
