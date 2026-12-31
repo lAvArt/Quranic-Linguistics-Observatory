@@ -2315,5 +2315,29 @@
         "study": "Study",
         "label": "Sections",
         "quiz": "Quiz"
+    },
+    "Thread": {
+        "trail": "Where you have been",
+        "nextFor": "Go on from {thing}",
+        "hint": "Press anything in the picture to go on from it.",
+        "stop": "{view} · {about}",
+        "stopUnknown": "Earlier view",
+        "thing": {
+            "root": "Root {root}",
+            "word": "The word {word}",
+            "ayah": "Ayah {ref}",
+            "surah": "Surah {surah}"
+        },
+        "steps": {
+            "rootEverywhere": "Where in the Quran?",
+            "rootCompanions": "Which roots go with it?",
+            "rootForms": "Which words come from it?",
+            "rootInSurah": "Where in this surah?",
+            "ayahRead": "Read it word by word",
+            "ayahInSurah": "See it in its surah",
+            "surahRing": "See the whole surah",
+            "surahRoots": "Which roots fill it?",
+            "surahFirstAyah": "Read its first ayah"
+        }
     }
 }

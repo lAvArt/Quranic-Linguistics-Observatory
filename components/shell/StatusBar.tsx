@@ -40,6 +40,8 @@ interface StatusBarProps {
   onToggleDetails: () => void;
   isControlsOpen: boolean;
   onToggleControls: () => void;
+  /** The thread: the trail and the next steps, under the title row. */
+  thread?: React.ReactNode;
 }
 
 /**
@@ -70,6 +72,7 @@ export default function StatusBar({
   onToggleDetails,
   isControlsOpen,
   onToggleControls,
+  thread,
 }: StatusBarProps) {
   const t = useTranslations("Index");
   const tSearch = useTranslations("SearchWorkspace");
@@ -164,6 +167,8 @@ export default function StatusBar({
         onClearRoot={onClearRoot}
         onClearAyah={onClearAyah}
       />
+
+      {thread}
 
       <span
         className={`status-bar-label ${failed ? "" : "sr-only"}`}

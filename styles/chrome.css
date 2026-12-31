@@ -1593,3 +1593,189 @@ html:has(.locale-shell[lang="ar"]) {
     display: inline;
   }
 }
+
+/* ── The thread: where the reader has been, and where to go on ──────────── */
+
+/* One line under the title row, there from the start so that the picture
+   does not move when a press fills it. */
+.thread {
+  order: 9;
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 4px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.thread-hint {
+  flex: 1 1 auto;
+  margin: 0;
+  padding-inline: 8px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.thread-trail {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(36vw, 440px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.thread-trail ol {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-trail li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-muted);
+}
+
+/* The chevron points the way the trail runs. */
+.thread-trail li > .icon {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] .thread-trail li > .icon {
+  transform: rotate(90deg);
+}
+
+.thread-stop {
+  max-width: 170px;
+  height: 28px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.thread-stop[aria-current="step"] {
+  color: var(--ink);
+  font-weight: 600;
+  cursor: default;
+}
+
+.thread-steps {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.thread-thing {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--ink-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-step {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:is(.thread-stop, .thread-step):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .thread-stop:not([aria-current="step"]):hover {
+    background: var(--tint);
+    color: var(--ink);
+  }
+
+  .thread-step:hover {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
+/* The name of the pressed thing, on its way to the next picture. */
+.thread-ghost {
+  position: fixed;
+  z-index: 60;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink, #14110c);
+  font: 600 15px/1.4 var(--font-sans), sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+}
+
+@media (max-width: 980px) {
+  /* A phone: the trail on a line of its own once there is one, the steps
+     under it; each slides sideways. The second line comes with a change of
+     picture, never with a press. */
+  .thread {
+    flex-wrap: wrap;
+    min-height: 41px;
+    padding-inline: 0;
+  }
+
+  .thread-steps,
+  .thread-trail {
+    flex: 1 1 100%;
+    max-width: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .thread-steps {
+    justify-content: flex-start;
+  }
+
+  :is(.thread-stop, .thread-step) {
+    height: 36px;
+  }
+
+  /* The reader has its own bar; there the thread stands alone above the tabs,
+     and only once there is something on it. */
+  [data-view="dependency-tree"] .status-bar:not([data-state="failed"]):has(.thread-trail, .thread-steps) {
+    display: flex;
+    top: auto;
+    bottom: calc(var(--bottom-bar-h) + 8px);
+    padding: 2px 4px;
+  }
+
+  [data-view="dependency-tree"] .status-bar:not([data-state="failed"]) > :not(.thread) {
+    display: none;
+  }
+
+  [data-view="dependency-tree"] .status-bar:not([data-state="failed"]) .thread {
+    padding-top: 0;
+    border-top: none;
+  }
+}

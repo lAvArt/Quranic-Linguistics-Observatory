@@ -2315,5 +2315,29 @@
         "study": "دراسة",
         "label": "أقسام الموقع",
         "quiz": "اختبار"
+    },
+    "Thread": {
+        "trail": "أين كنت",
+        "nextFor": "تابِع من {thing}",
+        "hint": "اضغط أي شيء في الرسم لتتابع منه.",
+        "stop": "{view} · {about}",
+        "stopUnknown": "عرض سابق",
+        "thing": {
+            "root": "الجذر {root}",
+            "word": "الكلمة {word}",
+            "ayah": "الآية {ref}",
+            "surah": "سورة {surah}"
+        },
+        "steps": {
+            "rootEverywhere": "أين يرد في القرآن؟",
+            "rootCompanions": "ما الجذور التي ترافقه؟",
+            "rootForms": "ما الكلمات المشتقة منه؟",
+            "rootInSurah": "أين يرد في هذه السورة؟",
+            "ayahRead": "اقرأها كلمة كلمة",
+            "ayahInSurah": "انظر موضعها في سورتها",
+            "surahRing": "انظر السورة كاملة",
+            "surahRoots": "ما أكثر جذورها ورودًا؟",
+            "surahFirstAyah": "اقرأ أول آية فيها"
+        }
     }
 }

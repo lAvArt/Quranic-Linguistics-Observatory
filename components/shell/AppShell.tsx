@@ -8,6 +8,8 @@ import StatusBar from "@/components/shell/StatusBar";
 import JourneyRail from "@/components/shell/JourneyRail";
 import ContextDrawer from "@/components/shell/ContextDrawer";
 import ViewTools, { type VizControlsProps } from "@/components/shell/ViewTools";
+import ThreadBar from "@/components/shell/ThreadBar";
+import { useThread } from "@/components/shell/useThread";
 import VisualizationViewport from "@/components/home/VisualizationViewport";
 import DisplaySettingsPanel from "@/components/ui/DisplaySettingsPanel";
 import CommandBar from "@/components/search/CommandBar";
@@ -69,8 +71,10 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
   // arrive after a newer write. The address bar is always current: params that
   // no longer match it are stale and are dropped.
   const lastAppliedParamsRef = useRef<string | null>(null);
-  const markUrlSynced = useCallback((search: string) => {
+  const noteUrlWriteRef = useRef<(search: string, method: "push" | "replace") => void>(() => {});
+  const markUrlSynced = useCallback((search: string, method: "push" | "replace") => {
     lastAppliedParamsRef.current = search;
+    noteUrlWriteRef.current(search, method);
   }, []);
   const searchParams = useSearchParams();
   const [openedByDeepLink] = useState(() => DEEP_LINK_PARAMS.some((key) => searchParams.get(key)));
@@ -82,6 +86,23 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     !openedByDeepLink
   );
   const vizControl = useVizControl();
+  // The thread: the thing in hand, its next steps, and the trail of stops.
+  const thread = useThread({
+    vizMode: c.vizMode,
+    selectedSurahId: c.selectedSurahId,
+    selectedRoot: c.selectedRoot,
+    focusedToken: c.focusedToken,
+    focusedTokenId: c.focusedTokenId,
+    focusedAyah: c.focusedAyah,
+    allTokens: c.allTokens,
+    takeStep: c.takeStep,
+    viewport: c.mainVizRef,
+  });
+  const noteArrivalRef = useRef(thread.noteArrival);
+  useEffect(() => {
+    noteUrlWriteRef.current = thread.noteUrlWrite;
+    noteArrivalRef.current = thread.noteArrival;
+  }, [thread.noteUrlWrite, thread.noteArrival]);
   // The view's options: a panel beside the rail on a desktop, a sheet on a
   // phone. VizControlContext owns the state and remembers it on a desktop.
   const optionsOpen = c.isLeftSidebarOpen;
@@ -157,6 +178,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     const { pathname } = window.location;
     const onPopState = () => {
       if (window.location.pathname !== pathname) return;
+      noteArrivalRef.current(window.location.search);
       const sp = new URLSearchParams(window.location.search);
       if (DEEP_LINK_PARAMS.some((key) => sp.get(key))) applyParamsRef.current(sp.toString());
     };
@@ -448,6 +470,9 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         onToggleDetails={() => c.setIsSidebarOpen(!c.isSidebarOpen)}
         isControlsOpen={optionsOpen}
         onToggleControls={vizControl.toggleLeftSidebar}
+        thread={
+          <ThreadBar stops={thread.stops} index={thread.index} onGoTo={thread.goTo} thing={thread.thing} steps={thread.steps} onStep={thread.onStep} />
+        }
       />
 
       {/* First-task feedback prompt */}
@@ -459,19 +484,6 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
             <button type="button" onClick={() => c.handleFirstTaskFeedback("not_helpful")}>{t("feedbackPrompt.notHelpful")}</button>
             <button type="button" onClick={c.handleDismissFirstTaskFeedback}>{t("feedbackPrompt.dismiss")}</button>
           </div>
-        </div>
-      )}
-
-      {/* Viz suggestion toast */}
-      {c.vizSuggestion && (
-        <div className="viz-suggestion-toast" role="status" aria-live="polite">
-          <span className="viz-suggestion-text">{t(`${c.vizSuggestion.reason}`)}</span>
-          <button type="button" className="viz-suggestion-accept" onClick={c.handleAcceptVizSuggestion}>
-            {t("vizSuggestion.switch")}
-          </button>
-          <button type="button" className="viz-suggestion-dismiss" onClick={c.handleDismissVizSuggestion} aria-label={t("vizSuggestion.dismiss")}>
-            ×
-          </button>
         </div>
       )}
 
