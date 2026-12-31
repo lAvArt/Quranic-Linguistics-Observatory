@@ -3,15 +3,12 @@ import * as tsl from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
-import { readKit, type Kit } from "../towns";
-import { FAR_SHADE, NEAR_SHADE, type Crowd } from "./crowd";
+import { Crowd, FAR_SHADE, NEAR_SHADE } from "./crowd";
 import { Eye, type View } from "./eye";
-import type { Ground } from "./ground";
-import type { Growth } from "./growth";
 import { METRES } from "./land";
-import { Pack } from "./pack";
-import { layOut, type Where } from "./town";
-import { type Above, DIR, landStuff, Light, Sheets, skyStuff, wallStuff, waterStuff } from "./stuff";
+import type { Asked, Herd, Load, Part, Picture, Shape } from "./shape";
+import type { Hand, Lay } from "./shop";
+import { type Above, landStuff, leafStuff, Light, Sheets, skyStuff, solidStuff, told, wallStuff, waterStuff } from "./stuff";
 
 /** A town as a real place: its plan is the one the map uses, everything else is light, sand, clay and leaves. */
 
@@ -26,17 +23,34 @@ export const QUALITY: Record<"full" | "even" | "light", Quality> = {
   even: { name: "even", scale: 0.85, sheet: 1024, shade: 2048, much: 0.65, finer: 0.7, near: true, ao: true, bloom: true },
   light: { name: "light", scale: 0.72, sheet: 512, shade: 2048, much: 0.45, finer: 0.5, near: false, ao: false, bloom: false },
 };
-export type { Where };
-export interface Told { frame?: () => void; ready?: () => void; slow?: () => void; lost?: () => void; view?: (view: View) => void }
+export interface Told { frame?: () => void; slow?: () => void; lost?: () => void; view?: (view: View) => void }
 
 const rest = () => new Promise<void>((go) => setTimeout(go, 0));
+/** One hand for the pictures, one for the towns. */
+export type Hands = [pictures: Hand, towns: Hand];
+export interface How { still?: boolean; gl?: boolean; hands: (light: Light) => Hands }
+
+function drawn({ rows, order }: Shape): THREE.BufferGeometry {
+  const shape = new THREE.BufferGeometry();
+  for (const [name, [numbers, of]] of Object.entries(rows)) shape.setAttribute(name, new THREE.BufferAttribute(numbers, of));
+  return shape.setIndex(new THREE.BufferAttribute(order, 1));
+}
+/** How high the land lies, read from the sheet that is drawn. */
+function lie({ rows: { position: [at] }, line }: Lay["sheet"]): (x: number, z: number) => number {
+  const side = line.length, cell = (v: number) => { let a = 0, b = side - 1; while (b - a > 1) { const m = (a + b) >> 1; if (line[m] > v) b = m; else a = m; } return [a, Math.max(0, Math.min(1, (v - line[a]) / (line[b] - line[a])))]; };
+  return (x, z) => { const [i, u] = cell(x), [j, v] = cell(z), k = (j * side + i) * 3 + 1, d = side * 3; return (at[k] * (1 - u) + at[k + 3] * u) * (1 - v) + (at[k + d] * (1 - u) + at[k + d + 3] * u) * v; };
+}
+/** The base colour of stones and dead wood, before their picture is laid on. */
+const LUMP: Record<string, [number, number, number]> = { log: [0.21, 0.155, 0.11], branch: [0.21, 0.155, 0.11] };
+
+/** A town as it is drawn. */
+interface Shown { group: THREE.Group; lay: Lay; height: (x: number, z: number) => number; crowds: { houses: Crowd[]; plants: Crowd[] }; drops: (() => void)[]; /** Kept once its plants stand. */ whole: Promise<void> }
 export class Place {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(31, 1, 1, 9000);
   readonly light = new Light();
   readonly renderer: THREE.WebGPURenderer;
   eye: Eye | null = null;
-  roofs: [number, number, number][] = [];
   private readonly sheets = new Sheets();
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1);
   private readonly lamp = new THREE.DirectionalLight(0xffffff, 1);
@@ -45,11 +59,14 @@ export class Place {
   private readonly before: N = T.uniform(new THREE.Matrix4());
   private readonly now: N = T.uniform(new THREE.Matrix4());
   private pipeline: THREE.RenderPipeline | null = null;
-  private crowds: Crowd[] = [];
-  private growth: Growth | null = null;
-  private kit: Kit | null = null;
-  private packs: { growth?: Pack; walls?: Pack; near?: Pack } = {};
-  private readonly great = new Map<string, Pack>();
+  private town: Shown | null = null;
+  private pass: N = null;
+  /** The shapes that the shop handed over, and what things are made of: kept for the next town. */
+  private readonly shapes = new Map<string, THREE.BufferGeometry>();
+  private readonly stuffs = new Map<string, THREE.Material>();
+  private readonly above = {} as Above;
+  private readonly hands: Hands;
+  private readonly opened: Promise<void>;
   private drops: (() => void)[] = [];
   private passes: { dispose(): void }[] = [];
   private gone = false;
@@ -59,25 +76,25 @@ export class Place {
   private inset = { bottom: 0, side: 0 };
   private round = 0;
 
-  private constructor(readonly canvas: HTMLCanvasElement, public quality: Quality, private readonly told: Told, private readonly still: boolean, gl: boolean) {
-    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: "high-performance", forceWebGL: gl, alpha: true });
+  constructor(readonly canvas: HTMLCanvasElement | OffscreenCanvas, public quality: Quality, private readonly told: Told, { still = false, gl = false, hands }: How) {
+    this.still = still; this.hands = hands(this.light);
+    this.renderer = new THREE.WebGPURenderer({ canvas: canvas as HTMLCanvasElement, antialias: false, powerPreference: "high-performance", forceWebGL: gl, alpha: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.onDeviceLost = () => { if (!this.gone) this.told.lost?.(); };
+    this.opened = this.open();
+    this.opened.catch(() => {});
   }
-  static async open(canvas: HTMLCanvasElement, quality: Quality, told: Told = {}, still = false, gl = false): Promise<Place> {
-    const place = new Place(canvas, quality, told, still, gl);
-    const kit = fetch("/rijal/world/kit.gz.bin").then((r) => { if (!r.ok || !r.body) throw new Error(`kit ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }), sky = place.sheets.one("sky", false);
-    const [, growth, walls] = await Promise.all([place.renderer.init(), Pack.open(`${DIR}growth.bin`), Pack.open(`${DIR}walls.bin`), place.sheets.open(quality.sheet)]);
-    place.packs = { growth, walls };
-    place.kit = readKit(await kit);
+  private readonly still: boolean;
+  private async open() {
+    const sky = this.sheets.one("sky", false);
+    await Promise.all([this.renderer.init(), this.sheets.open(this.quality.sheet, this.hands[0])]);
     const map = await sky;
     map.wrapT = THREE.ClampToEdgeWrapping; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
-    if (place.gone) throw new Error("gone");
-    place.heaven(map);
-    return place;
+    if (this.gone) throw new Error("gone");
+    this.heaven(map);
   }
   /** `webgpu` or `webgl`. */
   get by() { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl"; }
@@ -118,75 +135,132 @@ export class Place {
   }
   private dome: THREE.Mesh | null = null;
 
-  /** Builds a town. What was there before stays until the new one stands. */
-  async show({ place, year, province, look, dry }: Where): Promise<void> {
-    const mine = ++this.round, { kit, quality, light, scene, sheets, renderer } = this;
-    if (!kit) return;
-    const { plan, ground, built, growth, stage, rocky, soil } = await layOut({ place, year, province, look, dry }, kit, quality.much, light.sun, rest);
-    (light.soil.value as THREE.Color).setRGB(...soil, THREE.LinearSRGBColorSpace);
-    await rest();
-    const above: Above = { masks: ground.masks(), around: ground.around([...built.bulks, ...growth.bulks], light.sun), wide: ground.wide() };
-    if (rocky) { const [map, tilt] = await Promise.all([sheets.one("rock"), sheets.one("rock-n", false)]); above.rock = { map, tilt }; }
-    await rest();
-    const group = new THREE.Group(), stuffs: THREE.Material[] = [], shapes: THREE.BufferGeometry[] = [];
-    const land = landStuff(light, sheets, above, this.patch), sheet = ground.sheet(quality.near ? 460 : 300), floor = new THREE.Mesh(sheet, land);
-    floor.receiveShadow = true; floor.frustumCulled = false; floor.layers.enable(NEAR_SHADE); floor.castShadow = rocky || !!plan.hills;
+  /** Builds a town: its land and its houses, and when these can be seen, what grows there. `then` is called when all of it stands. */
+  async show(asked: Asked, then?: () => void): Promise<void> {
+    const mine = ++this.round, { quality, light, scene, sheets, above, hands: [, hand] } = this, off = () => this.gone || mine !== this.round;
+    this.clear();
+    // All is asked for at once; the shop makes it in this order.
+    const laid = hand.ask("lay", asked, quality.much, quality.near ? 460 : 300), built = hand.ask("houses", quality.near ? "air" : "plain"), grown = hand.ask("plants", false);
+    for (const one of [built, grown]) one.catch(() => {});
+    await this.opened;
+    const lay = await laid;
+    if (off()) return;
+    (light.soil.value as THREE.Color).setRGB(...lay.soil, THREE.LinearSRGBColorSpace);
+    for (const name of ["masks", "around", "wide"] as const) this.overlay(name, lay[name]);
+    if (lay.rocky && !above.rock) { const [map, tilt] = await Promise.all([sheets.one("rock"), sheets.one("rock-n", false)]); above.rock = { map, tilt }; }
+    const group = new THREE.Group(), drops: (() => void)[] = [], sheet = drawn(lay.sheet), floor = new THREE.Mesh(sheet, this.stuff(lay.rocky ? "land/rocky" : "land"));
+    floor.receiveShadow = true; floor.frustumCulled = false; floor.layers.enable(NEAR_SHADE); floor.castShadow = lay.rocky || lay.hills;
     if (floor.castShadow) floor.layers.enable(FAR_SHADE);
-    group.add(floor); stuffs.push(land); shapes.push(sheet);
-    // About the feet of whoever stands there the sand is shaped, every dent of it.
-    if (quality.near) {
-      const shape = ground.patch(stage.x + Math.cos(stage.way) * 10, stage.z + Math.sin(stage.way) * 10, 16, 560), stuff = landStuff(light, sheets, above, this.patch, true), bed = new THREE.Mesh(shape, stuff);
-      bed.receiveShadow = bed.castShadow = true; bed.layers.enable(NEAR_SHADE);
-      this.patch.value.set(stage.x + Math.cos(stage.way) * 10, stage.z + Math.sin(stage.way) * 10, 15);
-      group.add(bed); stuffs.push(stuff); shapes.push(shape);
-    } else this.patch.value.set(0, 0, 0);
-    if (ground.hasWater) { const stuff = waterStuff(sheets, above), shape = new THREE.PlaneGeometry(560, 560).rotateX(-Math.PI / 2), sea = new THREE.Mesh(shape, stuff); sea.position.y = ground.level; sea.receiveShadow = true; group.add(sea); stuffs.push(stuff); shapes.push(shape); }
-    await Promise.all(built.great.filter((piece) => !this.great.has(piece)).map(async (piece) => { this.great.set(piece, await Pack.open(`${DIR}great-${piece}.bin`)); }));
-    const walls = wallStuff(light, sheets, above), houses = built.crowds(this.packs.walls!, this.great, walls, !quality.near), plants = await growth.crowds(light, sheets, above, this.packs.growth!, this.packs.near ?? null);
-    stuffs.push(walls);
-    for (const crowd of [...houses, ...plants]) group.add(crowd.group);
-    if (/^MAKKA/.test(place)) group.add(kaaba(ground, shapes, stuffs));
-    if (this.gone || mine !== this.round) { for (const x of [...stuffs, ...shapes, ...houses, ...plants, built, growth]) x.dispose(); above.masks.dispose(); above.around.dispose(); above.wide.dispose(); return; }
-    for (const drop of this.townDrops) drop();
+    group.add(floor); drops.push(() => sheet.dispose());
+    this.patch.value.set(0, 0, 0);
+    if (lay.water) { const shape = new THREE.PlaneGeometry(560, 560).rotateX(-Math.PI / 2), sea = new THREE.Mesh(shape, this.stuff("water")); sea.position.y = lay.level; sea.receiveShadow = true; group.add(sea); drops.push(() => shape.dispose()); }
+    if (/^MAKKA/.test(asked.place)) group.add(kaaba(lay.middle, drops));
+    const town: Shown = this.town = { group, lay, height: lie(lay.sheet), crowds: { houses: [], plants: [] }, drops, whole: Promise.resolve() };
+    town.crowds.houses = await this.people(await built);
+    if (off()) return;
+    for (const crowd of town.crowds.houses) group.add(crowd.group);
     scene.add(group);
-    this.crowds = [...houses, ...plants]; this.growth = growth; this.roofs = built.roofs; this.ground = ground;
-    this.townDrops = [() => { scene.remove(group); cut(group); for (const x of [...stuffs, ...shapes, ...this.crowds, built, growth]) x.dispose(); above.masks.dispose(); above.around.dispose(); above.wide.dispose(); }];
-    const reach = Math.max(70, ...built.roofs.map(([x, , z]) => Math.hypot(x, z)).sort((a, b) => a - b).slice(0, Math.max(1, Math.floor(built.roofs.length * 0.92))).slice(-1));
-    this.eye = new Eye(this.camera, ground, stage, reach, this.still);
-    this.sun.shadow.needsUpdate = this.lamp.shadow.needsUpdate = true;
+    this.eye = new Eye(this.camera, town, lay.stage, lay.reach, this.still);
     this.lastPos.set(1e9, 0, 0);
     if (!this.pipeline) this.develop();
     this.resize();
     this.eye.step(0, this.wide / this.high);
     this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
     this.choose(true);
-    await renderer.compileAsync(scene, this.camera).catch(() => {});
-    this.town = { plants, stuffs, group, above };
+    await this.prepare();
+    if (off()) return;
+    this.shadows();
+    town.whole = (async () => {
+      await this.settle(town, "plants", await grown);
+      if (this.town === town) then?.();
+    })().catch((error) => console.warn("[journey] plants", error));
   }
-  private town: { plants: Crowd[]; stuffs: THREE.Material[]; group: THREE.Group; above: Above } | null = null;
-  private ground: Ground | null = null;
-  private townDrops: (() => void)[] = [];
+  /** One of the pictures from above. The surfaces read it wherever it changes, and need not be made anew for another town. */
+  private overlay(name: "masks" | "around" | "wide", picture: Picture) {
+    const has = this.above[name] as THREE.DataTexture | undefined;
+    if (has) { has.image = { ...has.image, data: picture.data } as typeof has.image; has.needsUpdate = true; return; }
+    const map = this.above[name] = told(picture) as THREE.DataTexture;
+    map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.anisotropy = 1;
+  }
+  /** What a thing is made of, by name. Leaves, bark and stones have their pictures brought first. */
+  private stuff(name: string): THREE.Material {
+    const has = this.stuffs.get(name);
+    if (has) return has;
+    const { light, sheets, above } = this, [kind, of] = name.split("/");
+    if (kind !== "land" && kind !== "water" && kind !== "wall") throw new Error(`no stuff ${name}`);
+    const made = kind === "wall" ? wallStuff(light, sheets, above) : kind === "water" ? waterStuff(sheets, above) : landStuff(light, sheets, of?.startsWith("rocky") ? above : { ...above, rock: undefined }, this.patch, of?.endsWith("close"));
+    this.stuffs.set(name, made);
+    return made;
+  }
+  private async pictured(name: string): Promise<void> {
+    if (this.stuffs.has(name) || name === "wall") return;
+    const { light, sheets, above } = this, [kind, of] = name.split("/"), pair = (key: string) => Promise.all([sheets.one(key), sheets.one(`${key}-n`, false)]);
+    let made: THREE.Material;
+    if (kind === "leaf") { const [map, tilts] = of === "twigs" ? await pair(of) : [of ? await sheets.one(of) : null, null]; made = leafStuff(light, map, above, tilts); }
+    else { const key = kind === "lump" ? of : kind, [map, normals] = await pair(key); made = kind === "lump" ? solidStuff(light, map, normals, sheets.means[of], LUMP[of] ?? [0.42, 0.29, 0.195], above, "uv") : solidStuff(light, map, normals, sheets.means[key], key === "bark" ? [0.2, 0.145, 0.1] : [0.27, 0.2, 0.135], above, "place", key === "bark" ? 0.55 : 0.8); }
+    if (this.stuffs.has(name)) made.dispose(); else this.stuffs.set(name, made);
+  }
+  /** Crowds from what the shop sends. */
+  private async people({ herds, shapes }: Load): Promise<Crowd[]> {
+    for (const [name, shape] of Object.entries(shapes)) this.shapes.set(name, drawn(shape));
+    const parts = (of: Part[]) => of.filter(([shape]) => this.shapes.has(shape)), all = (one: Herd) => [...one.steps.flatMap((s) => parts(s.parts)), ...parts(one.shade ?? [])];
+    await Promise.all([...new Set(herds.flatMap(all).map(([, stuff]) => stuff))].map((stuff) => this.pictured(stuff)));
+    const real = (of: Part[]) => parts(of).map(([shape, stuff]) => [this.shapes.get(shape)!, this.stuff(stuff)] as [THREE.BufferGeometry, THREE.Material]);
+    return herds.filter((one) => all(one).length).map((one) => new Crowd(one.items, one.steps.map((s) => ({ ...s, parts: real(s.parts) })), one.shade && real(one.shade), one.radius, one.gone));
+  }
+  /** Lets some more of the town in, one kind after another, so that no frame has much to do. What was there of it before goes when all of the new is there. */
+  private async settle(town: Shown, which: "houses" | "plants", load: Load) {
+    const off = () => this.gone || this.town !== town, come = await this.people(load), { group, crowds } = town, before = crowds[which];
+    if (off()) { for (const one of come) one.dispose(); return; }
+    const sight = this.sight();
+    for (const crowd of come) { crowd.choose(this.camera.position, sight, this.quality.finer); await this.prepare(crowd.group); if (off()) { for (const one of come) one.dispose(); return; } if (before.length) continue; group.add(crowd.group); crowds[which] = [...crowds[which], crowd]; this.shadows(); await rest(); if (off()) { for (const one of come) if (!crowds[which].includes(one)) one.dispose(); return; } }
+    if (!before.length) return;
+    for (const crowd of before) { group.remove(crowd.group); crowd.dispose(); }
+    for (const crowd of come) { crowd.choose(this.camera.position, sight, this.quality.finer); group.add(crowd.group); }
+    crowds[which] = come;
+    this.shadows(); this.choose(true);
+  }
+  private shadows() { this.sun.shadow.needsUpdate = this.lamp.shadow.needsUpdate = true; }
+  /** Makes the shaders of something ready before it is drawn; of everything, when nothing is named. */
+  private async prepare(what?: THREE.Object3D) {
+    const { renderer, pass, scene, camera } = this;
+    if (!what) return void await (pass.compileAsync(renderer) as Promise<void>).catch(() => {});
+    const target = renderer.getRenderTarget(), mrt = renderer.getMRT();
+    renderer.setRenderTarget(pass.renderTarget); renderer.setMRT(pass.getMRT());
+    const done = renderer.compileAsync(what, camera, scene);
+    renderer.setRenderTarget(target); renderer.setMRT(mrt);
+    await done.catch(() => {});
+  }
+  private clear() {
+    const { town } = this;
+    if (!town) return;
+    this.town = null; this.eye = null;
+    this.scene.remove(town.group); cut(town.group);
+    for (const x of [...town.crowds.houses, ...town.crowds.plants]) x.dispose();
+    for (const drop of town.drops) drop();
+  }
 
-  /** Brings the finest leaves and stones, for whoever stands on the ground. */
+  private closer: Shown | null = null;
+  /** Brings what is only seen close by: the finest leaves and stones, the houses in all their parts, and the ground at one's feet, every dent of it. */
   async refine(): Promise<void> {
-    if (!this.quality.near || this.packs.near || !this.town || !this.growth) return;
-    const mine = this.round, near = await Pack.open(`${DIR}near.bin`);
-    if (this.gone || mine !== this.round) return;
-    this.packs.near = near;
-    const { town } = this, plants = await this.growth.crowds(this.light, this.sheets, town.above, this.packs.growth!, near);
-    if (this.gone || mine !== this.round) return;
-    for (const crowd of town.plants) { town.group.remove(crowd.group); crowd.dispose(); }
-    for (const crowd of plants) town.group.add(crowd.group);
-    this.crowds = [...this.crowds.filter((c) => !town.plants.includes(c)), ...plants];
-    town.plants = plants;
-    this.sun.shadow.needsUpdate = this.lamp.shadow.needsUpdate = true;
-    this.choose(true);
-    this.told.ready?.();
+    const { town, quality, hands: [, hand] } = this;
+    if (!quality.near || !town || this.closer === town) return;
+    this.closer = town;
+    const { stage, rocky } = town.lay, off = () => this.gone || this.town !== town, [made] = await Promise.all([hand.ask("bed"), town.whole]), shape = drawn(made);
+    if (off()) return;
+    const bed = new THREE.Mesh(shape, this.stuff(rocky ? "land/rocky-close" : "land/close"));
+    bed.receiveShadow = bed.castShadow = true; bed.layers.enable(NEAR_SHADE);
+    await this.prepare(bed);
+    if (off()) return;
+    this.patch.value.set(stage.x + Math.cos(stage.way) * 10, stage.z + Math.sin(stage.way) * 10, 15);
+    town.group.add(bed); town.drops.push(() => shape.dispose());
+    await this.settle(town, "houses", await hand.ask("houses", "fine"));
+    if (!off()) await this.settle(town, "plants", await hand.ask("plants", true));
   }
 
   /** From light to picture: shade in the corners, several frames made one, glow, and the curve of film. */
   private develop() {
-    const { renderer, scene, camera, quality, before, now } = this, scenePass = T.pass(scene, camera);
+    const { renderer, scene, camera, quality, before, now } = this, scenePass = this.pass = T.pass(scene, camera);
     const P4 = T.vec4(T.positionWorld, 1), a = now.mul(P4), b = before.mul(P4), moved = a.xy.div(a.w).sub(b.xy.div(b.w));
     scenePass.setMRT(T.mrt({ output: T.output, normal: T.packNormalToRGB(T.normalView), velocity: T.vec4(moved, 0, 1) }));
     const colour = scenePass.getTextureNode("output"), normal = scenePass.getTextureNode("normal"), depth = scenePass.getTextureNode("depth"), velocity = scenePass.getTextureNode("velocity");
@@ -231,8 +305,11 @@ export class Place {
   private corners: N = null;
   exposure: N = null;
 
-  resize() {
-    const { canvas, renderer, quality } = this, w = canvas.clientWidth || canvas.parentElement?.clientWidth || 1, h = canvas.clientHeight || 1, ratio = Math.min(window.devicePixelRatio || 1, 1.5) * quality.scale;
+  /** The sheet is this large, in pixels of the page, with this many of its own to each. */
+  fit(wide: number, high: number, ratio: number) { this.size = [Math.max(1, wide), Math.max(1, high), Math.min(ratio || 1, 1.5)]; }
+  private size: [number, number, number] = [1, 1, 1];
+  private resize() {
+    const { renderer, quality } = this, [w, h, dense] = this.size, ratio = dense * quality.scale;
     if (this.wide === w && this.high === h && renderer.getPixelRatio() === ratio) return;
     this.wide = w; this.high = h; this.shape.value = w / h;
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
@@ -240,16 +317,20 @@ export class Place {
   }
   setInset(bottom: number, side: number) { this.inset = { bottom, side }; }
 
+  private sight() {
+    const { camera } = this, sight = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, (camera as N).reversedDepth);
+    for (const plane of sight.planes) plane.constant += 3;
+    return sight;
+  }
   private choose(now = false) {
-    const { camera } = this, dir = camera.getWorldDirection(new THREE.Vector3()), low = camera.position.y - (this.ground?.height(camera.position.x, camera.position.z) ?? 0) < 14;
+    const { camera } = this, dir = camera.getWorldDirection(new THREE.Vector3()), low = camera.position.y - (this.town?.height(camera.position.x, camera.position.z) ?? 0) < 14;
     if (!now && camera.position.distanceTo(this.lastPos) < (low ? 0.6 : 3) && dir.dot(this.lastDir) > 0.9995) return;
     this.lastPos.copy(camera.position); this.lastDir.copy(dir);
-    const sight = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, (camera as N).reversedDepth);
-    for (const plane of sight.planes) plane.constant += 3;
-    for (const crowd of this.crowds) crowd.choose(camera.position, sight, this.quality.finer);
+    const sight = this.sight();
+    for (const crowd of this.town ? [...this.town.crowds.houses, ...this.town.crowds.plants] : []) crowd.choose(camera.position, sight, this.quality.finer);
     this.nearBy.on.value = low ? 1 : 0;
     if (low) {
-      const { lamp, light } = this, ahead = new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(22).add(camera.position), y = this.ground!.height(ahead.x, ahead.z), step = 0.5;
+      const { lamp, light } = this, ahead = new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(22).add(camera.position), y = this.town!.height(ahead.x, ahead.z), step = 0.5;
       ahead.x = Math.round(ahead.x / step) * step; ahead.z = Math.round(ahead.z / step) * step;
       this.nearBy.at.value.set(ahead.x, ahead.z);
       lamp.target.position.set(ahead.x, y, ahead.z); lamp.position.copy(light.sun).multiplyScalar(600).add(lamp.target.position); lamp.updateMatrixWorld(); lamp.target.updateMatrixWorld();
@@ -317,34 +398,34 @@ export class Place {
     this.lampsAt = (eye) => {
       let n = 0;
       for (const [roof, on] of roofs) {
-        const spot = this.roofs[roof];
-        if (!spot || on < 0.02 || n >= 500) continue;
-        const [x, y, z] = spot, size = Math.max(0.16, Math.hypot(x - eye.x, y - eye.y, z - eye.z) * 0.0021) * on;
+        const roofs = this.town?.lay.roofs;
+        if (!roofs || roof < 0 || roof * 3 >= roofs.length || on < 0.02 || n >= 500) continue;
+        const x = roofs[roof * 3], y = roofs[roof * 3 + 1], z = roofs[roof * 3 + 2], size = Math.max(0.16, Math.hypot(x - eye.x, y - eye.y, z - eye.z) * 0.0021) * on;
         mesh.setMatrixAt(n++, m.makeScale(size, size, size).setPosition(x, y + 0.5, z));
       }
       mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
     };
   }
   go(view: View) { this.eye?.go(view); if (view === "ground") void this.refine(); this.told.view?.(view); }
-  /** Where a place of the town is on the screen, in pixels, or null when it is behind. */
-  seen(x: number, y: number, z: number): [number, number, number] | null {
-    const v = new THREE.Vector3(x, y, z).project(this.camera);
-    return v.z < 0 || v.z > 1 ? null : [(v.x * 0.5 + 0.5) * this.wide, (0.5 - v.y * 0.5) * this.high, this.camera.position.distanceTo(new THREE.Vector3(x, y, z))];
-  }
+  /** From where on the screen everything is seen now: 16 numbers that turn a place into a spot on it, then where the eye is. */
+  get seen(): Float32Array { const { x, y, z } = this.camera.position; return Float32Array.of(...this.now.value.elements, x, y, z); }
+  get roofs() { return this.town?.lay.roofs ?? new Float32Array(); }
   dispose() {
     if (this.gone) return;
     this.gone = true; this.round++;
     void this.renderer.setAnimationLoop(null);
-    for (const drop of [...this.townDrops, ...this.drops]) drop();
+    this.clear();
+    for (const drop of this.drops) drop();
     for (const pass of this.passes) pass.dispose();
+    for (const x of [...this.shapes.values(), ...this.stuffs.values(), this.above.masks, this.above.around, this.above.wide]) x?.dispose();
+    for (const hand of this.hands) hand.end();
     this.pipeline?.dispose(); this.sheets.dispose();
-    for (const pack of [...Object.values(this.packs), ...this.great.values()]) pack?.dispose();
     this.sun.shadow.dispose(); this.lamp.shadow.dispose(); this.sun.dispose(); this.lamp.dispose();
     this.renderer.dispose();
     // three remembers what it drew last until it draws again. So that no whole town hangs on that, the ties to it are cut.
     this.renderer.onDeviceLost = () => {};
     cut(this.scene);
-    this.packs = {}; this.great.clear(); this.crowds = []; this.growth = null; this.kit = null; this.town = null; this.ground = null; this.eye = null; this.townDrops = []; this.drops = []; this.passes = []; this.pipeline = null;
+    this.shapes.clear(); this.stuffs.clear(); this.drops = []; this.passes = []; this.pipeline = null; this.pass = null;
   }
 }
 
@@ -356,14 +437,14 @@ function cut(root: THREE.Object3D) {
 }
 
 /** The Kaaba: plain, as on the map, and nothing added to it. */
-function kaaba(ground: Ground, shapes: THREE.BufferGeometry[], stuffs: THREE.Material[]): THREE.Group {
+function kaaba(foot: number, drops: (() => void)[]): THREE.Group {
   const group = new THREE.Group(), box = (w: number, h: number, d: number, y: number, paint: string) => {
     const shape = new THREE.BoxGeometry(w * METRES, h * METRES, d * METRES).translate(0, (y + h / 2) * METRES, 0), stuff = new THREE.MeshStandardNodeMaterial({ color: paint, roughness: 0.92, metalness: 0 }), mesh = new THREE.Mesh(shape, stuff);
     mesh.castShadow = mesh.receiveShadow = true; mesh.layers.enable(FAR_SHADE); mesh.layers.enable(NEAR_SHADE);
-    shapes.push(shape); stuffs.push(stuff); group.add(mesh);
+    drops.push(() => { shape.dispose(); stuff.dispose(); }); group.add(mesh);
   };
   box(0.075, 0.09, 0.066, 0, "#1b1613");
   box(0.0757, 0.007, 0.0667, 0.067, "#b98f45");
-  group.rotation.y = 0.75; group.position.y = ground.height(0, 0);
+  group.rotation.y = 0.75; group.position.y = foot;
   return group;
 }

@@ -126,6 +126,8 @@ export class JourneyScene {
   private yearWanted: number | null = null;
   /** The town as a real place, on its own sheet over the map. While it covers the map, the map is not drawn. */
   private real: RealDive | null = null;
+  /** Lets go of the real town that was kept for a second visit. */
+  private forget: (() => void) | null = null;
   private covered = false;
   private dived: { place: string; town: THREE.Group; year: number; spots: Map<string, { slot: number; on: number; want: number }>; order: string[]; shown: Set<string>; points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> } | null = null;
   private readonly sun = new THREE.DirectionalLight("#ffefdc", 3.3);
@@ -233,6 +235,7 @@ export class JourneyScene {
   dispose() {
     this.gone = true;
     this.real?.dispose();
+    this.forget?.();
     for (const sheet of this.sheets) sheet.map.value.dispose();
     cancelAnimationFrame(this.frameId);
     cancelAnimationFrame(this.easing);
@@ -406,8 +409,10 @@ export class JourneyScene {
     const at = this.spots.get(place)!, province = this.world.places.find((p) => p.id === place)?.province ?? "", colour = () => { if (this.wet.back) this.wet.back = performance.now(); };
     this.wet.back = performance.now() + 9000;
     try {
-      const { RealDive } = await import("./real/dive");
+      const { RealDive, forget } = await import("./real/dive");
       if (this.gone || this.dived?.place !== place || this.real) return;
+      if (!RealDive.able) return colour();
+      this.forget = forget;
       const real = this.real = new RealDive(stage, this.canvas.nextElementSibling, {
         view: (view) => this.events.real?.(view),
         covers: (on) => { this.covered = on; if (on) colour(); this.wake(); },

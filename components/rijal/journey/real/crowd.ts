@@ -1,8 +1,8 @@
 import * as THREE from "three/webgpu";
+import { ROW } from "./shape";
 
 /** Many copies of one thing, each drawn as finely as it is near. */
 
-export interface Item { x: number; y: number; z: number; turn: number; size: [number, number, number]; luck: number; tint: [number, number, number, number] }
 /** One way to draw it: up to how far off, what of, and at most how many. */
 export interface Step { until: number; parts: [THREE.BufferGeometry, THREE.Material][]; most?: number }
 
@@ -28,11 +28,10 @@ class Rows {
       this.shapes.push(shape); this.meshes.push(mesh);
     }
   }
-  add(one: Item) {
-    const k = this.count++ * 4;
-    this.spot.array[k] = one.x; this.spot.array[k + 1] = one.y; this.spot.array[k + 2] = one.z; this.spot.array[k + 3] = one.turn;
-    this.size.array[k] = one.size[0]; this.size.array[k + 1] = one.size[1]; this.size.array[k + 2] = one.size[2]; this.size.array[k + 3] = one.luck;
-    this.tint.array.set(one.tint, k);
+  /** Takes one over from the packed items. */
+  add(items: Float32Array, at: number) {
+    const k = this.count++ * 4, { array: spot } = this.spot, { array: size } = this.size, { array: tint } = this.tint;
+    for (let i = 0; i < 4; i++) { spot[k + i] = items[at + i]; size[k + i] = items[at + 4 + i]; tint[k + i] = items[at + 8 + i]; }
   }
   done() {
     for (const a of [this.spot, this.size, this.tint]) { a.clearUpdateRanges(); if (this.count) a.addUpdateRange(0, this.count * 4); a.needsUpdate = true; }
@@ -48,13 +47,14 @@ export class Crowd {
   private readonly rows: Rows[];
   private readonly until: number[];
   /** `shade` is what throws the shadow of the whole place, `radius` how large one is at size 1. */
-  constructor(readonly items: Item[], steps: Step[], shade: Step["parts"] | null, private readonly radius: number, private readonly gone = Infinity) {
-    this.rows = steps.map((step) => new Rows(Math.min(items.length, step.most ?? Infinity), step.parts));
+  constructor(private readonly items: Float32Array, steps: Step[], shade: Step["parts"] | null, private readonly radius: number, private readonly gone = Infinity) {
+    const many = items.length / ROW;
+    this.rows = steps.map((step) => new Rows(Math.min(many, step.most ?? Infinity), step.parts));
     this.until = steps.map((step) => step.until);
     this.rows.forEach((row, i) => { for (const mesh of row.meshes) { mesh.receiveShadow = true; mesh.castShadow = true; if (i < Math.max(1, this.rows.length - 1)) mesh.layers.enable(NEAR_SHADE); this.group.add(mesh); } });
     if (shade) {
-      const all = new Rows(items.length, shade);
-      for (const one of items) all.add(one);
+      const all = new Rows(many, shade);
+      for (let i = 0; i < items.length; i += ROW) all.add(items, i);
       all.done();
       for (const mesh of all.meshes) { mesh.castShadow = true; mesh.layers.set(FAR_SHADE); this.group.add(mesh); }
       this.rows.push(all);
@@ -62,16 +62,16 @@ export class Crowd {
   }
   /** Chooses anew what is drawn, and how finely, for where the eye is. */
   choose(eye: THREE.Vector3, sight: THREE.Frustum, finer: number) {
-    const steps = this.until.length;
-    for (let i = 0; i < steps; i++) this.rows[i].count = 0;
-    for (const one of this.items) {
-      const big = Math.max(one.size[0], one.size[1], one.size[2]) * this.radius, d = Math.hypot(one.x - eye.x, one.y - eye.y, one.z - eye.z) - big * 0.5;
-      if (d > this.gone * finer) continue;
-      ball.center.set(one.x, one.y + big * 0.5, one.z); ball.radius = big * 1.3 + 1;
+    const { items, rows, until, radius } = this, steps = until.length, gone = this.gone * finer;
+    for (let i = 0; i < steps; i++) rows[i].count = 0;
+    for (let k = 0; k < items.length; k += ROW) {
+      const x = items[k], y = items[k + 1], z = items[k + 2], big = Math.max(items[k + 4], items[k + 5], items[k + 6]) * radius, d = Math.sqrt((x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2) - big * 0.5;
+      if (d > gone) continue;
+      ball.center.set(x, y + big * 0.5, z); ball.radius = big * 1.3 + 1;
       if (d > 26 && !sight.intersectsSphere(ball)) continue;
       let i = 0;
-      while (i < steps - 1 && (d > this.until[i] * finer || this.rows[i].count >= this.rows[i].room)) i++;
-      if (this.rows[i].count < this.rows[i].room) this.rows[i].add(one);
+      while (i < steps - 1 && (d > until[i] * finer || rows[i].count >= rows[i].room)) i++;
+      if (rows[i].count < rows[i].room) rows[i].add(items, k);
     }
     for (let i = 0; i < steps; i++) this.rows[i].done();
   }

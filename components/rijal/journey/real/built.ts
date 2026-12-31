@@ -1,10 +1,9 @@
-import * as THREE from "three/webgpu";
+import * as THREE from "three";
 import type { Kit } from "../towns";
 import type { Plan } from "../cityplans";
-import { Crowd, type Item } from "./crowd";
 import { type Bulk, type Ground } from "./ground";
 import { hash, layered, METRES } from "./land";
-import type { Pack } from "./pack";
+import { type Herd, type Item, packed, type Shape } from "./shape";
 import { FOOT } from "./water";
 
 /** The houses, walls and great buildings of a plan. Those that were not made anew come from the map's own kit, in the new stuff. */
@@ -12,11 +11,7 @@ import { FOOT } from "./water";
 /** What the kit's colours are made of: wood, dark, and all else a wall with its own tone. */
 const WOOD = new THREE.Color("#a5805f"), DARK = new THREE.Color("#3a2a20"), WALL = new THREE.Color("#f4eee4"), STONY = /rock|esplanade|citadel|pharos|aqsa|umayyad|tomb|porch|bridge/;
 
-function whitened(shape: THREE.BufferGeometry): THREE.BufferGeometry {
-  if (!shape.attributes.paint) shape.setAttribute("paint", new THREE.BufferAttribute(new Float32Array(shape.attributes.position.count * 3).fill(1), 3));
-  return shape;
-}
-function fromKit(kit: Kit, piece: string): THREE.BufferGeometry | null {
+export function fromKit(kit: Kit, piece: string): Shape | null {
   const from = kit.get(piece);
   if (!from) return null;
   const { position, normal, color } = from.attributes, n = position.count, feel = new Float32Array(n * 4), paint = new Float32Array(n * 3), c = new THREE.Color(), off = (a: THREE.Color) => Math.hypot(c.r - a.r, c.g - a.g, c.b - a.b);
@@ -26,10 +21,12 @@ function fromKit(kit: Kit, piece: string): THREE.BufferGeometry | null {
     feel[i * 4] = 0.72 + 0.28 * up; feel[i * 4 + 1] = dark ? 3 : wood ? 1 : STONY.test(piece) ? 4 : 0; feel[i * 4 + 3] = 1;
     paint[i * 3] = dark || wood ? 1 : c.r / WALL.r; paint[i * 3 + 1] = dark || wood ? 1 : c.g / WALL.g; paint[i * 3 + 2] = dark || wood ? 1 : c.b / WALL.b;
   }
-  const shape = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(position.array, 3)).setAttribute("normal", new THREE.BufferAttribute(normal.array, 3)).setAttribute("feel", new THREE.BufferAttribute(feel, 4)).setAttribute("paint", new THREE.BufferAttribute(paint, 3));
-  if (from.index) shape.setIndex(new THREE.BufferAttribute(from.index.array, 1));
-  return shape;
+  // The kit stays whole for the next town: what is sent away is a copy.
+  return { rows: { position: [Float32Array.from(position.array), 3], normal: [Float32Array.from(normal.array), 3], feel: [feel, 4], paint: [paint, 3] }, order: from.index ? Uint32Array.from(from.index.array) : Uint32Array.from({ length: n }, (_, i) => i) };
 }
+
+/** The stuff of the walls takes a colour from every corner. Those of our own models are white. */
+export const whitened = (shape: Shape): Shape => ({ ...shape, rows: { ...shape.rows, paint: [new Float32Array((shape.rows.position[0].length / 3) * 3).fill(1), 3] } });
 
 /** Great buildings that were modelled from what is recorded of them, each in a file of its own. */
 const GREAT = new Set(["mosque", "mosque-first", "enclosure", "temple", "umayyad", "hall", "palace", "dome-green", "dome-plain", "esplanade", "rock", "aqsa", "aisles", "yard", "towered", "spiral", "minaret3", "minaret4", "minaretr", "pharos", "porch", "porch-marble", "mosque-stone"]);
@@ -70,8 +67,7 @@ export class Built {
   readonly bulks: Bulk[] = [];
   /** Roofs of houses, in metres, for the name pins. */
   readonly roofs: [number, number, number][] = [];
-  private readonly made: THREE.BufferGeometry[] = [];
-  constructor(plan: Plan, ground: Ground, private readonly kit: Kit, place = "", year = 0) {
+  constructor(plan: Plan, ground: Ground, place = "", year = 0) {
     const spot = new THREE.Vector3(), quat = new THREE.Quaternion(), size = new THREE.Vector3(), turn = new THREE.Euler(), tint = new THREE.Color();
     plan.parts.forEach((part, i) => {
       if (/^(tree\d|palm)$/.test(part.piece)) return;
@@ -178,21 +174,12 @@ export class Built {
   covers(x: number, z: number) { return this.bulks.some((b) => { if (!b.great) return false; const c = Math.cos(b.turn), s = Math.sin(b.turn), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c - dz * s) < b.w + 1.5 && Math.abs(dx * s + dz * c) < b.d + 1.5; }); }
   /** The great buildings of this town, for whoever brings their files. */
   get great() { return [...this.where.keys()].filter((piece) => GREAT.has(piece)); }
-  crowds(walls: Pack, great: Map<string, Pack>, stuff: THREE.Material, light: boolean): Crowd[] {
-    const out: Crowd[] = [];
-    for (const [piece, items] of this.where) {
-      const from = great.get(piece) ?? walls;
-      if (from.has(`${piece}.1`)) {
-        const fine = whitened(from.get(`${piece}.0`)), plain = whitened(from.get(`${piece}.1`)), big = GREAT.has(piece) && !/porch/.test(piece);
-        out.push(new Crowd(items, light ? [{ until: 1e9, parts: [[plain, stuff]] }] : [{ until: big ? 260 : 85, parts: [[fine, stuff]], most: 60 }, { until: 1e9, parts: [[plain, stuff]] }], [[plain, stuff]], 1));
-        continue;
-      }
-      const shape = fromKit(this.kit, piece);
-      if (!shape) continue;
-      this.made.push(shape);
-      out.push(new Crowd(items, [{ until: 1e9, parts: [[shape, stuff]] }], [[shape, stuff]], 1));
-    }
-    return out;
+  /** All of it as it is drawn. `fine` is for a strong card and an eye close by; from the air only the great buildings are drawn finely. */
+  herds(modelled: (shape: string) => boolean, much: "plain" | "air" | "fine"): Herd[] {
+    return [...this.where].map(([piece, items]) => {
+      const big = GREAT.has(piece) && !/porch/.test(piece), own = modelled(`${piece}.1`), plain: [string, string][] = [[own ? `${piece}.1` : piece, "wall"]], steps: Herd["steps"] = [{ until: 1e9, parts: plain }];
+      if (own && (much === "fine" || (big && much === "air"))) steps.unshift({ until: big ? 260 : 85, parts: [[`${piece}.0`, "wall"]], most: 60 });
+      return { items: packed(items), steps, shade: plain, radius: 1 };
+    });
   }
-  dispose() { for (const shape of this.made) shape.dispose(); }
 }

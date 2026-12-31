@@ -1,6 +1,8 @@
 import * as THREE from "three/webgpu";
 import * as tsl from "three/tsl";
-import { layered, REACH } from "./land";
+import { REACH } from "./land";
+import type { Picture } from "./shape";
+import { DIR, type Hand } from "./shop";
 import { FAR } from "./water";
 
 /** What things are made of: sand, walls, leaves, stone, water, sky. All in the light of one low sun. */
@@ -10,7 +12,6 @@ import { FAR } from "./water";
 type N = any;
 const { attribute, texture, uniform, float, vec2, vec3, vec4, mix, smoothstep, positionGeometry, normalGeometry, positionWorld, cameraPosition, cameraViewMatrix, Fn, varying, dFdx, dFdy, normalize, max, abs, pow, dot, sin, cos, select, exp, int, positionView, step } = tsl as N;
 
-export const DIR = "/rijal/real/";
 /** The sand's, the earth's and the walls' pictures, in the order of their layers. */
 const LAND = ["sand", "steps", "ripples", "earth", "gravel"], WALLS = ["plaster", "planks", "mat", "worn", "stone", "lime", "lime", "brick"];
 
@@ -36,48 +37,36 @@ export class Light {
   }
 }
 
-const image = (url: string) => new Promise<HTMLImageElement>((done, fail) => { const img = new Image(); img.onload = () => done(img); img.onerror = () => fail(new Error(url)); img.src = DIR + url; });
-async function sheet(names: string[], side: number, colours: boolean): Promise<THREE.DataArrayTexture> {
-  const data = new Uint8Array(side * side * 4 * names.length), canvas = document.createElement("canvas"), ink = canvas.getContext("2d", { willReadFrequently: true })!;
-  canvas.width = canvas.height = side;
-  ink.setTransform(1, 0, 0, -1, 0, side);
-  const images = await Promise.all(names.map((name) => image(`${name}${colours ? "" : "-n"}.webp`)));
-  images.forEach((img, i) => { ink.drawImage(img, 0, 0, side, side); data.set(ink.getImageData(0, 0, side, side).data, i * side * side * 4); });
-  const map = new THREE.DataArrayTexture(data, side, side, names.length);
+/** A picture that repeats, from numbers. */
+export function told({ data, side, deep }: Picture, colours = false): THREE.DataTexture | THREE.DataArrayTexture {
+  const map = deep ? new THREE.DataArrayTexture(data, side, side, deep) : new THREE.DataTexture(data, side, side, THREE.RGBAFormat);
   map.format = THREE.RGBAFormat; map.colorSpace = colours ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  return tiled(map);
+  return tiled(map as THREE.DataTexture);
 }
 function tiled<T extends THREE.Texture>(map: T): T {
   map.wrapS = map.wrapT = THREE.RepeatWrapping; map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true;
   return map;
 }
-/** Uneven tones that repeat: a broad one, a fine one, and the slope of soft wind-blown humps. */
-function clouds(): THREE.DataTexture {
-  const side = 256, data = new Uint8Array(side * side * 4), field = (o: number, k: number, n: number) => { const f = new Float32Array(side * side); for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const u = i / side, v = j / side, a = (x: number, y: number) => layered(x * k + o, y * k + o * 1.7, n); f[j * side + i] = (a(u, v) * (1 - u) + a(u - 1, v) * u) * (1 - v) + (a(u, v - 1) * (1 - u) + a(u - 1, v - 1) * u) * v; } return f; };
-  const broad = field(3.1, 5, 4), fine = field(40.7, 14, 4), hump = field(77.3, 9, 4), stretch = (v: number) => Math.max(0, Math.min(255, ((v - 0.5) * 2.1 + 0.5) * 255));
-  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
-    const k = j * side + i, h = (a: number, b: number) => hump[((b + side) % side) * side + ((a + side) % side)];
-    data[k * 4] = stretch(broad[k]); data[k * 4 + 1] = stretch(fine[k]);
-    data[k * 4 + 2] = Math.max(0, Math.min(255, 127.5 - (h(i + 1, j) - h(i - 1, j)) * 1500)); data[k * 4 + 3] = Math.max(0, Math.min(255, 127.5 - (h(i, j + 1) - h(i, j - 1)) * 1500));
-  }
-  return tiled(new THREE.DataTexture(data, side, side, THREE.RGBAFormat));
-}
 
 /** Everything that is downloaded once and kept while the page lives in the dive. */
 export class Sheets {
   land!: THREE.DataArrayTexture; landN!: THREE.DataArrayTexture; walls!: THREE.DataArrayTexture; wallsN!: THREE.DataArrayTexture;
-  readonly clouds = clouds();
+  clouds!: THREE.DataTexture;
   means: Record<string, number[]> = {};
   private readonly own = new Map<string, Promise<THREE.Texture>>();
-  async open(side: number) {
-    const [means, ...maps] = await Promise.all([fetch(`${DIR}means.json`).then((r) => r.json()), sheet(LAND, side, true), sheet(LAND, side, false), sheet(WALLS, side, true), sheet(WALLS, side, false)]);
-    this.means = means; [this.land, this.landN, this.walls, this.wallsN] = maps;
+  async open(side: number, hand: Hand) {
+    const names = (of: string[], tilt: boolean) => of.map((name) => (tilt ? `${name}-n` : name));
+    const [means, clouds, ...maps] = await Promise.all([fetch(`${DIR}means.json`).then((r) => r.json()), hand.ask("clouds"), ...[LAND, WALLS].flatMap((of) => [false, true].map((tilt) => hand.ask("sheet", names(of, tilt), side)))]);
+    this.means = means; this.clouds = told(clouds) as THREE.DataTexture;
+    [this.land, this.landN, this.walls, this.wallsN] = maps.map((map, i) => told(map, i % 2 === 0)) as THREE.DataArrayTexture[];
     return this;
   }
   /** One picture. Those that a model laid out itself (leaves, stones, dead wood) count from their top. */
   one(name: string, colours = true): Promise<THREE.Texture> {
     let has = this.own.get(name);
-    if (!has) this.own.set(name, has = image(`${name}.webp`).then((img) => { const map = tiled(new THREE.Texture(img)); map.flipY = !/^(leaf|twigs|rock\d|stones|log|branch)/.test(name); if (colours) map.colorSpace = THREE.SRGBColorSpace; return map; }));
+    if (!has) this.own.set(name, has = fetch(`${DIR}${name}.webp`).then((r) => { if (!r.ok) throw new Error(`${name} ${r.status}`); return r.blob(); })
+      .then((blob) => createImageBitmap(blob, { imageOrientation: /^(leaf|twigs|rock\d|stones|log|branch)/.test(name) ? "none" : "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }))
+      .then((one) => { const map = tiled(new THREE.Texture(one as unknown as HTMLImageElement)); map.flipY = false; if (colours) map.colorSpace = THREE.SRGBColorSpace; return map; }));
     return has;
   }
   dispose() { for (const map of [this.land, this.landN, this.walls, this.wallsN, this.clouds]) if (map) { map.dispose(); (map.source as { data: unknown }).data = null; } for (const map of this.own.values()) void map.then((m) => m.dispose()); this.own.clear(); }

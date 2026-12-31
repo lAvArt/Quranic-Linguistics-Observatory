@@ -1,5 +1,5 @@
-import * as THREE from "three/webgpu";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import type { Shape } from "./shape";
 
 /** Reads the files of public/rijal/real that scripts/rijal/real writes: a table, then arrays pressed by meshoptimizer. */
 
@@ -8,7 +8,6 @@ interface Row { kind: "solid" | "leaves"; low: number[]; high: number[]; reach?:
 export class Pack {
   private readonly table: Record<string, Row>;
   private readonly start: number;
-  private readonly made = new Map<string, THREE.BufferGeometry>();
   private constructor(private readonly file: ArrayBuffer) {
     const long = new DataView(file).getUint32(0, true);
     this.start = 4 + long;
@@ -25,19 +24,15 @@ export class Pack {
     if (order) MeshoptDecoder.decodeIndexBuffer(out, count, stride, from); else MeshoptDecoder.decodeVertexBuffer(out, count, stride, from);
     return out;
   }
-  get(name: string): THREE.BufferGeometry {
-    const has = this.made.get(name);
-    if (has) return has;
+  /** Whether a piece has anything in it. Some trees have no wood that is seen from far off. */
+  full(name: string) { return (this.table[name]?.streams.order ?? this.table[name]?.streams.cards)?.[2] > 0; }
+  get(name: string): Shape {
     const row = this.table[name];
     if (!row) throw new Error(`no piece ${name}`);
-    const geometry = row.kind === "solid" ? this.solid(row) : this.leaves(row);
-    geometry.name = name;
-    this.made.set(name, geometry);
-    return geometry;
+    return row.kind === "solid" ? this.solid(row) : this.leaves(row);
   }
-  dispose() { for (const g of this.made.values()) g.dispose(); this.made.clear(); }
 
-  private solid(row: Row): THREE.BufferGeometry {
+  private solid(row: Row): Shape {
     const [, , n, stride] = row.streams.corners, bytes = this.read(row.streams.corners), view = new DataView(bytes.buffer), at = new Float32Array(n * 3), way = new Float32Array(n * 3), feel = new Float32Array(n * 4), uv = stride > 12 ? new Float32Array(n * 2) : null;
     for (let i = 0; i < n; i++) {
       const o = i * stride;
@@ -45,15 +40,12 @@ export class Pack {
       feel[i * 4] = bytes[o + 9] / 255; feel[i * 4 + 1] = bytes[o + 10]; feel[i * 4 + 2] = bytes[o + 11] / 255; feel[i * 4 + 3] = 1;
       if (uv) { uv[i * 2] = view.getUint16(o + 12, true) / 65535; uv[i * 2 + 1] = view.getUint16(o + 14, true) / 65535; }
     }
-    const geometry = new THREE.BufferGeometry(), [, , count, wide] = row.streams.order, order = this.read(row.streams.order);
-    geometry.setAttribute("position", new THREE.BufferAttribute(at, 3)).setAttribute("normal", new THREE.BufferAttribute(way, 3)).setAttribute("feel", new THREE.BufferAttribute(feel, 4));
-    if (uv) geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    geometry.setIndex(new THREE.BufferAttribute(wide === 2 ? new Uint16Array(order.buffer, 0, count) : new Uint32Array(order.buffer, 0, count), 1));
-    return geometry;
+    const [, , count, wide] = row.streams.order, order = this.read(row.streams.order);
+    return { rows: { position: [at, 3], normal: [way, 3], feel: [feel, 4], ...(uv && { uv: [uv, 2] as [Float32Array, number] }) }, order: wide === 2 ? new Uint16Array(order.buffer, 0, count) : new Uint32Array(order.buffer, 0, count) };
   }
 
   /** Each leaf is a card, bent along its length where it is seen from near. Its way is half its own and half that of the crown, so a tree has a lit side and a shaded one. */
-  private leaves(row: Row): THREE.BufferGeometry {
+  private leaves(row: Row): Shape {
     const [, , all] = row.streams.cards, bytes = this.read(row.streams.cards), view = new DataView(bytes.buffer), rows = all > 4000 ? 3 : 2, each = rows * 2, n = all, across = row.spray ? new Float32Array(n * each * 3) : null;
     const at = new Float32Array(n * each * 3), way = new Float32Array(n * each * 3), feel = new Float32Array(n * each * 4), uv = new Float32Array(n * each * 2), order = new Uint32Array(n * (rows - 1) * 6);
     const middle = row.low.map((v, k) => v + (row.high[k] - v) * (k === 1 ? 0.42 : 0.5)), half = row.low.map((v, k) => Math.max(0.2, (row.high[k] - v) / 2));
@@ -74,16 +66,12 @@ export class Pack {
       }
       for (let r = 1; r < rows; r++) { const a = first + r * 2 - 2; order[o++] = a; order[o++] = a + 1; order[o++] = a + 2; order[o++] = a + 1; order[o++] = a + 3; order[o++] = a + 2; }
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(at, 3)).setAttribute("normal", new THREE.BufferAttribute(way, 3)).setAttribute("feel", new THREE.BufferAttribute(feel, 4)).setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    if (across) geometry.setAttribute("across", new THREE.BufferAttribute(across, 3));
-    geometry.setIndex(new THREE.BufferAttribute(order, 1));
-    return geometry;
+    return { rows: { position: [at, 3], normal: [way, 3], feel: [feel, 4], uv: [uv, 2], ...(across && { across: [across, 3] as [Float32Array, number] }) }, order };
   }
 }
 
 /** A tuft of dry grass: thin blades that lean out and bend over. */
-export function tuft(blades: number, thick: number, seed: number): THREE.BufferGeometry {
+export function tuft(blades: number, thick: number, seed: number): Shape {
   const rows = 4, n = blades * rows * 2, at = new Float32Array(n * 3), way = new Float32Array(n * 3), feel = new Float32Array(n * 4), uv = new Float32Array(n * 2), order: number[] = [];
   const luck = (i: number) => { const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v); };
   for (let i = 0; i < blades; i++) {
@@ -99,7 +87,5 @@ export function tuft(blades: number, thick: number, seed: number): THREE.BufferG
       if (k) { const o = (i * rows + k) * 2; order.push(o - 2, o - 1, o, o - 1, o + 1, o); }
     }
   }
-  const shape = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(at, 3)).setAttribute("normal", new THREE.BufferAttribute(way, 3)).setAttribute("feel", new THREE.BufferAttribute(feel, 4)).setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  shape.setIndex(order);
-  return shape;
+  return { rows: { position: [at, 3], normal: [way, 3], feel: [feel, 4], uv: [uv, 2] }, order: new Uint16Array(order) };
 }

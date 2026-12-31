@@ -1,6 +1,7 @@
-import * as THREE from "three/webgpu";
+import type { Vector3 } from "three";
 import { HILL_REACH, type Plan } from "../cityplans";
 import { hash, layered, METRES, REACH, ridged, smooth } from "./land";
+import type { Picture, Shape } from "./shape";
 import { blur, FAR, FOOT, FPX, read, Water, type Bank } from "./water";
 
 /**
@@ -172,7 +173,7 @@ export class Ground {
   }
 
   /** What each place sees of the sky and of the sun, given what stands about. Red: sky at the ground. Green: how high the things around are. Blue: how much of the ground around has sun. Alpha: stones, or bare rock. */
-  around(bulks: Bulk[], sun: THREE.Vector3): THREE.DataTexture {
+  around(bulks: Bulk[], sun: Vector3): Picture {
     const n = 384, k = n / (2 * REACH), high = new Float32Array(n * n), out = new Uint8Array(n * n * 4);
     for (const b of bulks) {
       const c = Math.cos(b.turn), s = Math.sin(b.turn), reach = Math.hypot(b.w, b.d), u0 = (b.x + REACH) * k, v0 = (b.z + REACH) * k, r = reach * k;
@@ -194,23 +195,23 @@ export class Ground {
     blur(sky, n, 1); blur(lit, n, 3);
     const about = blur(high.slice(), n, 3);
     for (let i = 0; i < n * n; i++) { out[i * 4] = sky[i] * 255; out[i * 4 + 1] = Math.min(255, (about[i] / 25) * 255); out[i * 4 + 2] = lit[i] * 255; const x = ((i % n) + 0.5) / k - REACH, z = (Math.floor(i / n) + 0.5) / k - REACH; out[i * 4 + 3] = Math.max(this.stony(x, z), this.rock(x, z)) * 255; }
-    return picture(out, n);
+    return { data: out, side: n };
   }
   /** Red: town. Green: how far the shore is, 40 metres in all. Blue: road. Alpha: what fell from the plants. */
-  masks(): THREE.DataTexture {
+  masks(): Picture {
     const out = new Uint8Array(PX * PX * 4), byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
     for (let i = 0; i < PX * PX; i++) { out[i * 4] = byte(this.built[i]); out[i * 4 + 1] = this.hasWater ? byte(this.water.near[i] / 40 + 0.5) : 0; out[i * 4 + 2] = byte(this.path[i]); out[i * 4 + 3] = byte(this.litter[i]); }
-    return picture(out, PX);
+    return { data: out, side: PX };
   }
   /** The wide land in the same way. Red: stones or rock. Green: the shore. Blue: road. Alpha: groves too far to be planted. */
-  wide(): THREE.DataTexture {
+  wide(): Picture {
     const out = new Uint8Array(FPX * FPX * 4), byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255))), cell = (2 * FAR) / FPX;
     for (let j = 0; j < FPX; j++) for (let i = 0; i < FPX; i++) { const k = j * FPX + i, x = (i + 0.5) * cell - FAR, z = (j + 0.5) * cell - FAR, d = this.hasWater ? this.water.far[k] : -40; out[k * 4] = byte(Math.max(this.stony(x, z), this.rock(x, z))); out[k * 4 + 1] = this.hasWater ? byte(d / 40 + 0.5) : 0; out[k * 4 + 2] = byte(this.ways[k]); out[k * 4 + 3] = 0; }
-    return picture(out, FPX);
+    return { data: out, side: FPX };
   }
 
   /** One sheet, fine about the town and ever coarser to the horizon. */
-  sheet(side: number): THREE.BufferGeometry {
+  sheet(side: number): Shape & { line: Float32Array } {
     const n = side * side, at = new Float32Array(n * 3), way = new Float32Array(n * 3), order = new Uint32Array((side - 1) * (side - 1) * 6), line = Float32Array.from({ length: side }, (_, i) => { const t = (i / (side - 1)) * 2 - 1, a = Math.abs(t); return Math.sign(t) * (300 * a + 6700 * a ** 7); });
     for (let j = 0, i = 0; j < side; j++) for (let k = 0; k < side; k++, i++) { const x = line[k], z = line[j]; at[i * 3] = x; at[i * 3 + 1] = this.height(x, z); at[i * 3 + 2] = z; }
     for (let j = 0, i = 0; j < side; j++) for (let k = 0; k < side; k++, i++) {
@@ -218,30 +219,22 @@ export class Ground {
       way[i * 3] = nx / len; way[i * 3 + 1] = 1 / len; way[i * 3 + 2] = nz / len;
     }
     for (let j = 0, o = 0; j < side - 1; j++) for (let k = 0; k < side - 1; k++) { const a = j * side + k; order[o++] = a; order[o++] = a + side; order[o++] = a + 1; order[o++] = a + 1; order[o++] = a + side; order[o++] = a + side + 1; }
-    const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(at, 3)).setAttribute("normal", new THREE.BufferAttribute(way, 3));
-    geometry.setIndex(new THREE.BufferAttribute(order, 1));
-    return geometry;
+    return { rows: { position: [at, 3], normal: [way, 3] }, order, line };
   }
   /** A close patch for the feet of whoever stands there, so that footprints have their shade. */
-  patch(x0: number, z0: number, half: number, side: number): THREE.BufferGeometry {
-    const geometry = new THREE.PlaneGeometry(half * 2, half * 2, side, side).rotateX(-Math.PI / 2), at = geometry.attributes.position, way = geometry.attributes.normal;
-    for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i) + x0, 0, at.getZ(i) + z0);
+  patch(x0: number, z0: number, half: number, side: number): Shape {
     // The dents are of a hand's or a foot's size, thick where many have walked.
-    const n = side + 1, step = (half * 2) / side, high = new Float32Array(n * n);
+    const n = side + 1, step = (half * 2) / side, at = new Float32Array(n * n * 3), way = new Float32Array(n * n * 3), order = new Uint32Array(side * side * 6);
     // The land itself is smooth: every eighth point of it is enough.
     const by = 8, m = Math.ceil(side / by) + 1, broad = new Float32Array(m * m);
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) broad[j * m + i] = this.height(x0 - half + i * by * step, z0 - half + j * by * step);
     for (let i = 0; i < n * n; i++) {
-      const x = at.getX(i), z = at.getZ(i), rim = 1 - smooth(half * 0.78, half * 0.93, Math.hypot(x - x0, z - z0)), u = (i % n) / by, v = Math.floor(i / n) / by, a = Math.min(m - 2, Math.floor(u)), b = Math.min(m - 2, Math.floor(v)), k = b * m + a, s = u - a, t = v - b;
-      high[i] = (broad[k] * (1 - s) + broad[k + 1] * s) * (1 - t) + (broad[k + m] * (1 - s) + broad[k + m + 1] * s) * t + 0.004 + (rim > 0 ? rim * dents(x, z) : 0); at.setY(i, high[i]);
+      const x = x0 - half + (i % n) * step, z = z0 - half + Math.floor(i / n) * step, rim = 1 - smooth(half * 0.78, half * 0.93, Math.hypot(x - x0, z - z0)), u = (i % n) / by, v = Math.floor(i / n) / by, a = Math.min(m - 2, Math.floor(u)), b = Math.min(m - 2, Math.floor(v)), k = b * m + a, s = u - a, t = v - b;
+      at[i * 3] = x; at[i * 3 + 1] = (broad[k] * (1 - s) + broad[k + 1] * s) * (1 - t) + (broad[k + m] * (1 - s) + broad[k + m + 1] * s) * t + 0.004 + (rim > 0 ? rim * dents(x, z) : 0); at[i * 3 + 2] = z;
     }
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, l = j * n + Math.max(0, i - 1), r = j * n + Math.min(n - 1, i + 1), u = Math.max(0, j - 1) * n + i, d = Math.min(n - 1, j + 1) * n + i, nx = (high[l] - high[r]) / (2 * step), nz = (high[u] - high[d]) / (2 * step), m = Math.hypot(nx, 1, nz); way.setXYZ(k, nx / m, 1 / m, nz / m); }
-    return geometry;
+    const high = (j: number, i: number) => at[(j * n + i) * 3 + 1];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 3, nx = (high(j, Math.max(0, i - 1)) - high(j, Math.min(n - 1, i + 1))) / (2 * step), nz = (high(Math.max(0, j - 1), i) - high(Math.min(n - 1, j + 1), i)) / (2 * step), l = Math.hypot(nx, 1, nz); way[k] = nx / l; way[k + 1] = 1 / l; way[k + 2] = nz / l; }
+    for (let j = 0, o = 0; j < side; j++) for (let i = 0; i < side; i++) { const a = j * n + i; order[o++] = a; order[o++] = a + n; order[o++] = a + 1; order[o++] = a + n; order[o++] = a + n + 1; order[o++] = a + 1; }
+    return { rows: { position: [at, 3], normal: [way, 3] }, order };
   }
-}
-
-function picture(data: Uint8Array, side: number): THREE.DataTexture {
-  const map = new THREE.DataTexture(data, side, side, THREE.RGBAFormat);
-  map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
-  return map;
 }

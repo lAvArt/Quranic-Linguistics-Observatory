@@ -1,4 +1,4 @@
-import * as THREE from "three/webgpu";
+import type * as THREE from "three/webgpu";
 import type { Ground } from "./ground";
 import type { Stage } from "./growth";
 
@@ -15,7 +15,7 @@ export class Eye {
   private goal = { turn: -0.45, slant: 0.56, far: 300, mx: 0, mz: 8 };
   private look = 0; private nod = 0.02; private lookGoal = 0; private nodGoal = 0.02;
   private from: Pose | null = null; private since = 0; private lasts = 1; private done: (() => void) | null = null;
-  constructor(readonly camera: THREE.PerspectiveCamera, private readonly ground: Ground, readonly stage: Stage, reach: number, private readonly still: boolean) {
+  constructor(readonly camera: THREE.PerspectiveCamera, private readonly ground: Pick<Ground, "height">, readonly stage: Stage, reach: number, private readonly still: boolean) {
     this.goal.far = this.far = Math.max(190, reach * 3.3); this.widest = this.far * 1.75;
     this.look = this.lookGoal = stage.way;
   }
@@ -24,7 +24,7 @@ export class Eye {
   static readonly LOW = 62;
 
   start(turn: number) { this.goal.turn = this.turn = turn; }
-  arrive(lasts: number) { this.set(0, true); this.from = { ...this.air(), y: 620, x: this.air().x * 0.35, z: this.air().z * 0.35 + 40, fov: 42 }; this.since = 0; this.lasts = this.still ? 0.001 : lasts; }
+  arrive(lasts: number) { this.view = "air"; this.set(0, true); this.from = { ...this.air(), y: 620, x: this.air().x * 0.35, z: this.air().z * 0.35 + 40, fov: 42 }; this.since = 0; this.lasts = this.still ? 0.001 : lasts; }
   go(view: View, then?: () => void) {
     if (view === this.view) return;
     this.from = this.pose(); this.since = 0; this.lasts = this.still ? 0.001 : 3.4; this.view = view; this.done = then ?? null;

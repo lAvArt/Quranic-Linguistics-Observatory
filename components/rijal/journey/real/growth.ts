@@ -1,10 +1,7 @@
-import type * as THREE from "three/webgpu";
 import type { Plan } from "../cityplans";
-import { Crowd, type Item } from "./crowd";
 import type { Bulk, Ground } from "./ground";
 import { layered, METRES, REACH, smooth } from "./land";
-import { tuft, type Pack } from "./pack";
-import { leafStuff, solidStuff, type Above, type Light, type Sheets } from "./stuff";
+import { type Herd, type Item, packed, type Part } from "./shape";
 
 /**
  * What grows about a town. Green stands together where there is water under the sand: in
@@ -194,38 +191,31 @@ export class Growth {
     for (let i = 0; i < (this.green < 0.05 ? 14 : 70); i++) { const d = 9 + roll() * 30, side = (roll() * 2 - 1) * (4 + d * 0.62); if (!open(d, side)) put(roll() < 0.55 ? this.any(SMALL) : this.any(["scrub1", "scrub2", "dome3", "dry1"]), ...at(d, side), 0.55 + roll() * 0.55, 0.4, undefined, 0.05); }
   }
 
-  private readonly tufts = new Map<string, THREE.BufferGeometry>();
-  private grass(kind: string, l: number) {
-    const name = kind + l;
-    if (!this.tufts.has(name)) { const reed = kind.startsWith("reed"); this.tufts.set(name, tuft((reed ? [90, 34, 12] : [110, 46, 16])[l], (reed ? [0.0036, 0.008, 0.02] : [0.0021, 0.0042, 0.011])[l], +kind.slice(-1) * 7 + 1)); }
-    return this.tufts.get(name)!;
-  }
-  dispose() { for (const shape of this.tufts.values()) shape.dispose(); }
-
-  /** The crowds to draw. Without `near` only the plainer ones are there: they are what comes first. */
-  async crowds(light: Light, sheets: Sheets, above: Above, growth: Pack, near: Pack | null): Promise<Crowd[]> {
-    const out: Crowd[] = [], leaves = new Map<string, THREE.Material>(), means = sheets.means;
-    const [bark, barkN, trunk, trunkN] = await Promise.all([sheets.one("bark"), sheets.one("bark-n", false), sheets.one("trunk"), sheets.one("trunk-n", false)]);
-    const wood = solidStuff(light, bark, barkN, means.bark, [0.2, 0.145, 0.1], above, "place", 0.55), stem = solidStuff(light, trunk, trunkN, means.trunk, [0.27, 0.2, 0.135], above, "place", 0.8);
-    for (const [kind, items] of this.where) {
+  /** All of it as it is drawn, the tall first. Without `near` only the plainer ones are there: they are what comes first. `full`: whether a shape has anything in it. */
+  herds(full: (shape: string) => boolean, near: boolean): Herd[] {
+    const out: Herd[] = [], order = (kind: string) => (TREES.includes(kind) ? 0 : LUMPS.includes(kind) ? 2 : leafOf(kind) === "grass" ? 3 : 1);
+    for (const [kind, items] of [...this.where].sort(([a], [b]) => order(a) - order(b))) {
+      if (!items.length) continue;
       if (LUMPS.includes(kind)) {
-        const small = kind.startsWith("stone"), name = small ? "stones" : kind.startsWith("branch") ? "branch" : kind, [map, normals] = await Promise.all([sheets.one(name), sheets.one(`${name}-n`, false)]), base: [number, number, number] = kind === "log" || kind.startsWith("branch") ? [0.21, 0.155, 0.11] : [0.42, 0.29, 0.195];
-        const stuff = solidStuff(light, map, normals, means[name], base, above, "uv"), far = growth.get(`${kind}.1`);
-        out.push(new Crowd(items, near ? [{ until: small ? 9 : 30, parts: [[near.get(`${kind}.0`), stuff]], most: small ? 400 : 60 }, { until: 1e9, parts: [[far, stuff]] }] : [{ until: 1e9, parts: [[far, stuff]] }], small ? null : [[far, stuff]], wideOf(kind), small ? 130 : 420));
+        const small = kind.startsWith("stone"), stuff = `lump/${small ? "stones" : kind.startsWith("branch") ? "branch" : kind}`, far: Part[] = [[`${kind}.1`, stuff]];
+        out.push({ items: packed(items), steps: near ? [{ until: small ? 9 : 30, parts: [[`${kind}.0`, stuff]], most: small ? 400 : 60 }, { until: 1e9, parts: far }] : [{ until: 1e9, parts: far }], shade: small ? null : far, radius: wideOf(kind), gone: small ? 130 : 420 });
         continue;
       }
-      const name = leafOf(kind), tree = TREES.includes(kind), grass = name === "grass", grown = name === "twigs", key = grown ? name : `leaf-${name}`;
-      let leaf = leaves.get(key);
-      if (!leaf) leaves.set(key, leaf = leafStuff(light, grass ? null : await sheets.one(key), above, grown ? await sheets.one(`${key}-n`, false) : null));
-      const bole = kind === "palm" ? stem : wood, parts = (pack: Pack, l: number) => {
-        const all: [THREE.BufferGeometry, THREE.Material][] = grass ? [[this.grass(kind, l), leaf!]] : [[pack.get(`${kind}.${l}.leaves`), leaf!], [pack.get(`${kind}.${l}.wood`), bole]];
-        return all.filter(([shape]) => shape.index!.count > 0);
-      };
-      if (kind === "hero") { if (near) out.push(new Crowd(items, [{ until: 1e9, parts: [[near.get("hero.leaves"), leaf], [near.get("hero.wood"), wood]] }], null, 6)); continue; }
-      const steps = [{ until: tree ? 150 : grown ? 80 : 48, parts: parts(growth, 1), most: tree ? 260 : 420 }, { until: 1e9, parts: parts(growth, 2) }];
-      if (near) steps.unshift({ until: tree ? 62 : grass ? 9 : grown ? 44 : 15, parts: parts(near, 0), most: tree ? (kind === "palm" ? 24 : 60) : grass ? 500 : grown ? 130 : 30 });
-      out.push(new Crowd(items, steps, grass ? null : parts(growth, tree ? 1 : 2), wideOf(kind), grass ? (kind.startsWith("reed") ? 520 : 120) : tree || grown ? 1700 : 640));
+      const name = leafOf(kind), tree = TREES.includes(kind), grass = name === "grass", grown = name === "twigs", leaf = `leaf/${grown ? name : grass ? "" : `leaf-${name}`}`, bole = kind === "palm" ? "trunk" : "bark";
+      const parts = (l: number): Part[] => (grass ? [[`${kind}.${l}`, leaf]] : ([[`${kind}.${l}.leaves`, leaf], [`${kind}.${l}.wood`, bole]] as Part[]).filter(([shape]) => full(shape)));
+      if (kind === "hero") { if (near) out.push({ items: packed(items), steps: [{ until: 1e9, parts: [["hero.leaves", leaf], ["hero.wood", bole]] }], shade: null, radius: 6 }); continue; }
+      const steps: Herd["steps"] = [{ until: tree ? 150 : grown ? 80 : 48, parts: parts(1), most: tree ? 260 : 420 }, { until: 1e9, parts: parts(2) }];
+      if (near) steps.unshift({ until: tree ? 62 : grass ? 9 : grown ? 44 : 15, parts: parts(0), most: tree ? (kind === "palm" ? 24 : 60) : grass ? 500 : grown ? 130 : 30 });
+      out.push({ items: packed(items), steps, shade: grass ? null : parts(tree ? 1 : 2), radius: wideOf(kind), gone: grass ? (kind.startsWith("reed") ? 520 : 120) : tree || grown ? 1700 : 640 });
     }
     return out;
   }
+}
+
+/** How many blades a tuft of grass or a reed has, and how thick they are: close by, further off, from afar. */
+export function blades(shape: string): [blades: number, thick: number, seed: number] | null {
+  const [, kind, seed, l] = /^(grass|reed)(\d)\.(\d)$/.exec(shape) ?? [];
+  if (!kind) return null;
+  const reed = kind === "reed";
+  return [(reed ? [90, 34, 12] : [110, 46, 16])[+l], (reed ? [0.0036, 0.008, 0.02] : [0.0021, 0.0042, 0.011])[+l], +seed * 7 + 1];
 }
