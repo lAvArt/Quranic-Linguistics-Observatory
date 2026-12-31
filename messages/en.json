@@ -370,7 +370,9 @@
             "root": "Root",
             "name": "Name",
             "meaning": "Meaning",
-            "phrase": "Phrase"
+            "phrase": "Phrase",
+            "letter": "Letter",
+            "part": "Word parts"
         },
         "preparing": "Getting the text of the Quran ready…",
         "failed": {
@@ -384,9 +386,11 @@
             "word": "A word",
             "root": "A root, letter by letter",
             "name": "A name",
-            "meaning": "An English meaning",
+            "meaning": "A meaning or topic",
             "phrase": "A phrase",
-            "verse": "A verse"
+            "verse": "A verse",
+            "letter": "A letter",
+            "part": "A joined pronoun"
         },
         "count": {
             "words": "{n, plural, one {# word} other {# words}}",
@@ -406,7 +410,10 @@
             "described": "“{typed}” matched the description of {n, plural, one {a name} other {names}}: <q>{term}</q>",
             "tag": "Every word of this kind: {term}",
             "verse": "{term}",
-            "surah": "Surah {term}"
+            "surah": "Surah {term}",
+            "letter": "{n, plural, one {The letter} other {The letters}} <q>{term}</q>",
+            "part": "Words with: {term}",
+            "topic": "Ayahs about “{typed}”"
         },
         "listSeparator": ", ",
         "tiers": {
@@ -426,7 +433,9 @@
             "root": "Root",
             "lemma": "Word",
             "translit": "Sounds like",
-            "meaning": "Meaning"
+            "meaning": "Meaning",
+            "letter": "Letter",
+            "part": "Word part"
         },
         "loosened": {
             "spelling": "No word is spelled exactly like this. These are the closest spellings.",
@@ -438,19 +447,19 @@
         "coverage": "English meanings are recorded for {covered} of {total} roots, about {share} of the words. Other matches may exist.",
         "miss": {
             "unfinished": "Keep typing…",
-            "meaning-in-english": "Meanings are searched in English, like mercy.",
             "no-such-verse": "There is no such verse.",
             "no-meaning": "No meaning recorded for this yet.",
             "nothing": "Nothing found for “{typed}”.",
-            "filtered": "Nothing left with these filters."
+            "filtered": "Nothing left with these filters.",
+            "letters-in-arabic": "Letters are searched in Arabic, like ق."
         },
         "missHint": {
             "unfinished": "A word, a verse like 2:255, or a root like ر ح م.",
-            "meaning-in-english": "Choose “All” to find the Arabic word itself.",
             "no-such-verse": "Write the surah and ayah numbers like 2:255. The Quran has 114 surahs.",
             "no-meaning": "Try the Arabic word, or how it sounds, like rahma.",
             "nothing": "Try fewer letters, or search by root.",
-            "filtered": "Remove a filter to see more."
+            "filtered": "Remove a filter to see more.",
+            "letters-in-arabic": "Type an Arabic letter, or clear the box and pick one."
         },
         "filters": {
             "title": "Filters",
@@ -487,7 +496,8 @@
             "meaningsFailed": "The word meanings could not be fetched.",
             "meaningsCredit": "Word meanings from Quran.com",
             "noRoot": "No root",
-            "root": "Root {root}"
+            "root": "Root {root}",
+            "topics": "Topics, written with AI help"
         },
         "explore": {
             "title": "Explore this root",
@@ -498,7 +508,162 @@
             "loading": "Loading…"
         },
         "suggestions": "Suggestions",
-        "suggestionAyahs": "{n, plural, one {# ayah} other {# ayahs}}"
+        "suggestionAyahs": "{n, plural, one {# ayah} other {# ayahs}}",
+        "partsAnd": " + ",
+        "numbersLetters": "{times} in {words}, {ayahs}, {surahs}",
+        "parts": {
+            "title": "Parts of words",
+            "hint": "Pick a prefix, a pronoun or a verb form to list every word that has it. Then narrow it further, or type a word to look only at that word.",
+            "open": "Word parts and grammar",
+            "loading": "Fetching the word parts…",
+            "failed": "The word parts could not be fetched.",
+            "groups": {
+                "pre": "Prefixes",
+                "att": "Joined pronouns",
+                "on": "Pronoun joined to",
+                "sep": "Separate pronouns",
+                "subj": "Verb endings for the subject",
+                "suf": "Other endings",
+                "aspect": "Verb tense",
+                "voice": "Voice",
+                "mood": "Mood of the present verb",
+                "form": "Verb form",
+                "derived": "Derived nouns",
+                "person": "Person",
+                "gender": "Gender",
+                "number": "Number",
+                "case": "Case",
+                "state": "Indefinite",
+                "fam": "Kāna, inna and kāda groups",
+                "part": "Particles and names"
+            },
+            "kinds": "Use of {sign}",
+            "full": {
+                "pre": "prefix {name}",
+                "att": "joined pronoun {name}",
+                "on": "{name}",
+                "sep": "pronoun {name}",
+                "subj": "subject ending {name}",
+                "form": "form {name}",
+                "part": "{name}",
+                "other": "{name}"
+            },
+            "pre": {
+                "w": "wa",
+                "f": "fa",
+                "b": "bi",
+                "l": "li, la",
+                "k": "ka",
+                "s": "sa",
+                "al": "the",
+                "a": "a",
+                "t": "ta",
+                "ya": "yā",
+                "ha": "hā"
+            },
+            "use": {
+                "wP": "Oath"
+            },
+            "pron": {
+                "3MS": "he, him",
+                "3FS": "she, her",
+                "3D": "both of them",
+                "3MP": "they, them",
+                "3FP": "they (women)",
+                "2MS": "you (a man)",
+                "2FS": "you (a woman)",
+                "2D": "both of you",
+                "2MP": "you (plural)",
+                "2FP": "you (women)",
+                "1S": "I, me",
+                "1P": "we, us"
+            },
+            "on": {
+                "V": "a verb (object)",
+                "N": "a noun (possessor)",
+                "P": "a particle"
+            },
+            "suf": {
+                "n": "nūn of emphasis",
+                "m": "mīm of Allāhumma"
+            },
+            "aspect": {
+                "PERF": "Past",
+                "IMPF": "Present",
+                "IMPV": "Command"
+            },
+            "voice": {
+                "ACT": "Active",
+                "PASS": "Passive"
+            },
+            "mood": {
+                "IND": "Indicative",
+                "SUBJ": "Subjunctive",
+                "JUS": "Jussive"
+            },
+            "derived": {
+                "act": "Active participle",
+                "pass": "Passive participle",
+                "vn": "Verbal noun"
+            },
+            "person": {
+                "1": "First person",
+                "2": "Second person",
+                "3": "Third person"
+            },
+            "gender": {
+                "M": "Masculine",
+                "F": "Feminine"
+            },
+            "number": {
+                "S": "Singular",
+                "D": "Dual",
+                "P": "Plural"
+            },
+            "case": {
+                "NOM": "Nominative",
+                "ACC": "Accusative",
+                "GEN": "Genitive"
+            },
+            "state": {
+                "INDEF": "Indefinite"
+            },
+            "fam": {
+                "kana": "kāna and its sisters",
+                "inna": "inna and its sisters",
+                "kada": "kāda and its sisters"
+            },
+            "credit": "Grammar from the Quranic Arabic Corpus by Kais Dukes"
+        },
+        "letters": {
+            "title": "Every letter of the Quran",
+            "hint": "Pick a letter, or type one or more. Add a vowel to be exact: بِ finds only a b with a kasra.",
+            "letters": "Letters",
+            "forms": "Hamza and other forms",
+            "marks": "Vowels and small letters",
+            "place": "Where in the word",
+            "anywhere": "Anywhere",
+            "start": "At the start",
+            "end": "At the end",
+            "note": "Counted as the mushaf writes them. ا includes أ, إ and ٱ; و includes ؤ; ي includes ئ and the final ى that is read as ي.",
+            "names": {
+                "َ": "Fatḥa",
+                "ُ": "Ḍamma",
+                "ِ": "Kasra",
+                "ْ": "Sukūn",
+                "ّ": "Shadda",
+                "ً": "Fatḥatān",
+                "ٌ": "Ḍammatān",
+                "ٍ": "Kasratān",
+                "ٰ": "Small alif",
+                "ٓ": "Madda",
+                "ۥ": "Small wāw",
+                "ۦ": "Small yāʾ"
+            }
+        },
+        "topicInstead": "No direct match for these words. These ayahs are about the subject.",
+        "topicNote": "What each ayah is about was written with AI help. It can miss ayahs or be wrong.",
+        "aboutThis": "Ayahs about this"
     },
     "SearchWorkspace": {
         "kicker": "Search Workspace",

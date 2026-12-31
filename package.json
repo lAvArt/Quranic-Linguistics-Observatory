@@ -49,6 +49,8 @@
     "i18n:pseudo": "node scripts/pseudo-localize.js",
     "fetch:morphology": "node scripts/fetch-morphology.js",
     "data:corpus": "tsx scripts/build-corpus.ts",
+    "data:parts": "tsx scripts/build-parts.ts",
+    "data:topics": "tsx scripts/build-topics.ts",
     "data:home": "tsx scripts/build-home-featured.ts",
     "data:rijal": "tsx scripts/import-rijal.ts",
     "audit:engine": "tsx scripts/audit-search-engine.ts",
@@ -64,6 +66,7 @@
     "videos:pinterest": "tsx scripts/pinterest-videos.ts",
     "favicon:build": "tsx scripts/build-favicon.ts",
     "db:seed": "dotenv -e .env.local -- tsx scripts/seed-corpus.ts",
+    "db:search-index": "dotenv -e .env.local -- tsx scripts/load-search-index.ts",
     "db:email-templates": "dotenv -e .env.local -- tsx scripts/push-email-templates.ts",
     "docs:generate": "concurrently -k -s first \"npm run dev\" \"wait-on http://127.0.0.1:3000 && npx tsx scripts/generate-docs.ts\"",
     "docs:record-rings": "tsx scripts/record-concordance.ts"

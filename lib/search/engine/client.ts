@@ -2,6 +2,8 @@ import { loadCorpusFile } from "@/lib/corpus/corpusStatic";
 import { loadNameStats, type NameStatsIndex } from "@/lib/corpus/nameStatsClient";
 import { prepareEngine } from "@/lib/search/engine/engine";
 import { rootSense } from "@/lib/search/engine/rootSenses";
+import { loadPartsFile } from "@/lib/search/parts/partsFile";
+import { loadTopicsFile } from "@/lib/search/topics/topicsFile";
 import type { SearchEngine } from "@/lib/search/engine/types";
 
 /** Give the page a turn: paint, then input, then the rest of the build. */
@@ -21,6 +23,16 @@ async function loadNames(): Promise<NameStatsIndex> {
     if (!response.ok) throw new Error(`Failed to load the name list: ${response.status}`);
     return response.json();
   }
+}
+
+/** Downloads the index of word parts and gives it to the engine. */
+export async function loadWordParts(engine: SearchEngine): Promise<void> {
+  engine.useParts(await loadPartsFile());
+}
+
+/** Downloads what each verse is about and gives it to the engine. */
+export async function loadTopics(engine: SearchEngine): Promise<void> {
+  engine.useTopics(await loadTopicsFile());
 }
 
 let ready: SearchEngine | null = null;

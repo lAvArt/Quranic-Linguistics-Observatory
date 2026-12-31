@@ -7,7 +7,7 @@ import { spacedRoot } from "@/components/search/readingLabel";
 import { tagLabelKey } from "@/components/search/results/FacetPanel";
 import { quranApi } from "@/lib/api/quranApi";
 import { surahDisplayName } from "@/lib/data/surahData";
-import { graphHref } from "@/lib/search/engine/url";
+import { graphHref, searchHref } from "@/lib/search/engine/url";
 import type { HitWord, ResultAyah } from "@/lib/search/engine/types";
 import styles from "@/components/search/search.module.css";
 
@@ -18,8 +18,9 @@ function AyahResultCard({ entry }: { entry: ResultAyah }) {
   const t = useTranslations("SearchPage.card");
   const tAll = useTranslations();
   const locale = useLocale();
-  const { sura, ayah, words, hits } = entry;
+  const { sura, ayah, words, hits, topics } = entry;
   const marked = new Set(hits.map((hit) => hit.position));
+  const marksAt = new Map(hits.map((hit) => [hit.position, hit.marks]));
   const reference = `${surahDisplayName(sura, locale)} ${sura}:${ayah}`;
   const lead = hits.find((hit) => hit.lead);
 
@@ -39,7 +40,7 @@ function AyahResultCard({ entry }: { entry: ResultAyah }) {
           const hit = marked.has(i + 1);
           return (
             <span key={i}>
-              {hit ? <mark>{word}</mark> : word}
+              {hit ? <mark>{markLetters(word, marksAt.get(i + 1))}</mark> : word}
               {i < words.length - 1 ? " " : ""}
             </span>
           );
@@ -58,6 +59,15 @@ function AyahResultCard({ entry }: { entry: ResultAyah }) {
         </ul>
       ) : null}
 
+      {topics?.length ? (
+        <ul className={styles.topics} aria-label={t("topics")} data-testid="card-topics">
+          {topics.map(({ english, arabic }) => {
+            const text = locale === "ar" ? arabic : english;
+            return <li key={text}><Link className={styles.topic} href={searchHref({ text, mode: "meaning" })} prefetch={false}>{text}</Link></li>;
+          })}
+        </ul>
+      ) : null}
+
       <div className={styles.actions}>
         <Link
           className={styles.action}
@@ -71,6 +81,18 @@ function AyahResultCard({ entry }: { entry: ResultAyah }) {
       </div>
     </article>
   );
+}
+
+/** The asked-for letters stand out from the rest of their word. */
+function markLetters(word: string, marks: HitWord["marks"]) {
+  if (!marks?.length) return word;
+  let at = 0;
+  const pieces = marks.flatMap(([start, end]) => {
+    const before = word.slice(at, start);
+    at = end;
+    return [before, <span key={start} className={styles.asked}>{word.slice(start, end)}</span>];
+  });
+  return <span className={styles.askedIn}>{pieces}{word.slice(at)}</span>;
 }
 
 // Loading more appends cards; the ones already there have nothing to redo.
