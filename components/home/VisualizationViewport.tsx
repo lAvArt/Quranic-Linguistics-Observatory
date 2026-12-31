@@ -34,7 +34,6 @@ function buildVizComponent<T>(loader: Parameters<typeof dynamic<T>>[0]) {
 const RadialSuraMap = buildVizComponent(() => import("@/components/visualisations/RadialSuraMap"));
 const RootNetworkGraph = buildVizComponent(() => import("@/components/visualisations/RootNetworkGraph"));
 const SurahDistributionGraph = buildVizComponent(() => import("@/components/visualisations/SurahDistributionGraph"));
-const ArcFlowDiagram = buildVizComponent(() => import("@/components/visualisations/ArcFlowDiagram"));
 const AyahDependencyGraph = buildVizComponent(() => import("@/components/visualisations/AyahDependencyGraph"));
 const RootFlowSankey = buildVizComponent(() => import("@/components/visualisations/RootFlowSankey"));
 const CorpusArchitectureMap = buildVizComponent(() => import("@/components/visualisations/CorpusArchitectureMap"));
@@ -162,22 +161,6 @@ export default function VisualizationViewport({
             onTokenHover={setHoverTokenId}
             focusedSura={focusedToken?.sura ?? null}
             focusedAyah={focusedToken?.ayah ?? null}
-            theme={theme}
-            lexicalColorMode={lexicalColorMode}
-          />
-        );
-      case "arc-flow":
-        return (
-          <ArcFlowDiagram
-            tokens={allTokens}
-            groupBy="root"
-            onTokenHover={setHoverTokenId}
-            onTokenFocus={setFocusedTokenId}
-            selectedSurahId={selectedSurahId}
-            selectedAyah={selectedAyahInSurah}
-            selectedRoot={selectedRootValue}
-            selectedLemma={selectedLemmaValue}
-            experienceLevel={experienceLevel}
             theme={theme}
             lexicalColorMode={lexicalColorMode}
           />

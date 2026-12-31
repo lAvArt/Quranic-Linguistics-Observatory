@@ -27,7 +27,7 @@ import {
   type ThemePreferenceState,
 } from "@/lib/theme/themePreferences";
 import { useSelectionState } from "@/lib/hooks/useSelectionState";
-import { isRenderableVizMode, useVizModeState } from "@/lib/hooks/useVizModeState";
+import { renderableVizMode, useVizModeState } from "@/lib/hooks/useVizModeState";
 import { useOnboardingState } from "@/lib/hooks/useOnboardingState";
 import { useSearchTracking } from "@/lib/hooks/useSearchTracking";
 import { getMissionByIntent, type MissionIntent } from "@/lib/config/missions";
@@ -258,7 +258,8 @@ export function useHomePageController(
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const saved = JSON.parse(stored);
-        if (isRenderableVizMode(saved.vizMode)) setVizMode(saved.vizMode);
+        const savedMode = renderableVizMode(saved.vizMode);
+        if (savedMode) setVizMode(savedMode);
         if (saved.experienceLevel === "beginner" || saved.experienceLevel === "advanced") {
           setExperienceLevel(saved.experienceLevel);
         }

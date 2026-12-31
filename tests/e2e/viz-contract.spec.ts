@@ -195,10 +195,10 @@ test("the picker shows all eight views as questions, and the arrows move through
 
 test("a view that is not listed still opens by link and shows as current", async ({ page }) => {
   await skipWelcome(page);
-  await page.goto("/en?viz=arc-flow&surah=2");
+  await page.goto("/en?viz=knowledge-graph");
   await page.getByTestId("viz-switcher-trigger").first().click();
   await expect(page.locator(".ui-viz-switcher-option")).toHaveCount(9);
-  await expect(page.getByTestId("viz-option-arc-flow")).toHaveAttribute("aria-current", "true");
+  await expect(page.getByTestId("viz-option-knowledge-graph")).toHaveAttribute("aria-current", "true");
 });
 
 test("a link with an impossible surah falls back, and a word brings its surah", async ({ page }) => {

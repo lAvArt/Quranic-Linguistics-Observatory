@@ -43,6 +43,17 @@ const nextConfig: NextConfig = {
         destination: "/:locale?viz=dependency-tree&surah=1&ayah=1",
         permanent: false,
       },
+      {
+        // Root arcs was retired; the surah's roots took its place.
+        source: "/:locale(ar|en)/viz/arc-flow",
+        destination: "/:locale?viz=root-network&surah=2",
+        permanent: false,
+      },
+      {
+        source: "/embed/arc-flow",
+        destination: "/embed/root-network",
+        permanent: false,
+      },
     ];
   },
   async headers() {

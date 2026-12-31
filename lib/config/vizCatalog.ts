@@ -30,9 +30,16 @@ export const VIZ_CATALOG = [
   { mode: "sankey-flow", group: "root", needs: "root", listed: true, colours: true },
   { mode: "collocation-network", group: "root", needs: "root", listed: true, colours: false },
   { mode: "concordance-rings", group: "root", needs: "root", listed: true, colours: false },
-  { mode: "arc-flow", group: "surah", needs: "surah", listed: false, colours: true },
   { mode: "knowledge-graph", group: "root", needs: "none", listed: false, colours: false },
 ] as const satisfies readonly VizCatalogEntry[];
+
+/**
+ * Views that were taken out. A link or stored state that still names one
+ * opens the view that took its place, with the same surah and root.
+ */
+export const RETIRED_VIEWS: Readonly<Record<string, VisualizationMode>> = {
+  "arc-flow": "root-network",
+};
 
 export type CatalogVizMode = (typeof VIZ_CATALOG)[number]["mode"];
 

@@ -3274,7 +3274,7 @@ body {
 }
 
 /* ============================================================================
-   Root Search Input Styles (shared by CorpusArchitecture & ArcFlow)
+   Root Search Input Styles (the structure map)
    ============================================================================ */
 .viz-root-search {
   display: flex;

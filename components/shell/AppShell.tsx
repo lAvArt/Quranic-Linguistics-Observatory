@@ -26,7 +26,7 @@ import {
 import { READER_MODE, SITE_NAV_EVENT, chartPlace, readingPlace, type SiteNavId } from "@/lib/config/siteNav";
 import { readLastPlaces, rememberChart } from "@/lib/hooks/useLastPlaces";
 import { useVizControl } from "@/lib/hooks/VizControlContext";
-import { isRenderableVizMode } from "@/lib/hooks/useVizModeState";
+import { renderableVizMode } from "@/lib/hooks/useVizModeState";
 import { useEdgeSwipe } from "@/lib/hooks/useEdgeSwipe";
 import type { CorpusOverviewData } from "@/lib/corpus/overviewData";
 import type { ThemePreferenceState } from "@/lib/theme/themePreferences";
@@ -181,7 +181,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     const calmEntry = isArrival && sp.get("entry") === "calm";
     // Only honour ?viz= when it names a real, renderable mode — an unknown
     // value must not steer navigation.
-    const viz = isRenderableVizMode(vizParam) ? vizParam : null;
+    const viz = renderableVizMode(vizParam);
     navigateToResult({
       id: "deeplink",
       kind: "ayah",

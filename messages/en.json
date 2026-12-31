@@ -818,10 +818,6 @@
             "name": "Where roots meet",
             "question": "Where do roots meet in one ayah?"
         },
-        "arc-flow": {
-            "name": "Root arcs",
-            "question": "Which roots share an ayah?"
-        },
         "knowledge-graph": {
             "name": "My roots",
             "question": "Which roots am I tracking?"
@@ -1104,49 +1100,6 @@
             "rootMost": ", more in {surah} than anywhere else ({count})",
             "sizeRoot": "Dot size = words from the root"
         },
-        "ArcFlow": {
-            "title": "Arc Flow Diagram",
-            "groups": "{count} groups - {linkCount} connections",
-            "byRoot": "By Root",
-            "byPOS": "By POS",
-            "byAyah": "By Ayah",
-            "groupedBy": "Grouped by: {value}",
-            "scope": "Scope: {value}",
-            "ayahContext": "Ayah context: {value}",
-            "zoom": "Zoom: {value}%",
-            "modeDescription": "Drag to pan. Scroll wheel or +/- to zoom.",
-            "linkedSelection": "Linked Selection",
-            "noSelection": "No linked selection yet. Pick a surah, ayah, root, or lemma.",
-            "rootLegend": "Bar length = frequency; color separates roots.",
-            "posLegend": "Bar length = frequency; color identifies POS.",
-            "contextLinks": "Context-linked links",
-            "activeNode": "Hovered or selected node",
-            "contextMatch": "Matches current selection",
-            "linksRoot": "Links connect roots that share a verse",
-            "linksPOS": "Links connect adjacent POS pairs",
-            "linksAyah": "Links connect ayahs through selected-context transitions",
-            "tokens": "tokens",
-            "posMapping": "N noun, V verb, ADJ adjective, PRON pronoun, P particle.",
-            "searchRoot": "Search Root",
-            "searchRootPlaceholder": "Type an Arabic root...",
-            "searchRootHint": "{count} roots in the current scope. Type to find and pin a root.",
-            "noRootFound": "No matching root found in the current scope.",
-            "Help": {
-                "title": "Arc Flow Diagram",
-                "description": "A ranked overview of frequent roots, POS tags, or ayahs in the current scope.",
-                "rootLabel": "By Root",
-                "rootText": "Each bar is a root. Longer bars mean higher frequency. Curves connect roots that share a verse.",
-                "posLabel": "By POS",
-                "posText": "Each bar is a POS category. Curves connect POS tags that appear next to each other inside ayahs.",
-                "ayahLabel": "By Ayah",
-                "ayahText": "Each bar is an ayah. Curves connect ayahs through shared selected context.",
-                "tipsLabel": "Tips",
-                "tipsText": "Switch mode in the sidebar, use root search in Root mode, and zoom in to reveal more items."
-            },
-            "posMeaning": "POS meaning",
-            "contextMatches": "Context matches",
-            "sharedVerses": "{count, plural, one {# shared verse} other {# shared verses}}"
-        },
         "RadialSura": {
             "title": "Radial Surah Map",
             "hubSize": "{ayahs, plural, one {# ayah} other {# ayahs}} · {words, plural, one {# word} other {# words}}",
@@ -1266,7 +1219,6 @@
             "chooseRoot": "Root",
             "noRoot": "Choose a root",
             "scopeQuran": "Whole Quran",
-            "scopeSurah": "In {surah}",
             "startTitle": "Choose a root to see its forms",
             "startBody": "The roots that occur most in {surah}. Each bar is one root, split into its forms and coloured by word type.",
             "loading": "Loading the roots…",
@@ -1786,20 +1738,6 @@
             },
             "purpose": "Read an ayah word by word and see which root each word comes from.",
             "claim": "Each word of an ayah: its root, type and form."
-        },
-        "arc-flow": {
-            "summary": "Bars rank the commonest roots; arcs join roots that occur in the same ayah.",
-            "legend": {
-                "token": "Bar: a root, longer the more it occurs",
-                "arc": "Share an ayah"
-            },
-            "hint": {
-                "hover": "Hover or tap an arc to see which pair it connects.",
-                "click": "Click a bar to lock its connections.",
-                "pan": "Drag to pan; scroll or pinch to zoom."
-            },
-            "purpose": "Find which roots appear together in the same ayah.",
-            "claim": "Which roots share an ayah."
         },
         "root-network": {
             "summary": "The commonest roots of a surah, each with its commonest forms around it.",

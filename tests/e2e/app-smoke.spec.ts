@@ -200,20 +200,6 @@ test.describe("app shell smoke", () => {
     await expect(page.locator(".cr-drawer-head")).toBeVisible();
   });
 
-  test("arc flow hides grouping controls for beginners and reveals them for advanced users", async ({ page }) => {
-    test.setTimeout(90000);
-    // Not in the picker, but its links must keep working.
-    await page.goto("/en?viz=arc-flow&surah=1");
-
-    await expect(page.getByTestId("arc-flow-control-card")).toBeVisible({ timeout: 60000 });
-    await expect(page.getByTestId("arc-flow-group-controls")).toHaveCount(0);
-    await expect(page.getByTestId("arc-flow-root-search")).toHaveCount(0);
-
-    await showAdvancedControls(page);
-    await expect(page.getByTestId("arc-flow-group-controls")).toBeVisible({ timeout: 60000 });
-    await expect(page.getByTestId("arc-flow-root-search")).toBeVisible({ timeout: 60000 });
-  });
-
   test("sankey flow hides root filtering for beginners and reveals it for advanced users", async ({ page }) => {
     test.setTimeout(90000);
     await page.goto(OBSERVATORY);

@@ -139,7 +139,7 @@ test.describe("phone controls", () => {
   test.use({ viewport: PHONE });
   for (const mode of [
     "corpus-architecture", "surah-distribution", "radial-sura", "root-network",
-    "sankey-flow", "collocation-network", "concordance-rings", "knowledge-graph", "arc-flow",
+    "sankey-flow", "collocation-network", "concordance-rings", "knowledge-graph",
   ]) {
     test(`${mode} fills the controls sheet`, async ({ page }) => {
       await page.goto(`/en?viz=${mode}&surah=2`);

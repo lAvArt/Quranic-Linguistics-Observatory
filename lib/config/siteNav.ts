@@ -1,7 +1,7 @@
 import type { IconName } from "@/components/ui/Icon";
 import { SURAH_NAMES } from "@/lib/data/surahData";
 import type { LastPlaces } from "@/lib/hooks/useLastPlaces";
-import { isRenderableVizMode } from "@/lib/hooks/useVizModeState";
+import { renderableVizMode } from "@/lib/hooks/useVizModeState";
 
 export type SiteNavId = "quran" | "search" | "explore" | "study" | "quiz";
 
@@ -27,7 +27,8 @@ export function readingPlace({ read }: LastPlaces): { surah: number; ayah?: numb
 }
 
 export function chartPlace({ chart }: LastPlaces) {
-  return chart && chart !== READER_MODE && isRenderableVizMode(chart) ? chart : FIRST_CHART;
+  const view = renderableVizMode(chart);
+  return view && view !== READER_MODE ? view : FIRST_CHART;
 }
 
 export function siteNavHref(id: SiteNavId, places: LastPlaces): string {

@@ -93,12 +93,7 @@ coloured. Recorded frame by frame from the live app — <a href="docs/CONCORDANC
 <!-- END:GRAPH -->
 <div align="center"><sub><b>Collocation Network</b> — roots that stand together, weighted by PMI</sub></div>
 </td>
-<td width="50%" valign="top">
-<!-- GRAPH:ARC_FLOW -->
-<img width="2560" height="1260" alt="Arc Flow Diagram" src="public/docs/images/arc-flow.png" />
-<!-- END:GRAPH -->
-<div align="center"><sub><b>Arc Flow</b> — linear ayah sequence with connecting arcs</sub></div>
-</td>
+<td width="50%" valign="top"></td>
 </tr>
 <tr>
 <td width="50%" valign="top">
