@@ -22,7 +22,10 @@ beforeEach(() => getUser.mockClear());
 describe("addresses without a language", () => {
   it.each([
     [{ "accept-language": "ar-SA", "x-vercel-ip-country": "DE" }, "/ar"],
-    [{ "accept-language": "en-US,en;q=0.9", "x-vercel-ip-country": "SA" }, "/en"],
+    [{ "accept-language": "en-US,en;q=0.9", "x-vercel-ip-country": "SA" }, "/ar"],
+    [{ "accept-language": "en-US,en;q=0.9", "x-vercel-ip-country": "US" }, "/en"],
+    [{ "accept-language": "en-US,en;q=0.9,ar;q=0.8", "x-vercel-ip-country": "US" }, "/ar"],
+    [{ "accept-language": "en-US", "x-vercel-ip-country": "SA", cookie: "qo_locale=en" }, "/en"],
     [{ "accept-language": "ar-SA", cookie: "qo_locale=en" }, "/en"],
     [{ "accept-language": "en", cookie: "qo_locale=pseudo" }, "/en"],
     [{}, "/ar"],
@@ -54,6 +57,11 @@ describe("addresses without a language", () => {
 });
 
 describe("addresses with a language", () => {
+  it("are not changed by where the reader is", async () => {
+    const res = await visit("/en/search?q=x", { "accept-language": "en-US", "x-vercel-ip-country": "SA" });
+    expect(res.headers.get("location")).toBeNull();
+  });
+
   it("are served as asked, whatever the browser prefers", async () => {
     const res = await visit("/en", { "accept-language": "ar", cookie: "qo_locale=ar" });
     expect(res.headers.get("location")).toBeNull();

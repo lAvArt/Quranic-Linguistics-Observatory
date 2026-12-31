@@ -36,9 +36,9 @@ async function search(page: Page, locale: string, query: string) {
 }
 
 test.describe("language", () => {
-  test("follows the browser, then the reader's own choice", async ({ browser, baseURL }) => {
-    const visit = async (locale: string, prepare?: (c: BrowserContext) => Promise<void>) => {
-      const context = await browser.newContext({ locale, baseURL });
+  test("follows the browser and the country, then the reader's own choice", async ({ browser, baseURL }) => {
+    const visit = async (locale: string, prepare?: (c: BrowserContext) => Promise<void>, country?: string) => {
+      const context = await browser.newContext({ locale, baseURL, extraHTTPHeaders: country ? { "x-vercel-ip-country": country } : undefined });
       await prepare?.(context);
       const page = await context.newPage();
       await page.goto("/");
@@ -50,10 +50,13 @@ test.describe("language", () => {
     expect(await visit("ar-SA")).toEqual({ path: "/ar", stored: [] });
     expect(await visit("en-GB")).toEqual({ path: "/en", stored: [] });
     expect(await visit("fr-FR")).toEqual({ path: "/ar", stored: [] });
+    expect(await visit("en-US", undefined, "SA")).toEqual({ path: "/ar", stored: [] });
+    expect(await visit("en-US", undefined, "US")).toEqual({ path: "/en", stored: [] });
     const cookie = (name: string, value: string) => (c: BrowserContext) =>
       c.addCookies([{ name, value, url: baseURL! }]);
     expect(await visit("ar-SA", cookie("qo_locale", "en"))).toEqual({ path: "/en", stored: ["qo_locale"] });
-    // A leftover from when location decided: ignored, and gone afterwards.
+    expect(await visit("en-US", cookie("qo_locale", "en"), "SA")).toEqual({ path: "/en", stored: ["qo_locale"] });
+    // A leftover from when a guess was stored: ignored, and gone afterwards.
     expect(await visit("ar-SA", cookie("NEXT_LOCALE", "en"))).toEqual({ path: "/ar", stored: [] });
   });
 

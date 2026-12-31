@@ -34,13 +34,13 @@ export async function proxy(request: NextRequest) {
   if (!hasLocalePrefix(pathname)) {
     const locale =
       parseLocaleChoice(request.cookies.get(LOCALE_CHOICE_COOKIE)?.value) ??
-      negotiateLocale(request.headers.get("accept-language"));
+      negotiateLocale(request.headers.get("accept-language"), request.headers.get("x-vercel-ip-country"));
     const url = request.nextUrl.clone();
     url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
     const redirect = NextResponse.redirect(url, 307);
     // The answer differs per reader, so no shared cache may keep it. No locale
     // cookie either: a guess that is stored becomes indistinguishable from a
-    // choice, and outlives the browser setting it was guessed from.
+    // choice, and outlives the browser setting or the place it was guessed from.
     redirect.headers.set("Vary", "Accept-Language, Cookie");
     redirect.headers.set("Cache-Control", "private, no-store");
     return expireLegacyLocale(request, redirect);
