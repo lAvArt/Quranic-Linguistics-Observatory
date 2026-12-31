@@ -190,9 +190,14 @@ async function visit(view: string, device: string, cpu: number): Promise<Row> {
     await page.waitForTimeout(3500);
     let at = Array.isArray(click) ? { x: box.x + click[0] * (box.h / 2), y: box.y + click[1] * (box.h / 2) } : null;
     if (!Array.isArray(click)) {
-      at = (await page.evaluate(`(() => { const all = [...document.querySelectorAll(${JSON.stringify(click)})].map((e) => e.getBoundingClientRect())
-        .filter((r) => Math.hypot(r.x + r.width / 2 - ${box.x}, r.y + r.height / 2 - ${box.y}) > 60 && Math.abs(r.x + r.width / 2 - ${box.x}) < ${box.w * 0.4} && Math.abs(r.y + r.height / 2 - ${box.y}) < ${box.h * 0.45});
-        const r = all[Math.floor(all.length / 3)]; return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`)) as { x: number; y: number } | null;
+      at = await page.evaluate(({ click, box }) => {
+        const all = [...document.querySelectorAll(click)].map((e) => e.getBoundingClientRect()).filter((r) => {
+          const x = r.x + r.width / 2 - box.x, y = r.y + r.height / 2 - box.y;
+          return Math.hypot(x, y) > 60 && Math.abs(x) < box.w * 0.4 && Math.abs(y) < box.h * 0.45;
+        });
+        const r = all[Math.floor(all.length / 3)];
+        return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+      }, { click, box });
     }
     if (at) {
       await page.evaluate("window.__p.events = []");
