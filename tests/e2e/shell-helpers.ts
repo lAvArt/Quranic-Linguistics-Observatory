@@ -20,6 +20,13 @@ export async function corpusReady(page: Page) {
   await page.waitForSelector('.status-bar-label[data-status="full"]', { state: "attached", timeout: 60_000 });
 }
 
+/** The view's options: colours, export, display settings and the view's own cards. Closed until asked for. */
+export async function openOptions(page: Page) {
+  const button = page.locator(".status-bar-options");
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await expect(page.locator("#viz-options")).toHaveAttribute("data-open", "true");
+}
+
 export const param = (page: Page, key: string) => new URL(page.url()).searchParams.get(key);
 
 export async function expectParams(page: Page, expected: Record<string, string | null>) {

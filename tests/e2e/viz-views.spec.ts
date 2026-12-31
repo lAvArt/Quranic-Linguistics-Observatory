@@ -223,8 +223,9 @@ test.describe("charts", () => {
           })
         );
         for (let i = 1; i < rows.length; i++) expect(rows[i] - rows[i - 1]).toBeGreaterThanOrEqual(20);
-        const toolbar = (await page.locator(".graph-toolbar-inner").boundingBox())!;
-        expect(rows.at(-1)!).toBeLessThan(toolbar.y);
+        // The legend lies along the foot of the picture.
+        const legend = (await page.locator(".viz-sidebar-stack .viz-legend").first().boundingBox())!;
+        expect(rows.at(-1)!).toBeLessThan(legend.y);
       }
     });
   }

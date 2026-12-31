@@ -52,11 +52,10 @@ const BOX = { x: 154, y: 244, size: 772 };
  * clips measure some of it (the rings' radius runs to the status bar).
  */
 const CHROME = [
-  ".graph-toolbar",
+  ".viz-sidebar-stack",
   ".status-bar",
   ".viz-intro-chip",
   ".drawer-edge-handle",
-  ".dock-left-handle",
   ".sm-centre-hint",
   ".cr-zoom-reset",
   ".mobile-viz-bar",
@@ -119,7 +118,7 @@ async function visibleSquare(page: Page): Promise<Box> {
   // No named functions inside evaluate: tsx wraps them in a __name() helper
   // that doesn't exist in the page.
   const a = await page.evaluate(() => {
-    const [dock, drawerRect, status, inner, bar] = [".viz-dock", ".context-drawer", ".status-bar", ".graph-toolbar-inner", ".graph-toolbar"].map((sel) => {
+    const [dock, drawerRect, status, inner, bar] = [".viz-dock", ".context-drawer", ".status-bar", ".viz-sidebar-stack .viz-legend", ".viz-sidebar-stack .viz-zoom-panel"].map((sel) => {
       const b = document.querySelector(sel)?.getBoundingClientRect();
       return b && b.width && b.height ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom } : null;
     });

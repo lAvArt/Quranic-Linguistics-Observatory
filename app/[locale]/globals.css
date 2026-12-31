@@ -2064,7 +2064,7 @@ body {
   position: fixed;
   /* Under the title row, over the middle of the free part of the view: the
      bottom edge belongs to the legend and the zoom. */
-  top: calc(var(--header-clearance, 64px) + 60px);
+  top: calc(var(--header-clearance, 64px) + 104px);
   left: var(--shell-middle, 50%);
   transform: translateX(-50%);
   z-index: 30;
@@ -2279,12 +2279,6 @@ body {
 
   .kg-info-word {
     font-size: 0.88rem;
-  }
-
-  .kg-view-switch {
-    top: auto;
-    bottom: 7.5rem;
-    left: 50%;
   }
 
   .kg-empty-card {
@@ -6180,4 +6174,14 @@ select:focus-visible {
   .fq-table th.fq-num,
   .fq-table td.fq-num { white-space: normal; }
   .fq-table .fq-tier-name { font-size: 12px; }
+}
+
+/* A phone's title row is taller and its foot is the tab bar: the switch
+   stands above the tabs there. */
+@media (max-width: 980px) {
+  .kg-view-switch {
+    top: auto;
+    bottom: 7.5rem;
+    left: 50%;
+  }
 }

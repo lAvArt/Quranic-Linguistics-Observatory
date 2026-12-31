@@ -6,6 +6,7 @@ import {
   chooseView,
   corpusReady,
   expectParams,
+  openOptions,
   param,
   skipWelcome,
 } from "./shell-helpers";
@@ -40,6 +41,7 @@ async function openDrawerTab(page: Page, tab: "explain" | "inspect" | "index") {
 }
 
 async function showAdvancedControls(page: Page) {
+  await openOptions(page);
   await page.getByTestId("display-settings-trigger").click();
   await page.getByTestId("display-experience-toggle").click();
   await expect(page.getByTestId("display-experience-toggle")).toHaveAttribute("aria-checked", "true");
@@ -205,6 +207,7 @@ test.describe("app shell smoke", () => {
     await page.goto(OBSERVATORY);
     await corpusReady(page);
     await chooseView(page, "sankey-flow");
+    await openOptions(page);
 
     await expect(page.getByTestId("sankey-control-card")).toBeVisible({ timeout: 60000 });
     await expect(page.getByTestId("sankey-root-filter")).toHaveCount(0);
@@ -259,6 +262,8 @@ test.describe("app shell smoke", () => {
     await selectPraise(page);
     const view = param(page, "viz");
     const inspect = await openDrawerTab(page, "inspect");
+    // The list of surahs is folded until asked for.
+    await inspect.getByTestId("inspector-surahs-toggle").click();
     const sort = inspect.getByTestId("inspector-root-sort");
     await sort.selectOption("order");
     await expect(sort).toHaveValue("order");
