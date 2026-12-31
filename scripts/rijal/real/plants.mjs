@@ -99,6 +99,27 @@ function ways(position, index) {
   for (let i = 0; i < n.length; i += 3) n.set(unit([n[i], n[i + 1], n[i + 2]]), i);
   return n;
 }
+/**
+ * Thin twigs for a tree seen from close by: every loose limb, and every leaf that is not at the wood, is tied
+ * to the nearest of what is tied already. So no leaf hangs in the air.
+ */
+function tie(bark, mids, touch = 0.035) {
+  const size = 0.12, cells = new Map(), at = (p) => p.map((v) => Math.floor(v / size)), P = [...bark.position], I = [...bark.index], point = (i) => [bark.position[i * 3], bark.position[i * 3 + 1], bark.position[i * 3 + 2]];
+  const add = (p) => { const k = at(p).join(), list = cells.get(k); if (list) list.push(p); else cells.set(k, [p]); };
+  const nearest = (p) => { const c = at(p); let best = null, far = Infinity; for (let r = 0; r < 14 && (r - 1) * size < far; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) { if (max(abs(i), abs(j), abs(k)) !== r) continue; for (const q of cells.get([c[0] + i, c[1] + j, c[2] + k].join()) ?? []) { const d = hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (d < far) { far = d; best = q; } } } return [best, far]; };
+  const strand = (from, to, wide) => { const d = unit(to.map((v, k) => v - from[k])), a = unit(cross(d, abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross(d, a), n = P.length / 3; for (const t of [0, 2.094, 4.189]) P.push(...from.map((v, k) => v + (a[k] * Math.cos(t) + b[k] * Math.sin(t)) * wide)); P.push(...to); I.push(n, n + 1, n + 3, n + 1, n + 2, n + 3, n + 2, n, n + 3); };
+  // The limbs, from the trunk on, each as points along its edges.
+  const g = groups(bark.index, bark.position.length / 3), limbs = Array.from({ length: g.count }, () => []);
+  for (let i = 0; i < bark.index.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const p = point(bark.index[i + a]), q = point(bark.index[i + b]), n = Math.ceil(hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / 0.03) || 1; for (let k = 0; k < n; k++) limbs[g.of[bark.index[i]]].push(p.map((v, c) => v + ((q[c] - v) * k) / n)); }
+  const long = (list) => { const s = [0, 1, 2].map((k) => { let a = Infinity, b = -Infinity; for (const p of list) { a = min(a, p[k]); b = max(b, p[k]); } return b - a; }); return hypot(...s); };
+  const left = limbs.filter((l) => l.length).map((l) => [long(l), l]).sort((a, b) => b[0] - a[0]).map(([, l]) => l);
+  let tied = 0;
+  left.shift().forEach(add);
+  for (const limb of left) { let from = null, to = null, far = Infinity; for (let i = 0; i < limb.length; i += max(1, Math.floor(limb.length / 24))) { const [q, d] = nearest(limb[i]); if (d < far) { far = d; from = q; to = limb[i]; } } if (far > 0.015 && from) { strand(from, to, min(0.016, 0.008 + far * 0.02)); tied++; } limb.forEach(add); }
+  const order = mids.map((p) => [nearest(p)[1], p]).sort((a, b) => a[0] - b[0]);
+  for (const [, p] of order) { const [q, d] = nearest(p); if (d > touch && q) { strand(q, p, min(0.012, 0.0065 + d * 0.02)); tied++; for (let k = 1; k < 4; k++) add(p.map((v, c) => q[c] + ((v - q[c]) * k) / 4)); } add(p); }
+  return { position: Float32Array.from(P), index: Uint32Array.from(I), tied };
+}
 /** Fewer faces, and first of all fewer twigs. */
 function thin(mesh, faces, twigs) {
   const g = groups(mesh.index, mesh.position.length / 3), box = Array.from({ length: g.count }, () => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
@@ -209,7 +230,9 @@ async function plant(name, prims, { size, lods, leaf = /leaves|twigs/, full = 0.
       const held = (m) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const q of near_.get(at([m[0] + i * room, m[1] + j * room, m[2] + k * room])) ?? []) if (hypot(m[0] - q[0], m[1] - q[1], m[2] - q[2]) < room) return true; return false; };
       const kept = some(leaves.filter((c) => held(c.mid)), count).map((c) => ({ ...c, grow: 1.12 }));
       leaves_(near, "hero", kept, frames, (c) => shade.at(c.mid));
-      solid(near, "hero.wood", { ...bark, normal: ways(bark.position, bark.index), shade: new Float32Array(bark.position.length / 3).map((_, i) => shade.at([0, 1, 2].map((c) => bark.position[i * 3 + c]))) });
+      const whole = tie(bark, kept.map((c) => c.mid));
+      solid(near, "hero.wood", { ...whole, normal: ways(whole.position, whole.index), shade: new Float32Array(whole.position.length / 3).map((_, i) => shade.at([0, 1, 2].map((c) => whole.position[i * 3 + c]))) });
+      told.push(`${whole.tied} twigs`);
       told.push(`hero ${kept.length} leaves + ${bark.index.length / 3}`);
     }
     console.log(name, told.join(" | "));
