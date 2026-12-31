@@ -108,7 +108,7 @@ export default function StatusBar({
       )}
 
       <div className="status-bar-row">
-        <VisualizationSwitcher currentMode={vizMode} onModeChange={onVizModeChange} />
+        <VisualizationSwitcher currentMode={vizMode} onModeChange={onVizModeChange} hasRoot={Boolean(selectedRoot)} />
         {isAboutASurah && (
           <label className="surah-picker">
             <span className="sr-only">{t("surahPicker")}</span>
@@ -132,6 +132,7 @@ export default function StatusBar({
           )}
           <button type="button" className="ui-icon-btn desktop-only" data-testid="viz-help" onClick={onOpenExplain} aria-label={tHelp("chipLabel")} title={tHelp("chipLabel")}>
             <Icon name="quiz" />
+            <span className="status-bar-btn-label" aria-hidden="true">{t("overlay.helpShort")}</span>
           </button>
           <button
             type="button"
@@ -142,6 +143,7 @@ export default function StatusBar({
             aria-label={isDetailsOpen ? tBar("hideTools") : tBar("showTools")}
           >
             <Icon name="details" />
+            <span className="status-bar-btn-label" aria-hidden="true">{t("overlay.detailsShort")}</span>
           </button>
           <button
             type="button"
@@ -154,6 +156,7 @@ export default function StatusBar({
             title={isControlsOpen ? t("overlay.hideOptions") : t("overlay.showOptions")}
           >
             <Icon name="sliders" />
+            <span className="status-bar-btn-label" aria-hidden="true">{t("overlay.optionsShort")}</span>
             <span className="status-bar-options-label" aria-hidden="true">{t("overlay.showOptions")}</span>
           </button>
         </div>

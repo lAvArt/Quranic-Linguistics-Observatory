@@ -10,17 +10,27 @@ import type { VisualizationMode } from "@/lib/schema/visualizationTypes";
 interface VisualizationSwitcherProps {
   currentMode: VisualizationMode;
   onModeChange: (mode: VisualizationMode) => void;
+  /** A root is chosen: the views about a root are the ones to suggest. */
+  hasRoot?: boolean;
 }
+
+/** The few views offered first; the rest wait under "All views". */
+const SUGGESTED: Record<"root" | "surah", VisualizationMode[]> = {
+  root: ["collocation-network", "sankey-flow", "corpus-architecture", "radial-sura"],
+  surah: ["radial-sura", "root-network", "dependency-tree", "corpus-architecture"],
+};
 
 
 /**
  * The view picker. It asks what the reader wants to see and lists the question
  * each view answers, with the view's name beneath for those who know it.
  */
-export default function VisualizationSwitcher({ currentMode, onModeChange }: VisualizationSwitcherProps) {
+export default function VisualizationSwitcher({ currentMode, onModeChange, hasRoot = false }: VisualizationSwitcherProps) {
   const t = useTranslations("VisualizationSwitcher");
   const tCatalog = useTranslations("VizCatalog");
   const [isExpanded, setIsExpanded] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const suggested = SUGGESTED[hasRoot ? "root" : "surah"].filter((mode) => mode !== currentMode).slice(0, 3);
   const dropdownId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -61,11 +71,12 @@ export default function VisualizationSwitcher({ currentMode, onModeChange }: Vis
   // Start the reader on the view they are in, so the arrows move from there.
   useEffect(() => {
     if (!isExpanded) return;
-    dropdownRef.current?.querySelector<HTMLElement>("[aria-current]")?.focus();
-  }, [isExpanded]);
+    (dropdownRef.current?.querySelector<HTMLElement>("[aria-current]") ?? dropdownRef.current?.querySelector<HTMLElement>(".ui-viz-switcher-option"))?.focus();
+  }, [isExpanded, showAll]);
 
   const close = () => {
     setIsExpanded(false);
+    setShowAll(false);
     triggerRef.current?.focus();
   };
 
@@ -73,6 +84,7 @@ export default function VisualizationSwitcher({ currentMode, onModeChange }: Vis
     (mode: VisualizationMode) => {
       onModeChange(mode);
       setIsExpanded(false);
+      setShowAll(false);
       triggerRef.current?.focus();
     },
     [onModeChange]
@@ -114,7 +126,22 @@ export default function VisualizationSwitcher({ currentMode, onModeChange }: Vis
         >
           <SheetHead sheetRef={dropdownRef} onClose={close} closeLabel={t("close")} />
           <p className="ui-viz-switcher-title" aria-hidden="true">{t("title")}</p>
-          {VIZ_GROUPS.map((group) => {
+          {!showAll && (
+            <div className="ui-viz-switcher-section" role="group" aria-label={t("suggested")}>
+              <strong className="ui-viz-switcher-section-head" aria-hidden="true">{t("suggested")}</strong>
+              {suggested.map((mode) => (
+                <button type="button" key={mode} className="ui-viz-switcher-option" data-mode={mode} data-testid={`viz-option-${mode}`} onClick={() => handleModeSelect(mode)}>
+                  <span className="ui-viz-switcher-question">{questionOf(mode)}</span>
+                  <span className="ui-viz-switcher-name">{nameOf(mode)}</span>
+                </button>
+              ))}
+              <button type="button" className="ui-viz-switcher-option ui-viz-switcher-all" data-testid="viz-all-views" aria-expanded={false} onClick={() => setShowAll(true)}>
+                <span className="ui-viz-switcher-question">{t("allViews")}</span>
+                <Icon name="chevron" size={16} />
+              </button>
+            </div>
+          )}
+          {showAll && VIZ_GROUPS.map((group) => {
             // An unlisted view is reached by a link; while open it still has
             // to appear, or the list would show the reader nowhere.
             const modes = listedViews(group).map((entry) => entry.mode);

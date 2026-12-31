@@ -46,9 +46,23 @@ export function useThread({ vizMode, selectedSurahId, selectedRoot, focusedToken
   const wholeAyah = parseAyahFocusId(focusedTokenId) !== null;
   const [pressed, setPressed] = useState<Pressed | null>(null);
   const seen = useRef({ focusKey, root: selectedRoot, surah: selectedSurahId });
+  // What changes while the link is being read was pressed by nobody.
+  const touched = useRef(false);
+  useEffect(() => {
+    const touch = () => {
+      touched.current = true;
+    };
+    document.addEventListener("pointerdown", touch, true);
+    document.addEventListener("keydown", touch, true);
+    return () => {
+      document.removeEventListener("pointerdown", touch, true);
+      document.removeEventListener("keydown", touch, true);
+    };
+  }, []);
   useEffect(() => {
     const was = seen.current;
     seen.current = { focusKey, root: selectedRoot, surah: selectedSurahId };
+    if (!touched.current) return;
     // A word brings its root along; the word is what was pressed.
     if (focusKey && focusKey !== was.focusKey) setPressed("focus");
     else if (selectedRoot && selectedRoot !== was.root) setPressed("root");
@@ -68,10 +82,10 @@ export function useThread({ vizMode, selectedSurahId, selectedRoot, focusedToken
     if (pressed === "focus" && focus) return focus;
     if (pressed === "root" && root) return root;
     if (pressed === "surah") return surah;
-    // Nothing pressed yet, or what was pressed has been let go.
-    const needs = vizCatalogEntry(vizMode)?.needs;
-    return root ?? focus ?? (needs === "surah" || needs === "ayah" ? surah : null);
-  }, [pressed, focusedToken, wholeAyah, focusedAyah, selectedRoot, selectedSurahId, vizMode]);
+    // Nothing pressed yet, or what was pressed has been let go: what the link
+    // names, else nothing, and the line says what the picture is.
+    return root ?? focus;
+  }, [pressed, focusedToken, wholeAyah, focusedAyah, selectedRoot, selectedSurahId]);
 
   const surahsOfRoot = useMemo(() => {
     const map = new Map<string, Set<number>>();
@@ -186,5 +200,7 @@ export function useThread({ vizMode, selectedSurahId, selectedRoot, focusedToken
     [trail.stops, locale, t, tCatalog],
   );
 
-  return { thing: thingLabel, steps, onStep, stops, index: trail.index, goTo, noteUrlWrite, noteArrival };
+  const invite = t(`invite.${vizMode}` as "invite.radial-sura");
+
+  return { thing: thingLabel, thingKind: thing?.kind ?? null, steps, onStep, invite, stops, index: trail.index, goTo, noteUrlWrite, noteArrival };
 }

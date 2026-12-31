@@ -1226,6 +1226,11 @@ html:has(.locale-shell[lang="ar"]) {
     pointer-events: auto;
   }
 
+  /* A view's card that is not a panel of its own (the rings') takes presses too. */
+  .viz-sidebar-stack .viz-option {
+    pointer-events: auto;
+  }
+
   /* A view's own controls show with its options, not before. */
   .viz-sidebar-stack[data-open="false"] .viz-option {
     display: none;
@@ -1611,6 +1616,17 @@ html:has(.locale-shell[lang="ar"]) {
   font-size: 13px;
 }
 
+.thread-invite {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-inline: 8px;
+  overflow: hidden;
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .thread-hint {
   flex: 1 1 auto;
   margin: 0;
@@ -1720,6 +1736,64 @@ html:has(.locale-shell[lang="ar"]) {
   }
 }
 
+/* The same steps in the details panel, under the ayahs. */
+.thread-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block: 12px;
+}
+
+.thread-panel-title {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.thread-panel .thread-step {
+  height: 32px;
+}
+
+/* Every button of the title row says what it is: a small word under the
+   sign, and beside it where there is room. */
+.status-bar-btn-label {
+  font: 500 10px/1 var(--font-sans), sans-serif;
+  white-space: nowrap;
+}
+
+.status-bar-sheets .ui-icon-btn:has(.status-bar-btn-label) {
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  min-width: 44px;
+  padding-inline: 4px;
+}
+
+@media (min-width: 1200px) {
+  .status-bar-sheets .ui-icon-btn:has(.status-bar-btn-label) {
+    flex-direction: row;
+    gap: 6px;
+    padding-inline: 10px 12px;
+  }
+
+  .status-bar-btn-label {
+    font-size: 13px;
+  }
+
+  .status-bar-options .status-bar-btn-label {
+    display: none;
+  }
+}
+
+.ui-viz-switcher-all {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-secondary);
+}
+
 /* The name of the pressed thing, on its way to the next picture. */
 .thread-ghost {
   position: fixed;
@@ -1745,6 +1819,16 @@ html:has(.locale-shell[lang="ar"]) {
     padding-inline: 0;
   }
 
+  /* The sentence gives its line to the steps once something is held. */
+  .thread-invite {
+    display: none;
+  }
+
+  .thread-hint {
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
   .thread-steps,
   .thread-trail {
     flex: 1 1 100%;
@@ -1768,6 +1852,11 @@ html:has(.locale-shell[lang="ar"]) {
     top: auto;
     bottom: calc(var(--bottom-bar-h) + 8px);
     padding: 2px 4px;
+  }
+
+  /* A guided first task has that place while it runs. */
+  [data-view="dependency-tree"]:has(.mission-checklist) .status-bar:not([data-state="failed"]):has(.thread-trail, .thread-steps) {
+    display: none;
   }
 
   [data-view="dependency-tree"] .status-bar:not([data-state="failed"]) > :not(.thread) {

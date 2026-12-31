@@ -8,7 +8,7 @@ import StatusBar from "@/components/shell/StatusBar";
 import JourneyRail from "@/components/shell/JourneyRail";
 import ContextDrawer from "@/components/shell/ContextDrawer";
 import ViewTools, { type VizControlsProps } from "@/components/shell/ViewTools";
-import ThreadBar from "@/components/shell/ThreadBar";
+import ThreadBar, { ThreadSteps } from "@/components/shell/ThreadBar";
 import { useThread } from "@/components/shell/useThread";
 import VisualizationViewport from "@/components/home/VisualizationViewport";
 import DisplaySettingsPanel from "@/components/ui/DisplaySettingsPanel";
@@ -29,6 +29,7 @@ import { READER_MODE, SITE_NAV_EVENT, chartPlace, readingPlace, type SiteNavId }
 import { readLastPlaces, rememberChart } from "@/lib/hooks/useLastPlaces";
 import { useVizControl } from "@/lib/hooks/VizControlContext";
 import { renderableVizMode } from "@/lib/hooks/useVizModeState";
+import { parseAyahFocusId } from "@/lib/viz/focusId";
 import { useEdgeSwipe } from "@/lib/hooks/useEdgeSwipe";
 import type { CorpusOverviewData } from "@/lib/corpus/overviewData";
 import type { ThemePreferenceState } from "@/lib/theme/themePreferences";
@@ -47,6 +48,7 @@ const OPEN_POPOVER_SELECTOR = '[role="dialog"], [role="menu"]';
 
 function AppShellContent({ initialCorpusData, initialThemePreference }: AppShellProps) {
   const t = useTranslations("Index");
+  const tThread = useTranslations("Thread");
   const locale = useLocale();
   // Flips true once the deep-link stage/apply chain below (searchParams ->
   // pendingDeepLink -> navigateToResult) has settled — either there was
@@ -223,7 +225,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     }, { keepPanels: !isArrival });
     // A calm first contact: on a phone both sheets stay closed; on a desktop
     // the details open only when the link names something to give them of.
-    if (calmEntry && !c.isMobileViewport && (root || lemma || token || ayah)) c.setIsSidebarOpen(true);
+    if (calmEntry && viz !== READER_MODE && !c.isMobileViewport && (root || lemma || token || ayah)) c.setIsSidebarOpen(true);
     setIsDeepLinkHydrated(true);
   };
   const applyParamsRef = useRef(applyParams);
@@ -417,6 +419,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
           setHoverTokenId={c.setHoverTokenId}
           setFocusedTokenId={c.handleGraphFocus}
           focusedToken={c.focusedToken}
+          focusedTokenId={c.focusedTokenId}
           setSelectedSurahId={c.selectSurah}
           handleRootSelect={c.handleRootSelect}
           handleSurahSelect={c.handleSurahSelect}
@@ -431,7 +434,16 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         onToggleOpen={() => c.setIsSidebarOpen(!c.isSidebarOpen)}
         allTokens={c.allTokens}
         vizMode={c.vizMode}
-        inspectorToken={c.inspectorTokenFinal}
+        nextSteps={
+          thread.steps.length > 0 && thread.thingKind !== "surah" ? (
+            <div className="thread-panel" role="group" aria-label={tThread("inPanel")}>
+              <p className="thread-panel-title">{tThread("inPanel")}</p>
+              <ThreadSteps steps={thread.steps} onStep={thread.onStep} idPrefix="inspector-step" />
+            </div>
+          ) : null
+        }
+        // The reader picks no word of its own for an ayah.
+        inspectorToken={c.vizMode === READER_MODE && !c.selectedRoot && parseAyahFocusId(c.focusedTokenId) ? null : c.inspectorTokenFinal}
         inspectorMode={c.inspectorModeFinal}
         selectedSurahId={c.selectedSurahId}
         explainRequestId={explainRequestId}
@@ -471,7 +483,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         isControlsOpen={optionsOpen}
         onToggleControls={vizControl.toggleLeftSidebar}
         thread={
-          <ThreadBar stops={thread.stops} index={thread.index} onGoTo={thread.goTo} thing={thread.thing} steps={thread.steps} onStep={thread.onStep} />
+          <ThreadBar stops={thread.stops} index={thread.index} onGoTo={thread.goTo} thing={thread.thing} steps={thread.steps} onStep={thread.onStep} invite={thread.invite} />
         }
       />
 

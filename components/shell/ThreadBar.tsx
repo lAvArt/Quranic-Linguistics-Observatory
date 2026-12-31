@@ -20,6 +20,31 @@ interface ThreadBarProps {
   steps: Step[];
   /** `from`: where the pressed button is, for when the picture itself was not pressed. */
   onStep: (step: Step, from: { x: number; y: number }) => void;
+  /** One plain sentence: what the picture shows and what to press. */
+  invite: string;
+}
+
+/** The steps as buttons; `idPrefix` keeps the test ids of two copies apart. */
+export function ThreadSteps({ steps, onStep, idPrefix = "thread-step" }: Pick<ThreadBarProps, "steps" | "onStep"> & { idPrefix?: string }) {
+  const t = useTranslations("Thread");
+  return (
+    <>
+      {steps.map((step) => (
+        <button
+          key={step.id}
+          type="button"
+          className="thread-step"
+          data-testid={`${idPrefix}-${step.id}`}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            onStep(step, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
+          }}
+        >
+          {t(`steps.${step.id}`)}
+        </button>
+      ))}
+    </>
+  );
 }
 
 /**
@@ -27,7 +52,7 @@ interface ThreadBarProps {
  * can take them next. One line under the view's name, always there, so the
  * picture does not move when it fills.
  */
-export default function ThreadBar({ stops, index, onGoTo, thing, steps, onStep }: ThreadBarProps) {
+export default function ThreadBar({ stops, index, onGoTo, thing, steps, onStep, invite }: ThreadBarProps) {
   const t = useTranslations("Thread");
   const here = useRef<HTMLLIElement>(null);
   // A long trail scrolls; the stop on screen stays in sight.
@@ -60,22 +85,20 @@ export default function ThreadBar({ stops, index, onGoTo, thing, steps, onStep }
           </ol>
         </nav>
       )}
+      {stops.length <= 1 && thing && steps.length > 0 && (
+        <p className="thread-invite" data-testid="thread-invite" title={invite}>
+          {invite}
+        </p>
+      )}
       {thing && steps.length > 0 ? (
         <div className="thread-steps" role="group" aria-label={t("nextFor", { thing })}>
           <span className="thread-thing" data-testid="thread-thing">
             {thing}
           </span>
-          {steps.map((step) => (
-            <button key={step.id} type="button" className="thread-step" data-testid={`thread-step-${step.id}`} onClick={(event) => {
-                const box = event.currentTarget.getBoundingClientRect();
-                onStep(step, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
-              }}>
-              {t(`steps.${step.id}`)}
-            </button>
-          ))}
+          <ThreadSteps steps={steps} onStep={onStep} />
         </div>
       ) : (
-        <p className="thread-hint">{t("hint")}</p>
+        stops.length <= 1 && <p className="thread-hint" data-testid="thread-invite">{invite}</p>
       )}
     </div>
   );

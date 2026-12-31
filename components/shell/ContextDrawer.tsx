@@ -18,6 +18,8 @@ interface ContextDrawerProps {
   allTokens: CorpusToken[];
   vizMode: VisualizationMode;
   inspectorToken: CorpusToken | null;
+  /** Where the chosen thing can take the reader next; shown under its ayahs. */
+  nextSteps?: React.ReactNode;
   inspectorMode: "hover" | "focus" | "idle";
   selectedSurahId: number;
   /** Bumped by the title row's question mark to request the Explain tab (mirrors the
@@ -45,6 +47,7 @@ export default function ContextDrawer({
   allTokens,
   vizMode,
   inspectorToken,
+  nextSteps,
   inspectorMode,
   selectedSurahId,
   explainRequestId,
@@ -181,6 +184,7 @@ export default function ContextDrawer({
           onSelectAyah={onSelectAyah}
           isCorpusLoading={isCorpusLoading}
           active={isOpen && activeTab === "inspect"}
+          nextSteps={nextSteps}
         />
       </div>
 

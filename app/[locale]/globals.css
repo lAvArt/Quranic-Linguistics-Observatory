@@ -6174,6 +6174,23 @@ select:focus-visible {
   .fq-table th.fq-num,
   .fq-table td.fq-num { white-space: normal; }
   .fq-table .fq-tier-name { font-size: 12px; }
+  .fq-gloss { overflow-wrap: anywhere; }
+  .fq-word { display: inline-block; min-inline-size: 2.75rem; line-height: 2; }
+}
+
+/* The most frequent words come first; the numbers about them are folded. */
+.fq-word { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.3em; }
+.fq-word:hover { color: var(--accent); }
+.fq-more { margin-block-end: 28px; }
+.fq-more > summary {
+  min-block-size: 2.75rem;
+  margin-block-end: 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* A phone's title row is taller and its foot is the tab bar: the switch
