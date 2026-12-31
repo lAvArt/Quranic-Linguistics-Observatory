@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   MAX_ROOTS,
   suggestRoots,
@@ -79,6 +79,8 @@ function Segmented<T extends string>({
 
 export default function ConcordanceControls(p: Props) {
   const t = useTranslations("Visualizations.ConcordanceRings");
+  // The glosses are English, so the Arabic interface goes without them.
+  const showGloss = useLocale() !== "ar";
   const [query, setQuery] = useState("");
   const suggestions = useMemo(
     () => (p.payload && query.trim() ? suggestRoots(p.payload, query, 6) : []),
@@ -96,7 +98,7 @@ export default function ConcordanceControls(p: Props) {
               <i className="cr-dot" style={{ background: `var(--viz-root-${i + 1})` }} aria-hidden="true" />
               <span className="cr-root" dir="rtl" lang="ar">{r.bare}</span>
               <span className="cr-meta">
-                {r.gloss ? <span dir="ltr">{r.gloss}</span> : null}
+                {showGloss && r.gloss ? <span dir="ltr">{r.gloss}</span> : null}
                 {/* "412×" counts words, not ayahs: say so to screen readers and on hover. */}
                 <span className="cr-count" title={t("occurrencesLabel", { n: r.count })}>
                   <span aria-hidden="true">{t("occurrences", { n: r.count })}</span>
@@ -138,7 +140,7 @@ export default function ConcordanceControls(p: Props) {
                       }}
                     >
                       <span className="cr-root" dir="rtl" lang="ar">{r.bare}</span>
-                      <span className="cr-meta" dir="ltr">{r.gloss ?? r.bw}</span>
+                      <span className="cr-meta" dir="ltr">{(showGloss && r.gloss) || r.bw}</span>
                       <span className="cr-count">{r.count}</span>
                     </button>
                   </li>
