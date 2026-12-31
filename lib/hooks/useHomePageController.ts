@@ -35,6 +35,7 @@ import type { VisualizationMode } from "@/lib/schema/visualizationTypes";
 import { SURAH_NAMES } from "@/lib/data/surahData";
 import { ayahFocusId, parseAyahFocusId } from "@/lib/viz/focusId";
 import type { Step } from "@/lib/thread/steps";
+import { READER_MODE } from "@/lib/config/siteNav";
 import type { SearchResultItem } from "@/lib/search/searchTypes";
 
 const STORAGE_KEY = "quran-corpus-viz-state";
@@ -701,12 +702,15 @@ export function useHomePageController(
       const hasSelection = Boolean(sel.root || sel.lemma || sel.tokenId || sel.ayah);
       // Calm entry (home → graph first contact) leaves the panels to AppShell.
       // `keepPanels` is for Back and Forward, which restore a selection too.
-      if (!keepPanels && !isMobileViewport && hasSelection && !result.actionTarget.calmEntry) {
+      // The reader opens no panel by itself, unless a word itself was named.
+      const readsText = (visualizationMode ?? vizMode) === READER_MODE && !sel.tokenId;
+      if (!keepPanels && !isMobileViewport && hasSelection && !readsText && !result.actionTarget.calmEntry) {
         setIsSidebarOpen(true);
       }
       if (firstRunState === "mission-active") handleMissionTaskComplete("search");
     },
     [
+      vizMode,
       selectedSurahId,
       setVizMode,
       setSelectedSurahId,

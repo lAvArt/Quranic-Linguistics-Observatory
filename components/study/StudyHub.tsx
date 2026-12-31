@@ -20,6 +20,8 @@ type StudyPanel = "overview" | "roots" | "account";
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 const WEEK_MS = DAY_MS * 7;
+/** The word a new reader is offered first: common, and its meaning is known to all. */
+const FIRST_ROOT = "رحم";
 
 export default function StudyHub({ showBackLink = false, title }: StudyHubProps) {
   const locale = useLocale();
@@ -105,6 +107,18 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
   const completionPercent = stats.total > 0 ? Math.round((stats.learned / stats.total) * 100) : 0;
   const nextRoot = learningRoots[0] ?? trackedRoots[0] ?? null;
   const recentRoots = trackedRoots.slice(0, 3).map((root) => root.root);
+  // Nothing to count yet shows as nothing, not as a row of zeros.
+  const hasRoots = trackedRoots.length > 0;
+  const hasQuiz = quizProgress.completedSessions > 0;
+  const hasHistory = hasRoots || hasQuiz || Boolean(recentExploration);
+  const metrics = [
+    { label: t("statsTotal"), value: stats.total, text: formatNumber(stats.total, locale) },
+    { label: t("statsLearning"), value: stats.learning, text: formatNumber(stats.learning, locale) },
+    { label: t("statsLearned"), value: stats.learned, text: formatNumber(stats.learned, locale) },
+    { label: t("completionRate"), value: completionPercent, text: formatPercent(completionPercent, locale) },
+    { label: t("quizSessionsCompleted"), value: quizProgress.completedSessions, text: formatNumber(quizProgress.completedSessions, locale) },
+    { label: t("quizAccuracy"), value: quizProgress.averageAccuracy, text: formatPercent(quizProgress.averageAccuracy, locale) },
+  ].filter((metric) => metric.value > 0);
 
   // Guests get the full study surface backed by the local (IndexedDB)
   // knowledge store — the same one the graphs' "Track this root" writes to.
@@ -113,7 +127,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
     return (
       <main className="ui-page-shell ui-page-shell-centered ui-theme-scope">
         <div className="ui-panel ui-page-panel ui-page-panel-wide">
-          <h1 className="ui-title">{title ?? t("title")}</h1>
+          <h1 className="ui-title">{title ?? t("pageTitle")}</h1>
           <p className="study-loading">{t("loading")}</p>
         </div>
       </main>
@@ -144,11 +158,32 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
     { key: "account", label: t("dataAndAccount"), count: null },
   ];
 
+  const dataActions = (
+    <div className="study-tool-actions study-tool-actions-panel">
+      <button type="button" className="ui-btn ui-btn-ghost" onClick={() => void exportKnowledge()}>
+        {t("exportData")}
+      </button>
+      <button type="button" className="ui-btn ui-btn-ghost" onClick={() => importRef.current?.click()}>
+        {t("importData")}
+      </button>
+      {user ? (
+        <button type="button" className="ui-btn ui-btn-danger" onClick={() => void signOut().then(() => router.push("/"))}>
+          {tAuth("signOut")}
+        </button>
+      ) : (
+        <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/auth/login")}>
+          {tAuth("signIn")}
+        </button>
+      )}
+      <input ref={importRef} type="file" accept=".json" hidden onChange={handleImport} />
+    </div>
+  );
+
   return (
     <AppWorkspaceShell
       kicker={t("studyKicker")}
-      title={title ?? t("title")}
-      description={user ? "" : t("guestMode")}
+      title={title ?? t("pageTitle")}
+      description={t("pageLead")}
       panelWidth="wide"
       backgroundVariant="study"
       status={
@@ -159,62 +194,6 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
         ) : undefined
       }
     >
-      {!user ? (
-        <div className="migration-banner ui-card-muted" data-testid="study-guest-banner">
-          <div>
-            <strong>{t("guestBannerTitle")}</strong>
-            <p>{t("guestBannerBody")}</p>
-          </div>
-          <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/auth/login")}>
-            {tAuth("signIn")}
-          </button>
-        </div>
-      ) : null}
-
-      {user ? (
-        <section className="ui-card ui-section-card study-identity-card study-identity-hero" data-testid="profile-identity-card">
-          <div className="study-identity-row">
-            <span className="study-identity-avatar" aria-hidden="true">
-              {avatarUrl ? (
-                /* remote avatar hosts (Google) aren't in next/image's allowlist */
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatarUrl} alt="" referrerPolicy="no-referrer" />
-              ) : (
-                identityInitials
-              )}
-            </span>
-            <div className="study-identity-fields">
-              <label className="ui-field">
-                <span>{t("displayNameLabel")}</span>
-                <div className="study-identity-name-row">
-                  <input
-                    type="text"
-                    className="ui-input"
-                    value={displayNameDraft}
-                    placeholder={t("displayNamePlaceholder")}
-                    maxLength={60}
-                    onChange={(event) => setDisplayNameDraft(event.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="ui-btn ui-btn-primary"
-                    disabled={savingProfile || displayNameDraft.trim() === currentDisplayName}
-                    onClick={() => void handleSaveDisplayName()}
-                  >
-                    {savingProfile ? t("savingProfile") : t("saveProfile")}
-                  </button>
-                </div>
-              </label>
-              <p className="study-identity-meta">
-                {user.email}
-                {profileSavedFlash ? <span className="study-identity-saved"> · {t("profileSaved")}</span> : null}
-              </p>
-              <p className="study-identity-hint">{t("avatarHint")}</p>
-            </div>
-          </div>
-        </section>
-      ) : null}
-
       {pendingMigration ? (
         <div className="migration-banner ui-card-muted">
           <div>
@@ -232,6 +211,23 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
         </div>
       ) : null}
 
+      {!hasRoots ? (
+        <section className="ui-card ui-section-card study-start" data-testid="study-start">
+          <h2>{t("startTitle")}</h2>
+          <p className="study-start-word" lang="ar" dir="rtl">{FIRST_ROOT}</p>
+          <p>{t("startBody")}</p>
+          <div className="study-start-actions">
+            <button type="button" className="ui-btn ui-btn-primary" data-testid="study-start-quiz" onClick={() => router.push(`/quiz?root=${encodeURIComponent(FIRST_ROOT)}`)}>
+              {t("startQuiz")}
+            </button>
+            <button type="button" className="ui-btn ui-btn-ghost" onClick={() => router.push(`/search?q=${encodeURIComponent(`root:${FIRST_ROOT}`)}`)}>
+              {t("startSee")}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {hasHistory ? (<>
       <nav className="study-panel-switcher section-spacer" aria-label={t("title")}>
         {panelTabs.map((panel) => (
           <button
@@ -242,131 +238,79 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
             aria-pressed={activePanel === panel.key}
           >
             <span>{panel.label}</span>
-            {panel.count !== null ? <small>{formatNumber(panel.count, locale)}</small> : null}
+            {panel.count ? <small>{formatNumber(panel.count, locale)}</small> : null}
           </button>
         ))}
       </nav>
 
       {activePanel === "overview" ? (
         <section className="study-panel-page section-spacer">
-          <section className="ui-card ui-section-card study-summary-card">
-            <div className="ui-card-head">
-              <div className="study-head-copy">
-                <h2>{t("studySummary")}</h2>
-                <p>{t("snapshotDescription")}</p>
-              </div>
-            </div>
-
-            <div className="study-summary-strip">
-              <article className="study-metric">
-                <span>{t("statsTotal")}</span>
-                <strong>{formatNumber(stats.total, locale)}</strong>
-              </article>
-              <article className="study-metric">
-                <span>{t("statsLearning")}</span>
-                <strong>{formatNumber(stats.learning, locale)}</strong>
-              </article>
-              <article className="study-metric">
-                <span>{t("statsLearned")}</span>
-                <strong>{formatNumber(stats.learned, locale)}</strong>
-              </article>
-              <article className="study-metric">
-                <span>{t("completionRate")}</span>
-                <strong>{completionPercent}%</strong>
-              </article>
-              <article className="study-metric">
-                <span>{t("quizSessionsCompleted")}</span>
-                <strong>{formatNumber(quizProgress.completedSessions, locale)}</strong>
-              </article>
-              <article className="study-metric">
-                <span>{t("quizAccuracy")}</span>
-                <strong>{quizProgress.averageAccuracy}%</strong>
-              </article>
-            </div>
-
-            <div className="study-chip-row">
-              <span className="study-chip">{t("notesSaved")}: {formatNumber(notesCount, locale)}</span>
-              <span className="study-chip">{t("reviewedThisWeek")}: {formatNumber(reviewedThisWeek, locale)}</span>
-              <span className="study-chip">
-                {t("lastQuizLabel")}: {quizProgress.lastCompletedAt ? formatRelativeTime(quizProgress.lastCompletedAt, locale) : t("noQuizActivity")}
-              </span>
-              {recentRoots.length > 0 ? recentRoots.map((root) => (
-                <span key={root} className="study-root-pill" lang="ar" dir="rtl">{root}</span>
-              )) : null}
-            </div>
-          </section>
-
           <section className="ui-grid-two-wide">
+            {nextRoot || recentExploration ? (
             <section className="ui-card ui-section-card study-continue-card">
               <div className="ui-card-head">
                 <div className="study-head-copy">
-                  <h2>{t("reviewNext")}</h2>
-                  <p>{t("reviewNextHint")}</p>
+                  <h2>{nextRoot ? t("reviewNext") : t("resumeExploration")}</h2>
+                  <p>{nextRoot ? t("reviewNextHint") : t("resumeDescription")}</p>
                 </div>
               </div>
 
               <div className="study-continue-grid">
+                {nextRoot ? (
                 <article className="study-panel-block">
                   <span className="study-section-kicker">{t("nextReview")}</span>
-                  {nextRoot ? (
-                    <>
-                      <div className="study-next-head">
-                        <strong className="study-root-value" lang="ar" dir="rtl">{nextRoot.root}</strong>
-                        <span className={`ui-state-pill ${nextRoot.state === "learned" ? "ui-state-pill-success" : "ui-state-pill-warning"}`}>
-                          {nextRoot.state === "learned" ? t("learned") : t("learning")}
-                        </span>
-                      </div>
-                      <p className="study-muted-copy">{nextRoot.notes.trim() || t("notesPrompt")}</p>
-                      <div className="study-chip-row">
-                        <span className="study-chip">{t("lastReviewedLabel")}: {formatRelativeTime(nextRoot.lastReviewedAt, locale)}</span>
-                        <span className="study-chip">{nextRoot.notes.trim() ? t("notesReady") : t("notesMissing")}</span>
-                      </div>
-                      <div className="ui-card-actions">
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn-primary"
-                          onClick={() => void handleToggleRootState(nextRoot.root, nextRoot.state)}
-                        >
-                          {nextRoot.state === "learned" ? t("markLearning") : t("markLearned")}
-                        </button>
-                        <button type="button" className="ui-btn ui-btn-ghost" onClick={() => beginEditingRoot(nextRoot.root, nextRoot.notes)}>
-                          {t("editNotes")}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="ui-empty-copy">{t("reviewNextEmpty")}</p>
-                  )}
+                  <div className="study-next-head">
+                    <strong className="study-root-value" lang="ar" dir="rtl">{nextRoot.root}</strong>
+                    <span className={`ui-state-pill ${nextRoot.state === "learned" ? "ui-state-pill-success" : "ui-state-pill-warning"}`}>
+                      {nextRoot.state === "learned" ? t("learned") : t("learning")}
+                    </span>
+                  </div>
+                  <p className="study-muted-copy">{nextRoot.notes.trim() || t("notesPrompt")}</p>
+                  <div className="study-chip-row">
+                    <span className="study-chip">{t("lastReviewedLabel")}: {formatRelativeTime(nextRoot.lastReviewedAt, locale)}</span>
+                    <span className="study-chip">{nextRoot.notes.trim() ? t("notesReady") : t("notesMissing")}</span>
+                  </div>
+                  <div className="ui-card-actions">
+                    <button
+                      type="button"
+                      className="ui-btn ui-btn-primary"
+                      onClick={() => void handleToggleRootState(nextRoot.root, nextRoot.state)}
+                    >
+                      {nextRoot.state === "learned" ? t("markLearning") : t("markLearned")}
+                    </button>
+                    <button type="button" className="ui-btn ui-btn-ghost" onClick={() => beginEditingRoot(nextRoot.root, nextRoot.notes)}>
+                      {t("editNotes")}
+                    </button>
+                  </div>
                 </article>
+                ) : null}
 
+                {recentExploration ? (
                 <article className="study-panel-block">
                   <span className="study-section-kicker">{t("resumeExploration")}</span>
-                  {recentExploration ? (
-                    <>
-                      <div className="study-detail-row">
-                        <span>{t("lastView")}</span>
-                        <strong>
-                          {recentExploration.lastVisualizationMode}
-                          {recentExploration.lastSurahId ? ` ${t("inSurah", { surahId: recentExploration.lastSurahId })}` : ""}
-                        </strong>
-                      </div>
-                      <div className="study-detail-row">
-                        <span>{t("rootLabel")}</span>
-                        <strong>{recentExploration.lastRoot || t("noRecentRoot")}</strong>
-                      </div>
-                      <div className="ui-card-actions">
-                        <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/?viz=radial-sura")}>
-                          {t("resumeInExplore")}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="ui-empty-copy">{t("resumeEmpty")}</p>
-                  )}
+                  <div className="study-detail-row">
+                    <span>{t("lastView")}</span>
+                    <strong>
+                      {recentExploration.lastVisualizationMode}
+                      {recentExploration.lastSurahId ? ` ${t("inSurah", { surahId: recentExploration.lastSurahId })}` : ""}
+                    </strong>
+                  </div>
+                  <div className="study-detail-row">
+                    <span>{t("rootLabel")}</span>
+                    <strong>{recentExploration.lastRoot || t("noRecentRoot")}</strong>
+                  </div>
+                  <div className="ui-card-actions">
+                    <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/?viz=radial-sura")}>
+                      {t("resumeInExplore")}
+                    </button>
+                  </div>
                 </article>
+                ) : null}
               </div>
             </section>
+            ) : null}
 
+            {hasRoots || hasQuiz ? (
             <section className="ui-card ui-section-card study-continue-card">
               <div className="ui-card-head">
                 <div className="study-head-copy">
@@ -375,6 +319,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
                 </div>
               </div>
 
+              {hasQuiz ? (<>
               <div className="study-summary-strip study-summary-strip-compact">
                 <article className="study-metric">
                   <span>{t("dailySessionsLabel")}</span>
@@ -392,13 +337,48 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
                   {t("lastSessionTypeLabel")}: {quizProgress.lastSessionType ? t(`quizSessionTypes.${quizProgress.lastSessionType}`) : t("noneYet")}
                 </span>
               </div>
+              </>) : null}
               <div className="ui-card-actions">
                 <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/quiz")}>
                   {t("goToQuiz")}
                 </button>
               </div>
             </section>
+            ) : null}
           </section>
+
+          {stats.total > 0 || hasQuiz ? (
+            <section className="ui-card ui-section-card study-summary-card">
+              <div className="ui-card-head">
+                <div className="study-head-copy">
+                  <h2>{t("studySummary")}</h2>
+                  <p>{t("snapshotDescription")}</p>
+                </div>
+              </div>
+
+              {metrics.length ? (
+                <div className="study-summary-strip">
+                  {metrics.map((metric) => (
+                    <article key={metric.label} className="study-metric">
+                      <span>{metric.label}</span>
+                      <strong>{metric.text}</strong>
+                    </article>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="study-chip-row">
+                {notesCount ? <span className="study-chip">{t("notesSaved")}: {formatNumber(notesCount, locale)}</span> : null}
+                {reviewedThisWeek ? <span className="study-chip">{t("reviewedThisWeek")}: {formatNumber(reviewedThisWeek, locale)}</span> : null}
+                {quizProgress.lastCompletedAt ? (
+                  <span className="study-chip">{t("lastQuizLabel")}: {formatRelativeTime(quizProgress.lastCompletedAt, locale)}</span>
+                ) : null}
+                {recentRoots.length > 0 ? recentRoots.map((root) => (
+                  <span key={root} className="study-root-pill" lang="ar" dir="rtl">{root}</span>
+                )) : null}
+              </div>
+            </section>
+          ) : null}
         </section>
       ) : null}
 
@@ -521,6 +501,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
               </div>
 
               <div className="study-panel-block">
+                {hasQuiz ? (
                 <div className="study-summary-strip study-summary-strip-compact">
                   <article className="study-metric">
                     <span>{t("quizSessionsCompleted")}</span>
@@ -531,6 +512,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
                     <strong>{quizProgress.averageAccuracy}%</strong>
                   </article>
                 </div>
+                ) : null}
                 <div className="ui-card-actions">
                   <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/quiz")}>
                     {t("goToQuiz")}
@@ -547,31 +529,124 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
                 </div>
               </div>
 
-              <div className="study-tool-actions study-tool-actions-panel">
-                <button type="button" className="ui-btn ui-btn-ghost" onClick={() => void exportKnowledge()}>
-                  {t("exportData")}
-                </button>
-                <button type="button" className="ui-btn ui-btn-ghost" onClick={() => importRef.current?.click()}>
-                  {t("importData")}
-                </button>
-                {user ? (
-                  <button type="button" className="ui-btn ui-btn-danger" onClick={() => void signOut().then(() => router.push("/"))}>
-                    {tAuth("signOut")}
-                  </button>
-                ) : (
-                  <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/auth/login")}>
-                    {tAuth("signIn")}
-                  </button>
-                )}
-                <input ref={importRef} type="file" accept=".json" hidden onChange={handleImport} />
-              </div>
+              {dataActions}
             </section>
           </section>
         </section>
       ) : null}
 
+      </>) : (
+        <details className="ui-card ui-section-card study-more" data-testid="study-more">
+          <summary>{t("moreTitle")}</summary>
+          <p>{t("moreBody")}</p>
+          {dataActions}
+        </details>
+      )}
+
+      {user ? (
+        <section className="ui-card ui-section-card study-identity-card study-identity-hero" data-testid="profile-identity-card">
+          <div className="study-identity-row">
+            <span className="study-identity-avatar" aria-hidden="true">
+              {avatarUrl ? (
+                /* remote avatar hosts (Google) aren't in next/image's allowlist */
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarUrl} alt="" referrerPolicy="no-referrer" />
+              ) : (
+                identityInitials
+              )}
+            </span>
+            <div className="study-identity-fields">
+              <label className="ui-field">
+                <span>{t("displayNameLabel")}</span>
+                <div className="study-identity-name-row">
+                  <input
+                    type="text"
+                    className="ui-input"
+                    value={displayNameDraft}
+                    placeholder={t("displayNamePlaceholder")}
+                    maxLength={60}
+                    onChange={(event) => setDisplayNameDraft(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn-primary"
+                    disabled={savingProfile || displayNameDraft.trim() === currentDisplayName}
+                    onClick={() => void handleSaveDisplayName()}
+                  >
+                    {savingProfile ? t("savingProfile") : t("saveProfile")}
+                  </button>
+                </div>
+              </label>
+              <p className="study-identity-meta">
+                {user.email}
+                {profileSavedFlash ? <span className="study-identity-saved"> · {t("profileSaved")}</span> : null}
+              </p>
+              <p className="study-identity-hint">{t("avatarHint")}</p>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {!user ? (
+        <div className="migration-banner ui-card-muted" data-testid="study-guest-banner">
+          <div>
+            <strong>{t("guestBannerTitle")}</strong>
+            <p>{t("guestBannerBody")}</p>
+          </div>
+          <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/auth/login")}>
+            {tAuth("signIn")}
+          </button>
+        </div>
+      ) : null}
+
       <style jsx>{`
+        .study-start {
+          display: grid;
+          justify-items: center;
+          gap: 0.6rem;
+          text-align: center;
+        }
+
+        .study-start h2,
+        .study-start p,
+        .study-more p {
+          margin: 0;
+        }
+
+        .study-start .study-start-word {
+          font-family: var(--font-arabic, serif);
+          font-size: 2.6rem;
+          line-height: 1.4;
+        }
+
+        .study-start-actions {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 0.6rem;
+          margin-top: 0.4rem;
+        }
+
+        .study-start-actions :global(.ui-btn) {
+          min-height: 2.75rem;
+        }
+
+        .study-more {
+          margin-top: 1rem;
+        }
+
+        .study-more summary {
+          min-height: 2rem;
+          cursor: pointer;
+          font-weight: 600;
+        }
+
+        .study-more p {
+          color: var(--ink-muted);
+        }
+
         .study-identity-card {
+          margin-top: 1rem;
           margin-bottom: 1rem;
         }
 
@@ -740,7 +815,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
         }
 
         .study-summary-strip {
-          grid-template-columns: repeat(6, minmax(0, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
           margin-bottom: 0.9rem;
         }
 
@@ -961,14 +1036,12 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
         }
 
         @media (max-width: 1100px) {
-          .study-summary-strip,
           .study-continue-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
 
         @media (max-width: 720px) {
-          .study-summary-strip,
           .study-continue-grid {
             grid-template-columns: 1fr;
           }
@@ -1022,6 +1095,10 @@ function sortTrackedRoots(roots: TrackedRoot[]) {
 
 function formatNumber(value: number, locale: string) {
   return new Intl.NumberFormat(locale).format(value);
+}
+
+function formatPercent(value: number, locale: string) {
+  return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
 }
 
 function formatAbsoluteDate(timestamp: number, locale: string) {

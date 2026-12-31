@@ -376,6 +376,7 @@ async function run(): Promise<void> {
         await glideToAndClick(page, ".rn-node >> nth=1", 450);
     }
     await sleep(2000);
+    await page.getByTestId("inspector-more-toggle").first().click().catch(() => {});
     const track = page.locator(".mi-btn-track").first();
     if (await track.count()) {
         await caption(page, copy.cap.track);

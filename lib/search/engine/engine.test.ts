@@ -305,6 +305,17 @@ describe("filters and paging", () => {
     expect(engine.suggest(text).every((item) => item.count > 0)).toBe(true);
   });
 
+  it("offers only the kinds of search that find something", () => {
+    const kinds = engine.kindsWithHits("رحمة");
+    expect(kinds).toContain("word");
+    expect(kinds).not.toContain("name");
+    for (const mode of kinds) expect(engine.search({ text: "رحمة", mode }).total, mode).toBeGreaterThan(0);
+    expect(engine.kindsWithHits("موسى")).toContain("name");
+    // A verse number is the same search however it is read.
+    expect(engine.kindsWithHits("2:255")).toEqual([]);
+    expect(engine.kindsWithHits("زقزقزق")).toEqual([]);
+  });
+
   it("says what the other modes would find", () => {
     expect(engine.search({ text: "رحمة", mode: "meaning" })).toMatchObject({ miss: "no-meaning", elsewhere: 115 });
     expect(engine.search({ text: "mercy", mode: "word" })).toMatchObject({ miss: "nothing", elsewhere: 339 });

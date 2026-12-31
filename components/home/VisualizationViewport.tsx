@@ -7,7 +7,7 @@ import { VizErrorBoundary } from "@/components/ErrorBoundary";
 import VizDataTable from "@/components/viz/VizDataTable";
 import type { ConcordanceSelection } from "@/lib/corpus/concordanceClient";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
-import { ayahFocusId } from "@/lib/viz/focusId";
+import { ayahFocusId, parseAyahFocusId } from "@/lib/viz/focusId";
 import { buildVizTable, hasVizTable, type Collocates, type TableAction } from "@/lib/viz/tableModel";
 import { useVisibleArea } from "@/lib/viz/useVisibleArea";
 import type { ExperienceLevel } from "@/lib/schema/experience";
@@ -53,6 +53,8 @@ interface VisualizationViewportProps {
   /** The globally focused token — the structure map lights its occurrence
    *  wire from this, wherever the ayah was picked. */
   focusedToken: CorpusToken | null;
+  /** `S:A:W` for a word, `S:A:0` for a whole ayah. */
+  focusedTokenId?: string | null;
   selectedRoot: string | null;
   selectedRootValue: string | null;
   selectedLemmaValue: string | null;
@@ -79,6 +81,7 @@ export default function VisualizationViewport({
   selectedSurahId,
   selectedAyahInSurah,
   focusedToken,
+  focusedTokenId,
   selectedRoot,
   selectedRootValue,
   selectedLemmaValue,
@@ -175,7 +178,9 @@ export default function VisualizationViewport({
             onTokenFocus={setFocusedTokenId}
             onSurahChange={setSelectedSurahId}
             onAyahShown={setShownAyah}
-            focusedTokenId={focusedToken?.id ?? null}
+            // A whole ayah stands for no particular word: none is pressed.
+            focusedTokenId={parseAyahFocusId(focusedTokenId) ? null : focusedToken?.id ?? null}
+            opensAsText
             highlightRoot={selectedRoot}
             theme={theme}
             lexicalColorMode={lexicalColorMode}

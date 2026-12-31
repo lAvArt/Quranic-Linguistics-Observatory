@@ -3,13 +3,14 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import SuggestionRow from "@/components/search/SuggestionRow";
-import { SEARCH_MODES } from "@/lib/search/engine/url";
 import type { SearchEngine, SearchMode, SearchQuery } from "@/lib/search/engine/types";
 import styles from "@/components/search/search.module.css";
 
 interface SearchBoxProps {
   text: string;
   mode: SearchMode;
+  /** The kinds to offer: none until something has been found. */
+  kinds: readonly SearchMode[];
   engine: SearchEngine | null;
   onType: (text: string) => void;
   onMode: (mode: SearchMode) => void;
@@ -18,7 +19,7 @@ interface SearchBoxProps {
 
 const LIST_ID = "search-suggestions";
 
-export default function SearchBox({ text, mode, engine, onType, onMode, onPick }: SearchBoxProps) {
+export default function SearchBox({ text, mode, kinds, engine, onType, onMode, onPick }: SearchBoxProps) {
   const t = useTranslations("SearchPage");
   const tGlobal = useTranslations("GlobalSearch");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -123,20 +124,24 @@ export default function SearchBox({ text, mode, engine, onType, onMode, onPick }
           </button>
         ) : null}
       </div>
-      <div className={styles.modes} role="group" aria-label={t("modesLabel")}>
-        {SEARCH_MODES.map((name) => (
+      {kinds.length ? (
+      <div className={styles.modes} role="group" aria-label={t("modesLabel")} data-testid="search-modes">
+        {kinds.map((name) => (
           <button
             key={name}
             type="button"
             className={styles.chip}
             aria-pressed={mode === name}
+            title={t(`modeHints.${name}`)}
             data-testid={`search-mode-${name}`}
             onClick={() => onMode(name)}
           >
             {t(`modes.${name}`)}
           </button>
         ))}
+        {mode === "all" ? null : <p className={styles.modeHint}>{t(`modeHints.${mode}`)}</p>}
       </div>
+      ) : null}
       {/* Under the modes, not over them: they are what a reader reaches for next. */}
       <div id={LIST_ID} className={styles.suggestions} role="listbox" aria-label={t("suggestions")} hidden={!shown}>
         {suggestions.map((item, index) => (

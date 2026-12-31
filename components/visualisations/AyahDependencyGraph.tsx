@@ -9,13 +9,16 @@ import SurahPicker from "@/components/reader/SurahPicker";
 import SurahReader from "@/components/reader/SurahReader";
 import readerStyles from "@/components/reader/reader.module.css";
 import { useAyahFacts } from "@/components/reader/useAyahFacts";
+import { Icon } from "@/components/reader/icons";
 import VizHelpNotes from "@/components/ui/VizHelpNotes";
+import { Link } from "@/i18n/navigation";
 import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
 import { posTagKey } from "@/lib/corpus/posLabel";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { useVizControl } from "@/lib/hooks/VizControlContext";
 import type { CorpusToken, PartOfSpeech } from "@/lib/schema/types";
+import { searchHref } from "@/lib/search/engine/url";
 import { getNodeColor } from "@/lib/schema/visualizationTypes";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
 import { wordSizeFor } from "@/lib/viz/ayahWords";
@@ -27,8 +30,10 @@ interface AyahDependencyGraphProps {
   tokens: CorpusToken[];
   selectedSurahId: number;
   selectedAyah?: number | null;
-  /** The word the inspector shows, wherever it was picked. */
+  /** The word the reader picked, here or elsewhere. Null for a whole ayah. */
   focusedTokenId?: string | null;
+  /** A wide screen starts on the running text, and a press on an ayah opens its words. */
+  opensAsText?: boolean;
   highlightRoot?: string | null;
   onTokenHover: (tokenId: string | null) => void;
   onTokenFocus: (tokenId: string) => void;
@@ -50,14 +55,16 @@ const LABELLED_FROM = 52;
 const FOOT_PX = 78;
 const GLOSS_PX = 20;
 const BAR_PX = 60;
+const LEAD_PX = 30;
 
 /**
  * The Quran to read, and the words of each ayah with their root, type and lemma.
  *
- * A phone shows the surah as running text, as a Quran app does, and a tapped
- * word opens its details. A wider screen sets one ayah as a line of the mushaf
- * would be, as large as the canvas allows, with each word's facts written under
- * it, and offers the same running text.
+ * Every screen opens on the surah as running text, as a Quran app does, with
+ * nothing chosen. On a phone a tapped word opens its details. A wider screen
+ * answers a press on an ayah with its words, set as a line of the mushaf would
+ * be, each with its facts under it; a press on a word selects it. An embed
+ * starts on the words.
  *
  * The mode is still called `dependency-tree` in URLs and saved state, but it
  * draws no tree: the corpus holds no syntax, and the links once shown here were
@@ -68,6 +75,7 @@ export default function AyahDependencyGraph({
   selectedSurahId,
   selectedAyah,
   focusedTokenId = null,
+  opensAsText = false,
   highlightRoot = null,
   onTokenHover,
   onTokenFocus,
@@ -83,10 +91,22 @@ export default function AyahDependencyGraph({
   const wrapperRef = useRef<HTMLElement>(null);
   const portalTarget = usePortalTarget("viz-sidebar-portal");
   const area = useVisibleArea(wrapperRef);
-  const { isMobileViewport: isPhone, isRightSidebarOpen } = useVizControl();
-  const [wideView, setWideView] = useState<ReaderView>("words");
+  const { isMobileViewport: isPhone, isRightSidebarOpen, setRightSidebarOpen } = useVizControl();
+  const [wideView, setWideView] = useState<ReaderView>(opensAsText && !focusedTokenId ? "text" : "words");
+  // A word picked elsewhere (search, the details panel, a link naming it) is
+  // shown among its words; another surah opens as its text.
+  const [seen, setSeen] = useState({ surah: selectedSurahId, word: focusedTokenId });
+  if (seen.surah !== selectedSurahId || seen.word !== focusedTokenId) {
+    setSeen({ surah: selectedSurahId, word: focusedTokenId });
+    if (focusedTokenId && focusedTokenId !== seen.word) setWideView("words");
+    else if (opensAsText && seen.surah !== selectedSurahId) setWideView("text");
+  }
   const view = isPhone ? "text" : wideView;
   const [isPicking, setIsPicking] = useState(false);
+  const [escapedToText, setEscapedToText] = useState(false);
+  const listRef = useRef<HTMLOListElement>(null);
+  /** The words were just opened by a press: put the keyboard among them. */
+  const enterWords = useRef(false);
   const [hoveredRoot, setHoveredRoot] = useState<string | null>(null);
   const [textSize, setTextSize] = useState(() => readTextSize(isPhone ? PHONE_TEXT : DESKTOP_TEXT));
 
@@ -119,10 +139,10 @@ export default function AyahDependencyGraph({
       wordSizeFor(
         words.map((token) => token.text),
         area.width - 32,
-        area.height - BAR_PX - 24,
+        area.height - BAR_PX - (opensAsText ? LEAD_PX : 0) - 24,
         FOOT_PX + (locale === "en" ? GLOSS_PX : 0)
       ),
-    [area.height, area.width, locale, words]
+    [area.height, area.width, locale, opensAsText, words]
   );
   const labelled = wordPx >= LABELLED_FROM;
 
@@ -145,6 +165,51 @@ export default function AyahDependencyGraph({
     },
     [onTokenFocus]
   );
+
+  const pressAyah = useCallback(
+    (next: number) => {
+      enterWords.current = true;
+      setWideView("words");
+      goToAyah(next);
+    },
+    [goToAyah]
+  );
+
+  const changeView = (next: ReaderView) => {
+    setEscapedToText(false);
+    setWideView(next);
+  };
+
+  useEffect(() => {
+    if (view !== "words" || !enterWords.current || !listRef.current) return;
+    enterWords.current = false;
+    listRef.current.focus({ preventScroll: true });
+  }, [view, ayah]);
+
+  // Escape steps from an ayah's words back to the text. A picked word is let go
+  // of first, by the shell; this takes the next press.
+  const closesOnEscape = opensAsText && !isPhone && view === "words" && !focusedTokenId && !isPicking;
+  useEffect(() => {
+    if (!closesOnEscape) return;
+    // Some popovers close before the key reaches the listener below.
+    let popoverWasOpen = false;
+    const look = (event: KeyboardEvent) => {
+      if (event.key === "Escape") popoverWasOpen = document.querySelector('[role="dialog"], [role="menu"]') !== null;
+    };
+    const back = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || popoverWasOpen) return;
+      if ((event.target as Element | null)?.closest?.('input, select, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+      setEscapedToText(true);
+      setWideView("text");
+    };
+    window.addEventListener("keydown", look, true);
+    document.addEventListener("keydown", back);
+    return () => {
+      window.removeEventListener("keydown", look, true);
+      document.removeEventListener("keydown", back);
+    };
+  }, [closesOnEscape]);
 
   const pickPlace = ({ surah, ayah: picked }: { surah: number; ayah: number | null }) => {
     setIsPicking(false);
@@ -180,13 +245,19 @@ export default function AyahDependencyGraph({
     return getNodeColor(token.pos);
   };
 
+  const picked = opensAsText && view === "words" && !isPhone ? words.find((token) => token.id === focusedTokenId) : undefined;
+  const pickedRootCount = useMemo(
+    () => (picked?.root ? tokens.reduce((count, token) => count + (token.root === picked.root ? 1 : 0), 0) : 0),
+    [picked?.root, tokens]
+  );
+
   // Arriving at a word far down a long ayah must bring it into view.
   useEffect(() => {
     if (!focusedTokenId || view !== "words") return;
     wrapperRef.current
       ?.querySelector(`[data-token-id="${CSS.escape(focusedTokenId)}"]`)
       ?.scrollIntoView({ block: "nearest" });
-  }, [focusedTokenId, view, words]);
+  }, [focusedTokenId, view, words, wordPx]);
 
   const sidebar = (
     <div className="viz-left-stack ayah-words-controls" dir={locale === "ar" ? "rtl" : "ltr"}>
@@ -210,7 +281,7 @@ export default function AyahDependencyGraph({
 
       <VizHelpNotes content={{
           title: t("Help.title"),
-          description: view === "text" ? t("Reader.hint") : t("Help.description"),
+          description: view === "words" ? t("Help.description") : t(opensAsText && !isPhone ? "Reader.pressAyah" : "Reader.hint"),
           sections: [
             { label: t("Help.cardLabel"), text: t("Help.cardText") },
             { label: t("Help.stepLabel"), text: t("Help.stepText") },
@@ -242,12 +313,18 @@ export default function AyahDependencyGraph({
           ayahCount={ayahCount}
           wordCount={view === "words" ? words.length : null}
           view={view}
-          onViewChange={isPhone ? undefined : setWideView}
+          onViewChange={isPhone ? undefined : changeView}
           onPickSurah={onSurahChange && (() => setIsPicking(true))}
           onAyah={goToAyah}
           textSize={textSize}
           onTextSize={changeTextSize}
         />
+
+        {opensAsText && !isPhone && isReady && (
+          <p className={readerStyles.lead} data-testid="reader-lead">
+            {t(view === "text" ? "Reader.pressAyah" : "Reader.pressWord")}
+          </p>
+        )}
 
         {!isReady ? (
           <p className="ayah-words-empty">{t("noTokens", { surah: surahName })}</p>
@@ -266,6 +343,8 @@ export default function AyahDependencyGraph({
             onVisibleAyah={setVisibleAyah}
             onRead={goToAyah}
             onWord={openWord}
+            onAyah={opensAsText && !isPhone ? pressAyah : undefined}
+            focusOnArrival={escapedToText}
             onSurahChange={onSurahChange && ((surah) => pickPlace({ surah, ayah: null }))}
           />
         ) : (
@@ -273,6 +352,9 @@ export default function AyahDependencyGraph({
           // last one was scrolled to.
           <div key={ayahKey} className="ayah-words-scroll">
             <ol
+              ref={listRef}
+              tabIndex={-1}
+              aria-label={t("Reader.wordsLabel", { ayah })}
               className={`ayah-words-list${labelled ? " is-labelled" : ""}`}
               dir="rtl"
               data-testid="ayah-words"
@@ -299,7 +381,11 @@ export default function AyahDependencyGraph({
                         setHoveredRoot(null);
                         onTokenHover(null);
                       }}
-                      onClick={() => onTokenFocus(token.id)}
+                      onClick={() => {
+                        onTokenFocus(token.id);
+                        // The details are the answer to this press; they never open by themselves.
+                        if (opensAsText && !isPhone) setRightSidebarOpen(true);
+                      }}
                     >
                       <span className="ayah-word-text" lang="ar">
                         {token.text}
@@ -336,6 +422,19 @@ export default function AyahDependencyGraph({
                 );
               })}
             </ol>
+          </div>
+        )}
+
+        {picked && (
+          <div className={readerStyles.foot}>
+            <Link
+              className={readerStyles.control}
+              data-testid="reader-all-of-word"
+              href={searchHref(picked.root ? { text: picked.root, mode: "root" } : { text: picked.text, mode: "word" })}
+            >
+              <Icon name="search" />
+              {picked.root ? t("Reader.allOfRoot", { root: picked.root, count: pickedRootCount }) : t("Reader.allOfWord")}
+            </Link>
           </div>
         )}
       </div>
@@ -397,6 +496,14 @@ export default function AyahDependencyGraph({
         .ayah-word[aria-pressed="true"] {
           background: color-mix(in srgb, var(--selection) 12%, transparent);
           box-shadow: inset 0 0 0 1.5px var(--selection);
+        }
+        .ayah-words-list:focus {
+          outline: none;
+        }
+        .ayah-words-list:focus-visible {
+          outline: 2px solid var(--selection);
+          outline-offset: 4px;
+          border-radius: 14px;
         }
         .ayah-word:focus-visible {
           outline: 2px solid var(--selection);

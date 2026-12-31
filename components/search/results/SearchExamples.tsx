@@ -37,6 +37,15 @@ export default function SearchExamples({ onGo }: { onGo: (query: SearchQuery) =>
           );
         })}
       </div>
+      {/* The two boards, for picking instead of typing. */}
+      <div className={styles.chipRow}>
+        <button type="button" className={styles.textButton} data-testid="search-browse-letters" onClick={() => onGo({ text: "", mode: "letter" })}>
+          {t("browseLetters")}
+        </button>
+        <button type="button" className={styles.textButton} data-testid="search-browse-parts" onClick={() => onGo({ text: "", mode: "part" })}>
+          {t("browseParts")}
+        </button>
+      </div>
     </section>
   );
 }
