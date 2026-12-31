@@ -13,7 +13,7 @@ const INLAND = /^(MAKKA|MADINA|BAYTMAQDIS|GHARNATA|RAMLA|QAYRAWAN|HAMADHAN|DIMAS
 /** What stands over water, and what stands in it. */
 const OVER = /bridge|boats|wheel/, GROWN = /^(tree\d|palm)$/, GROUND = /^tell/;
 /** The part of its box that a piece fills, to each side. */
-export const FOOT: Record<string, [number, number]> = { wall: [0.5, 0.12], gate: [0.5, 0.2], porch: [0.5, 0.12], hall: [0.48, 0.33], enclosure: [0.5, 0.34] };
+export const FOOT: Record<string, [number, number]> = { wall: [0.5, 0.12], gate: [0.5, 0.2], porch: [0.5, 0.12], hall: [0.48, 0.33], enclosure: [0.5, 0.34], umayyad: [0.5, 0.33], towered: [0.52, 0.35], mosque: [0.5, 0.5] };
 
 /** Half the side of the wide picture, and its cells. */
 export const FAR = 1400, FPX = 512;

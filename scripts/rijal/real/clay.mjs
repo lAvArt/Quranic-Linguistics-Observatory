@@ -30,6 +30,8 @@ export const arch = (c, y0, w, h, a, b, { side = false, flat = false } = {}) => 
   const near = side ? [a, y0, c - w / 2, b, y0 + h, c + w / 2] : [c - w / 2, y0, a, c + w / 2, y0 + h, b];
   return { near, at: (x, y, z) => { const u = (side ? z : x) - c, d = side ? x : z, p = front(u, y - y0), q = abs(d - (a + b) / 2) - (b - a) / 2; return hypot(max(p, 0), max(q, 0)) + min(max(p, q), 0); } };
 };
+/** A round arch: straight from `foot` to `spring`, then half a circle as wide as the way. */
+export const bow = (c, foot, spring, w, a, b, { side = false } = {}) => ({ near: side ? [a, foot, c - w / 2, b, spring + w / 2, c + w / 2] : [c - w / 2, foot, a, c + w / 2, spring + w / 2, b], at: (x, y, z) => { const u = (side ? z : x) - c, d = side ? x : z, p = y < spring ? max(abs(u) - w / 2, foot - y) : hypot(u, y - spring) - w / 2, q = abs(d - (a + b) / 2) - (b - a) / 2; return hypot(max(p, 0), max(q, 0)) + min(max(p, q), 0); } });
 /** A wall that leans in as it rises. */
 export const slope = (x0, z0, x1, z1, y0, y1, lean, r = 0.08) => ({ near: [x0, y0, z0, x1, y1, z1], at: (x, y, z) => { const i = lean * (y - y0); return boxed(x, y, z, [x0 + i + r, y0 - 1, z0 + i + r, x1 - i - r, y1 - r, z1 - i - r]) - r; } });
 
@@ -83,7 +85,7 @@ export class Clay {
 
 const WAYS = Array.from({ length: 40 }, (_, i) => { const y = (i + 0.5) / 40, a = i * 2.39996, f = sqrt(1 - y * y); return [Math.cos(a) * f, Math.sin(a) * f, y]; });
 /** How open a place on the skin is: 1 under the whole sky, less in corners and openings. */
-export function open(clay, p, n, far = 5) {
+export function open(clay, p, n, far = clay.far ?? 5) {
   const t = abs(n[1]) < 0.9 ? [n[2], 0, -n[0]] : [1, 0, 0], l = hypot(...t), T = t.map((v) => v / l), B = [n[1] * T[2] - n[2] * T[1], n[2] * T[0] - n[0] * T[2], n[0] * T[1] - n[1] * T[0]];
   let sum = 0, all = 0;
   for (const w of WAYS) {
@@ -98,9 +100,9 @@ export function open(clay, p, n, far = 5) {
 }
 
 /** Fewer faces. Corners that turn sharply are parted; the rest lean to their larger faces, so flat walls stay flat. */
-export function fewer(clay, skin, faces) {
+export function fewer(clay, skin, faces, whole = clay) {
   const n = skin.position.length / 3, P = skin.position, extra = new Float32Array(n * 2);
-  if (!skin.extra) { for (let i = 0; i < n; i++) { const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], w = clay.way(...p); extra[i * 2] = open(clay, p, w); let bulge = 0; for (const s of [0.14, 0.3]) bulge += (s + clay.at(...p.map((v, k) => v - w[k] * s))) / s; extra[i * 2 + 1] = min(1, max(0, bulge * 1.1)); } skin.extra = extra; }
+  if (!skin.extra) { for (let i = 0; i < n; i++) { const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], w = clay.way(...p); extra[i * 2] = open(whole, p, w); let bulge = 0; for (const s of [0.14, 0.3]) bulge += (s + clay.at(...p.map((v, k) => v - w[k] * s))) / s; extra[i * 2 + 1] = min(1, max(0, bulge * 1.1)); } skin.extra = extra; }
   const [index] = MeshoptSimplifier.simplifyWithAttributes(skin.index, P, 3, skin.extra, 2, [0.02, 0.006], null, faces * 3, 1, ["Prune"]);
   const F = index.length / 3, face = new Float32Array(F * 3), about = new Map();
   for (let f = 0; f < F; f++) { const [a, b, c] = [index[f * 3], index[f * 3 + 1], index[f * 3 + 2]], u = [0, 1, 2].map((k) => P[b * 3 + k] - P[a * 3 + k]), v = [0, 1, 2].map((k) => P[c * 3 + k] - P[a * 3 + k]); face.set([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], f * 3); for (const i of [a, b, c]) { if (!about.has(i)) about.set(i, []); about.get(i).push(f); } }

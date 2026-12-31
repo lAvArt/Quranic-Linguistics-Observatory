@@ -31,6 +31,21 @@ function fromKit(kit: Kit, piece: string): THREE.BufferGeometry | null {
   return shape;
 }
 
+/** Great buildings that were modelled from what is recorded of them, each in a file of its own. */
+const GREAT = new Set(["mosque", "mosque-first", "enclosure", "temple", "umayyad", "hall", "palace", "dome-green", "dome-plain", "esplanade", "rock", "aqsa", "aisles", "yard", "towered", "spiral", "minaret3", "minaret4", "minaretr", "pharos", "porch", "porch-marble", "mosque-stone"]);
+/** The plan has one piece for things that were not alike in every town. Which of them stood here is in cities.json. */
+function kinds(piece: string, place: string, year: number): string[] {
+  switch (piece) {
+    case "enclosure": return [/^MADINA/.test(place) ? "mosque-first" : /^(DIMASHQ|ISKANDARIYYA)/.test(place) ? "temple" : piece];
+    case "porch": return [/^MAKKA/.test(place) && year >= 169 ? "porch-marble" : /^MADINA/.test(place) ? "mosque-stone" : piece];
+    // A green dome is told of in Baghdad and in Wasit, a dome in Marw and over the chamber in al-Madina; of other palaces no dome is.
+    case "palace": return /^(BAGHDAD|WASIT)/.test(place) ? [piece, "dome-green"] : /^(MARW_|MADINA)/.test(place) ? [piece, "dome-plain"] : [piece];
+    // The round towers of its wall are those of Samarra; at Harran only a mosque with a large court is.
+    case "towered": return [/^HARRAN/.test(place) ? "mosque" : piece];
+    default: return [piece];
+  }
+}
+
 /** Where a roof is free, in metres of the house as it was modelled: x, height, z. */
 const ROOFS: Record<string, [number, number, number][]> = {
   house1: [[-3, 5.45, 2], [0, 5.45, 2.1], [3, 5.45, 2], [2.5, 7.65, -2]],
@@ -56,7 +71,7 @@ export class Built {
   /** Roofs of houses, in metres, for the name pins. */
   readonly roofs: [number, number, number][] = [];
   private readonly made: THREE.BufferGeometry[] = [];
-  constructor(plan: Plan, ground: Ground, private readonly kit: Kit) {
+  constructor(plan: Plan, ground: Ground, private readonly kit: Kit, place = "", year = 0) {
     const spot = new THREE.Vector3(), quat = new THREE.Quaternion(), size = new THREE.Vector3(), turn = new THREE.Euler(), tint = new THREE.Color();
     plan.parts.forEach((part, i) => {
       if (/^(tree\d|palm)$/.test(part.piece)) return;
@@ -66,14 +81,22 @@ export class Built {
       // Boats and wheels are at the water, the piers of a bridge in it, and what stands on a rock in the sea keeps its height.
       const at = /boats/.test(part.piece) ? ground.level - 0.1 : /wheel/.test(part.piece) ? ground.level - 0.7 : /bridge/.test(part.piece) ? ground.level - 1.6 : lift > 0.001 || /tell/.test(part.piece) ? Math.max(-0.4, ground.height(x, z)) : null;
       const y = at !== null ? at + (/bridge|boats|wheel/.test(part.piece) ? 0 : lift * METRES) : Math.min(ground.height(x, z), ground.height(x + reach, z), ground.height(x - reach, z), ground.height(x, z + reach), ground.height(x, z - reach)) - 0.12 + lift * METRES;
-      const list = this.where.get(part.piece) ?? [], luck = hash(i * 7 + 3, Math.round(x * 13 + z)), house = /^house/.test(part.piece);
+      const luck = hash(i * 7 + 3, Math.round(x * 13 + z)), house = /^house/.test(part.piece);
       // The houses are only a pattern: some are low, some high, each quarter in its own way, and no two of one clay.
       const tall = house ? 0.82 + 0.3 * hash(i + 11, 5) + 0.34 * Math.max(0, layered(x / 46 + 3, z / 46, 2) - 0.36) * (part.piece === "house4" ? 0.4 : 1.4) : 1;
       if (house) { sy *= tall; const t = TONES[Math.floor(hash(i + 5, 23) * TONES.length)], k = 0.93 + hash(i + 2, 41) * 0.14; tint.setRGB(tint.r * t[0] * k, tint.g * t[1] * k, tint.b * t[2] * k); }
-      list.push({ x, y, z, turn: turn.y, size: [sx, sy, sz], luck: /^(wall|tower|gate)$/.test(part.piece) ? 0.1 + luck * 0.5 : luck, tint: [tint.r, tint.g, tint.b, 1] });
-      this.where.set(part.piece, list);
+      const item: Item = { x, y, z, turn: turn.y, size: [sx, sy, sz], luck: /^(wall|tower|gate)$/.test(part.piece) ? 0.1 + luck * 0.5 : luck, tint: [tint.r, tint.g, tint.b, 1] };
+      for (const kind of kinds(part.piece, place, year)) {
+        // This one was modelled in metres, with its hall to the south.
+        if (kind === "mosque-first") this.add(kind, { ...item, turn: 0, size: [(sz * 0.68) / 22, 1, (sx * 1.02) / 26] });
+        // The map has a portico for each side of it; here it is one building.
+        else if (kind === "mosque-stone") { if (!this.where.has(kind)) this.add(kind, { ...item, x: 0, z: 0, turn: 0, size: [1, 1, 1] }); }
+        else if (kind === "mosque" && part.piece === "towered") this.add(kind, { ...item, turn: item.turn + Math.PI, size: [sx, 38, sz * 0.68] });
+        // The floor of a court lies a little over the land about it. What stands in several places of one town is of one clay.
+        else this.add(kind, GREAT.has(kind) && !/porch|dome/.test(kind) ? { ...item, y: item.y + 0.2, luck: 0.1 + hash(kind.length, place.length) * 0.45 } : item);
+      }
       const high = /mosque/.test(part.piece) ? 0.27 : /enclosure/.test(part.piece) ? 0.15 : /hall|porch/.test(part.piece) ? 0.4 : /^wall|gate|tower/.test(part.piece) ? 1.1 : 0.72;
-      if (!/tell/.test(part.piece)) this.bulks.push({ x, z, w: sx * w, d: sz * d, turn: turn.y, top: high * sy });
+      if (!/tell/.test(part.piece)) this.bulks.push({ x, z, w: sx * w, d: sz * d, turn: turn.y, top: high * sy, great: GREAT.has(part.piece) && !/porch/.test(part.piece) });
       if (house) { this.roofs.push([x, y + sy * 0.8, z]); this.furnish(part.piece, i, { x, y, z, turn: turn.y, size: [sx, sy, sz], luck, tint: [tint.r, tint.g, tint.b, 1] }); }
     });
     this.close();
@@ -115,7 +138,7 @@ export class Built {
         const c = Math.cos(turn), s = Math.sin(turn), rises = [[-3.2, -2.6], [3.2, -2.6], [-3.2, 2.7], [3.2, 2.7], [0, 0]].map(([u, v]) => ground.height(x + u * c + v * s, z + v * c - u * s)), low = Math.min(...rises);
         if (Math.max(...rises) - low > 0.8) continue;
         const b: Bulk = { x, z, w: 3.3, d: 2.8, turn, top: 1.4, soft: 0.5 };
-        this.add("yard", { x, y: low - 0.05, z, turn, size: [1, 0.9 + hash(i, 12) * 0.25, 1], luck: h.luck, tint: h.tint });
+        this.add("plot", { x, y: low - 0.05, z, turn, size: [1, 0.9 + hash(i, 12) * 0.25, 1], luck: h.luck, tint: h.tint });
         all.push(b); this.bulks.push(b); this.courts.push([x, z, 0.5 + hash(i, 3) * 0.3]);
         break;
       }
@@ -151,11 +174,16 @@ export class Built {
     }
     return out;
   }
-  crowds(walls: Pack, stuff: THREE.Material, light: boolean): Crowd[] {
+  /** Whether a place lies within a great building. The plan sets its trees without asking. */
+  covers(x: number, z: number) { return this.bulks.some((b) => { if (!b.great) return false; const c = Math.cos(b.turn), s = Math.sin(b.turn), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c - dz * s) < b.w + 1.5 && Math.abs(dx * s + dz * c) < b.d + 1.5; }); }
+  /** The great buildings of this town, for whoever brings their files. */
+  get great() { return [...this.where.keys()].filter((piece) => GREAT.has(piece)); }
+  crowds(walls: Pack, great: Map<string, Pack>, stuff: THREE.Material, light: boolean): Crowd[] {
     const out: Crowd[] = [];
     for (const [piece, items] of this.where) {
-      if (walls.has(`${piece}.1`)) {
-        const fine = whitened(walls.get(`${piece}.0`)), plain = whitened(walls.get(`${piece}.1`)), big = /mosque|hall|enclosure/.test(piece);
+      const from = great.get(piece) ?? walls;
+      if (from.has(`${piece}.1`)) {
+        const fine = whitened(from.get(`${piece}.0`)), plain = whitened(from.get(`${piece}.1`)), big = GREAT.has(piece) && !/porch/.test(piece);
         out.push(new Crowd(items, light ? [{ until: 1e9, parts: [[plain, stuff]] }] : [{ until: big ? 260 : 85, parts: [[fine, stuff]], most: 60 }, { until: 1e9, parts: [[plain, stuff]] }], [[plain, stuff]], 1));
         continue;
       }

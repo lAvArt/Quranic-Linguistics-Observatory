@@ -193,21 +193,22 @@ export function wallStuff(light: Light, sheets: Sheets, above: Above): THREE.Mes
     const px = dFdx(P).toVar(), py = dFdy(P).toVar(), flat = (v: N) => mix(mix(v.xy, v.zy, side), v.xz, top);
     const uv = flat(P).toVar(), ux = flat(px), uy = flat(py), jump = vec2(luck.mul(17.3), luck.mul(31.7));
     // Metres that one picture spans: plaster, planks, mats, dark, stone, cloth, pots.
-    const isWood = id.equal(1), isMat = id.equal(2), isDark = id.equal(3), isStone = id.equal(4), isMud = id.equal(0), span = select(isWood, float(1.3), select(isMat, float(1.7), select(isStone, float(3.6), float(3.1))));
-    const layer = int(id), look = (map: N, l: N, k: N) => texture(map, uv.div(k).add(jump)).grad(ux.div(k), uy.div(k)).depth(l);
+    const isWood = id.equal(1), isMat = id.equal(2), isDark = id.equal(3), isStone = id.equal(4), isMud = id.equal(0), isBrick = id.equal(7), isMarble = id.equal(11), isLead = id.equal(8), isDome = id.equal(9).or(id.equal(12)), isTile = id.equal(10);
+    const span = select(isWood, float(1.3), select(isMat, float(1.7), select(isStone, float(3.6), select(isBrick, float(2.1), select(isMarble, float(5), float(3.1))))));
+    const layer = select(id.greaterThan(7), select(isMarble, int(4), int(5)), int(id)), look = (map: N, l: N, k: N) => texture(map, uv.div(k).add(jump)).grad(ux.div(k), uy.div(k)).depth(l);
     const skin = look(sheets.walls, layer, span).rgb.toVar(), skinN = look(sheets.wallsN, layer, span).rgb.toVar();
-    const mean = select(isWood, vec3(...sheets.means.planks), select(isMat, vec3(...sheets.means.mat), select(isStone, vec3(...sheets.means.stone), select(isMud, vec3(...sheets.means.plaster), vec3(...sheets.means.lime)))));
+    const mean = select(isWood, vec3(...sheets.means.planks), select(isMat, vec3(...sheets.means.mat), select(isStone, vec3(...sheets.means.stone), select(isMud, vec3(...sheets.means.plaster), select(isBrick, vec3(...sheets.means.brick), select(isMarble, vec3(...sheets.means.stone), vec3(...sheets.means.lime)))))));
     const spots = texture(sheets.clouds, uv.div(6.3).add(jump)).grad(ux.div(6.3), uy.div(6.3)).toVar(), drips = texture(sheets.clouds, uv.mul(vec2(0.21, 0.018)).add(jump)).grad(ux.mul(0.21), uy.mul(0.21)).toVar(), high = P.y, rise = positionGeometry.y;
     // The house's own earth, and whether it was whitened.
     const warm = mix(mix(vec3(0.5, 0.385, 0.27), vec3(0.37, 0.235, 0.15), luck.mul(5.7).fract()), vec3(0.45, 0.375, 0.29), step(0.66, luck.mul(23.7).fract())), pale = vec3(0.62, 0.535, 0.42), earth = mix(warm, pale, smoothstep(0.62, 0.78, luck)).mul(luck.mul(13.1).fract().mul(0.24).add(0.88)).mul(at.tint.rgb);
-    const base = select(isWood, vec3(0.19, 0.125, 0.078), select(isMat, vec3(0.42, 0.31, 0.18), select(isDark, vec3(0.018, 0.013, 0.01), select(isStone, vec3(0.52, 0.42, 0.29).mul(at.tint.rgb), select(id.equal(5), mix(vec3(0.6, 0.5, 0.37), vec3(0.42, 0.2, 0.12), step(0.5, luck.mul(3.3).fract())), select(id.equal(6), vec3(0.44, 0.22, 0.12), earth))))));
-    const out = base.mul(mix(vec3(1), skin.div(mean), select(isMud, float(0.9), float(0.8)))).mul(paint).toVar(), tilt = skinN.rg.sub(0.5).mul(2).mul(select(isMud, float(0.75), float(0.9))).toVar();
+    const base = select(isWood, vec3(0.19, 0.125, 0.078), select(isMat, vec3(0.42, 0.31, 0.18), select(isDark, vec3(0.018, 0.013, 0.01), select(isStone, vec3(0.52, 0.42, 0.29).mul(at.tint.rgb), select(id.equal(5), mix(vec3(0.6, 0.5, 0.37), vec3(0.42, 0.2, 0.12), step(0.5, luck.mul(3.3).fract())), select(id.equal(6), vec3(0.44, 0.22, 0.12), select(isBrick, vec3(0.46, 0.3, 0.185).mul(at.tint.rgb), select(isMarble, vec3(0.6, 0.545, 0.46), select(isLead, vec3(0.265, 0.265, 0.255), select(id.equal(9), vec3(0.075, 0.2, 0.145), select(id.equal(12), vec3(0.42, 0.27, 0.09), select(isTile, vec3(0.4, 0.19, 0.105).mul(luck.mul(7.7).fract().mul(0.15).add(0.92)), earth))))))))))));
+    const out = base.mul(mix(vec3(1), skin.div(mean), select(isMud, float(0.9), select(isMarble.or(isLead), float(0.3), select(isDome, float(0.35), select(isStone, float(0.62), float(0.8))))))).mul(paint).toVar(), tilt = skinN.rg.sub(0.5).mul(2).mul(select(isMud, float(0.75), select(isBrick, float(1.8), select(isMarble.or(isDome).or(isLead), float(0.22), float(0.9))))).toVar();
     // Where the plaster has gone, the bricks show.
     const bare = smoothstep(0.62, 0.7, spots.r.mul(0.62).add(wear.mul(0.55)).add(smoothstep(1.2, 0, high).mul(0.16)).add(skinN.b.sub(0.5).mul(0.3)).add(luck.mul(9.7).fract().sub(0.6).mul(0.22))).mul(select(isMud, float(1), float(0))).mul(top.oneMinus()).toVar();
     const brick = look(sheets.walls, int(7), float(2.1)).rgb, brickN = look(sheets.wallsN, int(7), float(2.1)).rgb;
     out.assign(mix(out, warm.mul(0.86).mul(brick.div(vec3(...sheets.means.brick))).mul(at.tint.rgb), bare)); tilt.assign(mix(tilt, brickN.rg.sub(0.5).mul(2.1), bare));
     // Rain has run down the walls, dust lies at their feet and on the roofs, edges are rubbed pale.
-    const solid = select(isMud.or(isStone), float(1), float(0));
+    const solid = select(isMud.or(isStone).or(isBrick), float(1), select(isLead.or(isTile).or(isMarble), float(0.35), select(isDome, float(0.18), float(0))));
     out.mulAssign(mix(float(1), 0.74, smoothstep(0.5, 0.75, drips.g).mul(smoothstep(0.25, 0.75, rise)).mul(top.oneMinus()).mul(solid)));
     out.mulAssign(spots.g.sub(0.5).mul(0.42).add(1));
     const soil: N = light.soil, dust = smoothstep(1.3, 0, high.sub(spots.g.mul(0.9))).mul(0.62).mul(solid);
@@ -217,7 +218,7 @@ export function wallStuff(light: Light, sheets: Sheets, above: Above): THREE.Mes
     tilt.addAssign(texture(sheets.clouds, uv.div(4.1).add(jump)).grad(ux.div(4.1), uy.div(4.1)).ba.sub(0.5).mul(0.5).mul(solid));
     const slope = mix(mix(vec3(tilt.x, tilt.y, 0), vec3(0, tilt.y, tilt.x), side), vec3(tilt.x, 0, tilt.y), top);
     nWall.assign(normalize(at.turned(normalize(way.add(slope.mul(select(isDark, float(0), float(0.8))))))));
-    rough.assign(select(isWood, float(0.78), select(isDark, float(1), float(0.94))));
+    rough.assign(select(isWood, float(0.78), select(isDark, float(1), select(isDome, float(0.42), select(isLead, float(0.6), select(isMarble, float(0.7), float(0.94)))))));
     return vec4(out, 1);
   })();
   stuff.normalNode = worldNormal(nWall).normalize();

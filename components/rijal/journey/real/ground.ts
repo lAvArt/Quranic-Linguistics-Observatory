@@ -11,7 +11,7 @@ import { blur, FAR, FOOT, FPX, read, Water, type Bank } from "./water";
 const PX = 512;
 
 /** Something that stands on the ground, for the shade it makes: middle, half sizes, turn, height. */
-export interface Bulk { x: number; z: number; w: number; d: number; turn: number; top: number; soft?: number }
+export interface Bulk { x: number; z: number; w: number; d: number; turn: number; top: number; soft?: number; great?: boolean }
 
 /** Trodden sand: dents of feet and hooves of all sizes, thick where many walked and gone where the wind has smoothed the sand again. */
 function dents(x: number, z: number): number {

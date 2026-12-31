@@ -49,6 +49,7 @@ export class Place {
   private growth: Growth | null = null;
   private kit: Kit | null = null;
   private packs: { growth?: Pack; walls?: Pack; near?: Pack } = {};
+  private readonly great = new Map<string, Pack>();
   private drops: (() => void)[] = [];
   private passes: { dispose(): void }[] = [];
   private gone = false;
@@ -96,7 +97,7 @@ export class Place {
     const { x, y, z } = light.sun, glow = light.glow.value as THREE.Color, shade = (of: THREE.DirectionalLight, reach: number, side: number, layer: number, radius: number) => {
       of.color.copy(glow); of.intensity = light.strength.value; of.castShadow = true;
       const { camera } = of.shadow; camera.left = camera.bottom = -reach; camera.right = camera.top = reach; camera.near = 1; camera.far = 1400; camera.layers.set(layer);
-      of.shadow.mapSize.set(side, side); of.shadow.autoUpdate = false; of.shadow.needsUpdate = true; of.shadow.radius = radius; of.shadow.bias = -0.0004; of.shadow.normalBias = 0.12;
+      of.shadow.mapSize.set(side, side); (of.shadow as N).filterNode = this.soft(side, radius); of.shadow.autoUpdate = false; of.shadow.needsUpdate = true; of.shadow.radius = radius; of.shadow.bias = -0.0004; of.shadow.normalBias = 0.12;
       of.position.set(x, y, z).multiplyScalar(600); of.updateMatrixWorld(); of.target.updateMatrixWorld();
     };
     shade(sun, 300, this.quality.shade, FAR_SHADE, 3.2);
@@ -106,6 +107,14 @@ export class Place {
     const k = T.smoothstep(26, 36, T.positionWorld.xz.sub(at).length()).max(on.oneMinus());
     (sun.shadow as N).shadowNode = T.mix(sharp, wide, k);
     scene.add(sun, sun.target);
+  }
+  /** The edge of a shadow is tried at five places that turn with every frame, so that the frames together make it soft and no pattern is left. */
+  private readonly turning: N = T.uniform(0);
+  private soft(side: number, radius: number) {
+    return T.Fn(({ depthTexture, shadowCoord }: { depthTexture: THREE.DepthTexture; shadowCoord: N }) => {
+      const phi = T.interleavedGradientNoise(T.screenCoordinate.xy).add(this.turning).mul(Math.PI * 2).toVar(), at = (i: number) => T.texture(depthTexture, shadowCoord.xy.add(T.vogelDiskSample(i, 5, phi).mul(radius / side))).compare(shadowCoord.z);
+      return at(0).add(at(1)).add(at(2)).add(at(3)).add(at(4)).mul(0.2);
+    });
   }
   private dome: THREE.Mesh | null = null;
 
@@ -132,7 +141,8 @@ export class Place {
       group.add(bed); stuffs.push(stuff); shapes.push(shape);
     } else this.patch.value.set(0, 0, 0);
     if (ground.hasWater) { const stuff = waterStuff(sheets, above), shape = new THREE.PlaneGeometry(560, 560).rotateX(-Math.PI / 2), sea = new THREE.Mesh(shape, stuff); sea.position.y = ground.level; sea.receiveShadow = true; group.add(sea); stuffs.push(stuff); shapes.push(shape); }
-    const walls = wallStuff(light, sheets, above), houses = built.crowds(this.packs.walls!, walls, !quality.near), plants = await growth.crowds(light, sheets, above, this.packs.growth!, this.packs.near ?? null);
+    await Promise.all(built.great.filter((piece) => !this.great.has(piece)).map(async (piece) => { this.great.set(piece, await Pack.open(`${DIR}great-${piece}.bin`)); }));
+    const walls = wallStuff(light, sheets, above), houses = built.crowds(this.packs.walls!, this.great, walls, !quality.near), plants = await growth.crowds(light, sheets, above, this.packs.growth!, this.packs.near ?? null);
     stuffs.push(walls);
     for (const crowd of [...houses, ...plants]) group.add(crowd.group);
     if (/^MAKKA/.test(place)) group.add(kaaba(ground, shapes, stuffs));
@@ -280,6 +290,7 @@ export class Place {
       if (wet.value === wetting.to) { this.wetting = null; wetting.done?.(); if (this.gone) return; }
     }
     this.lampsAt?.(camera.position);
+    this.turning.value = (this.turning.value + 0.61803) % 1;
     pipeline.render();
     this.told.frame?.();
   }
@@ -327,13 +338,13 @@ export class Place {
     for (const drop of [...this.townDrops, ...this.drops]) drop();
     for (const pass of this.passes) pass.dispose();
     this.pipeline?.dispose(); this.sheets.dispose();
-    for (const pack of Object.values(this.packs)) pack?.dispose();
+    for (const pack of [...Object.values(this.packs), ...this.great.values()]) pack?.dispose();
     this.sun.shadow.dispose(); this.lamp.shadow.dispose(); this.sun.dispose(); this.lamp.dispose();
     this.renderer.dispose();
     // three remembers what it drew last until it draws again. So that no whole town hangs on that, the ties to it are cut.
     this.renderer.onDeviceLost = () => {};
     cut(this.scene);
-    this.packs = {}; this.crowds = []; this.growth = null; this.kit = null; this.town = null; this.ground = null; this.eye = null; this.townDrops = []; this.drops = []; this.passes = []; this.pipeline = null;
+    this.packs = {}; this.great.clear(); this.crowds = []; this.growth = null; this.kit = null; this.town = null; this.ground = null; this.eye = null; this.townDrops = []; this.drops = []; this.passes = []; this.pipeline = null;
   }
 }
 

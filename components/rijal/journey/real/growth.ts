@@ -37,7 +37,7 @@ export class Growth {
   private readonly held = new Map<string, [number, number, number][]>();
   /** The palm leads where the plan plants palms. */
   private readonly lead: string[];
-  constructor(private readonly ground: Ground, plan: Plan, seed: number, private readonly green: number, private readonly much: number, private readonly bare = 0) { // `bare`: so far about the middle nothing is put down
+  constructor(private readonly ground: Ground, plan: Plan, seed: number, private readonly green: number, private readonly much: number, private readonly bare = 0, private readonly within: (x: number, z: number) => boolean = () => false) { // `bare`: so far about the middle nothing is put down
     this.seed = seed;
     const { roll } = this, planned = plan.parts.filter((p) => /^(tree\d|palm)$/.test(p.piece)), palms = planned.filter((p) => p.piece === "palm").length > planned.length * 0.4;
     this.lead = palms ? ["palm", "palm", "palm", "tamarisk", "olive"] : ["olive", "tamarisk", "orchard", "acacia", "olive", "orchard"];
@@ -112,6 +112,7 @@ export class Growth {
 
   /** Sets one down, unless something is there already. `clear` is how much room it asks of its own width. */
   put(kind: string, x: number, z: number, size: number | [number, number, number], clear = 0.5, turn = this.roll() * 6.2832, low = 0): boolean {
+    if (this.within(x, z)) return false;
     const { ground, roll } = this, [sx, sy, sz] = typeof size === "number" ? [size, size, size] : size, wide = wideOf(kind) * sx, tree = TREES.includes(kind), room = wide * clear * (tree ? 0.42 : 0.7);
     if (this.bare && Math.hypot(x, z) < this.bare) return false;
     if (kind.startsWith("reed") ? ground.shore(x, z) > 1.4 : ground.shore(x, z) > -1.6) return false;
