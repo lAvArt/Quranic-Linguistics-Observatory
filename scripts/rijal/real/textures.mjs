@@ -14,10 +14,10 @@ import sharp from "sharp";
 const [, , from, out] = process.argv, models = path.join(from, "models"), tex = path.join(from, "tex");
 const raw = async (file, size, channels = 3) => { const s = sharp(file).toColourspace("srgb").removeAlpha().resize(size, size, { kernel: "lanczos3" }); return (channels === 1 ? s.extractChannel(0) : s).raw().toBuffer(); };
 let sum = 0;
-const save = async (data, size, channels, name, quality) => { const file = path.join(out, `${name}.webp`), { size: long } = await sharp(data, { raw: { width: size, height: size, channels } }).webp({ quality, alphaQuality: 80, effort: 6, smartSubsample: true }).toFile(file); sum += long; console.log(name, size, (long / 1024).toFixed(0), "KB"); };
+const save = async (data, size, channels, name, quality, to = out) => { const file = path.join(to, `${name}.webp`), { size: long } = await sharp(data, { raw: { width: size, height: size, channels } }).webp({ quality, alphaQuality: 80, effort: 6, smartSubsample: true }).toFile(file); sum += long; console.log(name, size, (long / 1024).toFixed(0), "KB"); };
 
 /** Colour spreads from the leaf into the clear, from fine to coarse. */
-async function leaf(name, picture, clear, size, quality = 78, bare = null) {
+async function leaf(name, picture, clear, size, quality = 78, bare = null, to = out) {
   const c = await raw(picture, size), a = await raw(clear, size, 1), px = Buffer.alloc(size * size * 4), sums = [];
   // Plain parts of a picture that no leaf is cut from are taken out.
   if (bare) for (let i = 0; i < a.length; i++) if (bare((i % size) / size, Math.floor(i / size) / size, c[i * 3], c[i * 3 + 1], c[i * 3 + 2])) a[i] = 0;
@@ -33,12 +33,15 @@ async function leaf(name, picture, clear, size, quality = 78, bare = null) {
     for (const { n, v } of sums) { const s = size / n, k = (Math.floor(y / s) * n + Math.floor(x / s)) * 4; if (v[k + 3] > 0) { for (let b = 0; b < 3; b++) px[i * 4 + b] = v[k + b] / v[k + 3]; break; } }
     px[i * 4 + 3] = a[i];
   }
-  await save(px, size, 4, `leaf-${name}`, quality);
+  await save(px, size, 4, `leaf-${name}`, quality, to);
 }
 const M = (id, file) => path.join(models, id, file);
-await leaf("acacia", M("jacaranda_tree", "textures/jacaranda_tree_leaves_diff_1k.jpg"), M("jacaranda_tree", "leaves_alpha.png"), 1024);
+// The leaves of the trees are for plants.mjs, which makes sprays of them. The olive before the eye keeps its own.
+const kept = path.join(from, "leaves"); fs.mkdirSync(kept, { recursive: true });
+await leaf("acacia", M("jacaranda_tree", "textures/jacaranda_tree_leaves_diff_1k.jpg"), M("jacaranda_tree", "leaves_alpha.png"), 1024, 95, null, kept);
+await leaf("olive", M("island_tree_02", "textures/island_tree_02_leaves_diff_1k.jpg"), M("island_tree_02", "leaves_alpha.png"), 1024, 95, null, kept);
 await leaf("olive", M("island_tree_02", "textures/island_tree_02_leaves_diff_1k.jpg"), M("island_tree_02", "leaves_alpha.png"), 512);
-await leaf("tamarisk", M("tree_small_02", "textures/tree_small_02_leaves_diff_1k.jpg"), M("tree_small_02", "leaves_alpha.png"), 1024, 78, (u, v, r, g, b) => (u > 0.5 && b < g * 0.5 && r > g * 0.84) || u > 0.862 || (u > 0.45 && v > 0.695));
+await leaf("tamarisk", M("tree_small_02", "textures/tree_small_02_leaves_diff_1k.jpg"), M("tree_small_02", "leaves_alpha.png"), 1024, 95, (u, v, r, g, b) => (u > 0.5 && b < g * 0.5 && r > g * 0.84) || u > 0.862 || (u > 0.45 && v > 0.695), kept);
 for (const [name, id] of [["thicket", "searsia_burchellii"], ["bush", "searsia_lucida"], ["saltbush", "othonna_cerarioides"], ["scrub", "wild_rooibos_bush"]]) await leaf(name, M(id, `textures/${id}_diff_1k.jpg`), M(id, "Alpha.png"), 1024, 74);
 
 // The palm: a green blade, a dry one, half a frond of each, the stem, and a bunch of dates.
@@ -65,6 +68,8 @@ async function surface(name, id, size, { quality = 72, bumps = 82, files } = {})
 const means = {};
 await surface("sand", "red_sand", 1024); await surface("steps", "park_sand", 1024); await surface("ripples", "aerial_beach_01", 1024);
 await surface("earth", "dirt_aerial_03", 1024); await surface("gravel", "gravelly_sand", 1024);
+// Only for towns between hills, and fetched only there.
+await surface("rock", "rock_face_03", 1024, { quality: 66, bumps: 76 });
 await surface("plaster", "clay_plaster", 1024); await surface("lime", "plaster_stone_wall_01", 1024, { quality: 68 }); await surface("brick", "slumped_mortar_brick", 1024); await surface("worn", "rough_plaster_broken", 1024, { quality: 68 });
 await surface("stone", "large_sandstone_blocks_01", 1024); await surface("planks", "weathered_planks", 512); await surface("mat", "reed_roof_03", 512); await surface("trunk", "palm_tree_bark", 512);
 await surface("bark", "", 512, { files: [M("jacaranda_tree", "textures/jacaranda_tree_branches_diff_1k.jpg"), M("jacaranda_tree", "textures/jacaranda_tree_branches_nor_gl_1k.jpg"), null] });

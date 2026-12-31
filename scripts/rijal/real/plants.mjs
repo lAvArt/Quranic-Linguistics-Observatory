@@ -2,18 +2,20 @@
  * Makes the plants, rocks and dead wood of the towns from the CC0 models of Poly Haven, and a date palm of our own:
  * public/rijal/real/growth.bin (all that is seen from afar) and near.bin (the same, close by).
  *
- * usage: node scripts/rijal/real/plants.mjs <folder with the models> <out folder>
+ * usage: node scripts/rijal/real/plants.mjs <folder with models and leaves> <out folder>
  *
  * A tree of two million faces is brought down by keeping some of its leaves and making those
  * larger, so that the crown stays as full as it was. A leaf is kept as sixteen numbers and
- * drawn as a card; only wood and stone are kept as faces.
+ * drawn as a card; only wood and stone are kept as faces. The crowns of the large trees and
+ * the round bushes are made of sprays instead: see clumps.mjs. Run textures.mjs before this.
  */
 import path from "node:path";
 import { MeshoptSimplifier } from "meshoptimizer";
+import { apart, clumps } from "./clumps.mjs";
 import { groups, readGltf } from "./gltf.mjs";
 import { Pack, solid } from "./pack.mjs";
 
-const [, , models, out] = process.argv;
+const [, , sources, out] = process.argv, models = path.join(sources, "models");
 await MeshoptSimplifier.ready;
 
 let seed = 7;
@@ -119,12 +121,49 @@ function leaves_(pack, name, all, frames, dark) {
     for (let j = 0; j < 3; j++) { view.setUint16(at + j * 2, round(((c.mid[j] - low[j]) / (high[j] - low[j] || 1)) * 65535), true); view.setInt8(at + 6 + j, round(side[j] * 127)); view.setInt8(at + 10 + j, round(up[j] * 127)); }
     view.setUint8(at + 9, max(1, round((hypot(...c.side) * c.grow / reach) * 255))); view.setUint8(at + 13, max(1, round((hypot(...c.up) * c.grow / reach) * 255)));
     view.setUint8(at + 14, c.frame); view.setUint8(at + 15, round(dark(c) * 255)); view.setInt8(at + 16, max(-127, min(127, round((c.bend * c.grow / reach) * 127))));
+    if (c.way) for (let j = 0; j < 3; j++) view.setInt8(at + 17 + j, round(c.way[j] * 127));
   });
-  pack.add(`${name}.leaves`, { kind: "leaves", low, high, reach, frames: frames.map((f) => [...f.mid, ...f.wide, ...f.long].map((v) => +v.toFixed(4))) }, { cards: { data: new Uint8Array(data), count: all.length, stride: 20 } });
+  pack.add(`${name}.leaves`, { kind: "leaves", ...(all[0].way && { spray: 1 }), low, high, reach, frames: frames.map((f) => [...f.mid, ...f.wide, ...f.long].map((v) => +v.toFixed(4))) }, { cards: { data: new Uint8Array(data), count: all.length, stride: 20 } });
+}
+
+/** The four sprays of a picture. */
+const SPRAYS = [0, 1, 2, 3].map((i) => ({ mid: [0.25 + (i % 2) * 0.5, 0.25 + Math.floor(i / 2) * 0.5], wide: [0.246, 0], long: [0, -0.246] }));
+const turned = (v, axis, a) => { const c = Math.cos(a), k = Math.sin(a), d = dot(v, axis) * (1 - c), w = cross(axis, v); return v.map((e, i) => e * c + w[i] * k + axis[i] * d); };
+/** A spray at a place on the skin of something green: one that faces out, and one that stands across it. */
+function spray(mid, way, half, shade, across = 0.75) {
+  const list = [], any = () => unit([roll() - 0.5, roll() - 0.5, roll() - 0.5]);
+  for (const stands of roll() < across ? [false, true] : [false]) {
+    let face = unit(way.map((v, k) => v + any()[k] * 0.75)); if (abs(face[1]) > 0.96) face = unit([face[0] + 0.4, face[1], face[2] + 0.2]);
+    let side = unit(cross([0, 1, 0], face)), up = cross(face, side); const lean = (roll() - 0.5) * 1.7;
+    if (stands) { const s = side; side = turned(s, up, Math.PI / 2 + (roll() - 0.5) * 0.7); }
+    side = turned(side, unit(cross(side, up)), lean); up = turned(up, unit(cross(side, up)), lean);
+    const h = half * (0.8 + roll() * 0.4) * (stands ? 0.92 : 1);
+    list.push({ mid: mid.map((v, k) => v + (stands ? way[k] * half * 0.22 : 0)), side: side.map((v) => v * h), up: up.map((v) => v * h), way, frame: Math.floor(roll() * 4), bend: 0, grow: 1, dark: shade });
+  }
+  return list;
+}
+/** A bush of `lumps` lumps, leaves down to the ground. It swells and sinks all over, dark in the hollows, and shoots stand out of it. */
+function bush(name, { wide, high, lumps, half, seed: own }) {
+  const was = seed; seed = own;
+  const L = [{ c: [0, high * 0.42, 0], r: [wide * 0.36, high * 0.56, wide * 0.36] }];
+  for (let i = 0; i < lumps; i++) { const a = (i / lumps) * 6.283 + roll() * 0.8, d = wide * (0.2 + roll() * 0.12), k = 0.2 + roll() * 0.1; L.push({ c: [Math.cos(a) * d, high * (0.2 + roll() * 0.34), Math.sin(a) * d], r: [wide * k, high * (0.26 + roll() * 0.16), wide * k] }); }
+  const deep = (p) => min(...L.map(({ c, r }) => hypot(...p.map((v, k) => (v - c[k]) / r[k])))), skin = [];
+  for (let i = 0; i < 24000; i++) { 
+    const { c, r } = L[Math.floor(roll() * L.length)], w = unit([roll() - 0.5, roll() - 0.42, roll() - 0.5]), q = w.map((v, k) => c[k] + v * r[k]), f = 5.2 / wide, swell = (Math.sin(q[0] * f * 2.1 + own) * Math.sin(q[1] * f * 2.6 + own * 2) * Math.sin(q[2] * f * 2.3 + own * 3) + 0.6 * Math.sin(q[0] * f * 4.7 + 1) * Math.sin(q[1] * f * 5.3 + 2) * Math.sin(q[2] * f * 4.1 + own)) * 0.9, p = w.map((v, k) => c[k] + v * r[k] * (1 + swell * 0.2));
+    if (p[1] < half * 0.25 || deep(p) < 0.9) continue;
+    skin.push(Object.assign(p, { swell, way: unit(w.map((v, k) => v / r[k] + (roll() - 0.5) * 0.7 / wide)) }));
+  }
+  const told = [];
+  [[0.62, 1], [1.05, 1.3], [1.9, 1.95]].forEach(([gap, grow], lod) => {
+    const all = apart(skin, half * gap, roll).flatMap((p) => { const low = min(1, p[1] / (high * 0.55)); const shoot = lod < 2 && p.swell > 0 && roll() < 0.16;
+      return spray(p.map((v, k) => v + (shoot ? p.way[k] * 0.3 + (k === 1 ? 0.35 : 0) : -p.way[k] * 0.45) * half), unit([p.way[0], p.way[1] + (shoot ? 0.9 : 0.25), p.way[2]]), half * grow * (shoot ? 0.8 : 0.9 + roll() * 0.35), (0.3 + 0.7 * low) * min(1, max(0.35, 0.78 + p.swell * 0.75)), lod === 2 ? 0.35 : 0.8); });
+    leaves_(lod ? far : near, `${name}.${lod}`, all, SPRAYS, (c) => c.dark); told.push(all.length);
+  });
+  console.log(name, told.join(" | "), "sprays"); seed = was;
 }
 
 /** One plant at three distances. `size` is its height in metres; `lods` say how many leaves and how many faces of wood. */
-function plant(name, prims, { size, lods, leaf = /leaves|twigs/, full = 0.85, not = () => false }) {
+async function plant(name, prims, { size, lods, leaf = /leaves|twigs/, full = 0.85, not = () => false, sprays = null }) {
   const wood = joined(prims.filter((p) => !leaf.test(p.material))), cards = [], frames = [], known = new Map();
   let tall = 0; for (let i = 1; i < wood.position.length; i += 3) tall = max(tall, wood.position[i]);
   for (const p of prims.filter((q) => leaf.test(q.material))) {
@@ -147,6 +186,35 @@ function plant(name, prims, { size, lods, leaf = /leaves|twigs/, full = 0.85, no
   wood.position = wood.position.map((v) => v * k);
   if (frames.length > 255) throw new Error(`${name}: ${frames.length} frames`);
   const shade = new Shade(cards.map((c) => c.mid), cards.map((c) => hypot(...c.side) * hypot(...c.up) * 1.6)), lean = weld(wood.position, wood.index), leaves = cards.filter((c) => !c.twig), twigs = cards.filter((c) => c.twig);
+  if (sprays) {
+    const { half, gaps, hero } = sprays;
+    // The acacia wears the fine sprays of the tamarisk: its own read as mats.
+    if (sprays.more) await clumps(leaves, frames, wood, path.join(sources, "leaves", `leaf-${name}.webp`), { out, name, half, ...sprays.more });
+    // Outwards is where the leaves grow thin.
+    const cell = 0.4, grid = new Map(), key = (p) => p.map((v) => Math.floor(v / cell)).join(), told = [];
+    for (const c of leaves) grid.set(key(c.mid), (grid.get(key(c.mid)) ?? 0) + 1);
+    const low = min(...leaves.map((c) => c.mid[1])), high = max(...leaves.map((c) => c.mid[1])), centre = [0, 1, 2].map((k) => leaves.reduce((sum, c) => sum + c.mid[k], 0) / leaves.length);
+    const outwards = (p) => { const g = [0, 0, 0]; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) { const n = min(60, grid.get(key([p[0] + i * cell, p[1] + j * cell, p[2] + k * cell])) ?? 0); g[0] -= i * n; g[1] -= j * n; g[2] -= k * n; } const a = unit(g), b = unit(p.map((v, k) => (v - centre[k]) / (k === 1 ? 0.7 : 1))); return unit([a[0] + b[0] * 0.8, a[1] + b[1] * 0.8 + 0.22, a[2] + b[2] * 0.8]); };
+    gaps.forEach(([gap, grow, faces, branches], lod) => {
+      const all = apart(leaves.map((c) => c.mid), gap, roll).filter((p) => (grid.get(key(p)) ?? 0) > 2).flatMap((p) => spray(p, outwards(p), half * grow, min(1, 0.12 + shade.at(p) * 1.05) * (0.8 + (0.2 * (p[1] - low)) / (high - low)), lod === 2 ? 0.4 : 0.8));
+      leaves_(lod ? far : near, `${name}.${lod}`, all, SPRAYS, (c) => c.dark);
+      const bark = thin(lean, faces, branches);
+      solid(lod ? far : near, `${name}.${lod}.wood`, { ...bark, normal: ways(bark.position, bark.index), shade: new Float32Array(bark.position.length / 3).map((_, i) => shade.at([0, 1, 2].map((c) => bark.position[i * 3 + c]))) });
+      told.push(`${all.length} sprays + ${bark.index.length / 3}`);
+    });
+    if (hero) {
+      // The one that stands before the eye has every leaf, but none without a branch to hold it.
+      const [count, faces, branches, room] = hero, bark = thin(lean, faces, branches), near_ = new Map(), at = (p) => p.map((v) => Math.floor(v / room)).join();
+      for (let i = 0; i < bark.position.length; i += 3) { const p = [...bark.position.subarray(i, i + 3)]; near_.set(at(p), [...(near_.get(at(p)) ?? []), p]); }
+      const held = (m) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const q of near_.get(at([m[0] + i * room, m[1] + j * room, m[2] + k * room])) ?? []) if (hypot(m[0] - q[0], m[1] - q[1], m[2] - q[2]) < room) return true; return false; };
+      const kept = some(leaves.filter((c) => held(c.mid)), count).map((c) => ({ ...c, grow: 1.12 }));
+      leaves_(near, "hero", kept, frames, (c) => shade.at(c.mid));
+      solid(near, "hero.wood", { ...bark, normal: ways(bark.position, bark.index), shade: new Float32Array(bark.position.length / 3).map((_, i) => shade.at([0, 1, 2].map((c) => bark.position[i * 3 + c]))) });
+      told.push(`hero ${kept.length} leaves + ${bark.index.length / 3}`);
+    }
+    console.log(name, told.join(" | "));
+    return;
+  }
   const area = leaves.reduce((sum, c) => sum + hypot(...c.side) * hypot(...c.up), 0), told = [];
   lods.forEach(([count, faces, branches, sprigs = 0], lod) => {
     const kept = some(leaves, count), has = kept.reduce((sum, c) => sum + hypot(...c.side) * hypot(...c.up), 0), grow = max(1, sqrt(area / has) * (full - lod * 0.02));
@@ -173,21 +241,24 @@ function lump(name, prim, { size, lods }) {
 }
 
 const from = (id) => readGltf(path.join(models, id)), of = (all, name) => all.filter((p) => p.name.startsWith(name));
-const a = from("jacaranda_tree"); plant("acacia", a, { size: 8, lods: [[17000, 11000, 1500], [3400, 1500, 120], [1250, 320, 24]] });
-const o = from("island_tree_02"); plant("olive", o, { size: 5.6, lods: [[15000, 9000, 900], [3600, 1300, 90], [1300, 300, 20]] });
-const s = from("tree_small_02"); plant("tamarisk", s, { size: 6, not: ([u, v]) => u > 0.88 || (u > 0.6 && v > 0.7), lods: [[14000, 8000, 700], [3200, 1200, 90], [1200, 260, 20]] });
+const a = from("jacaranda_tree"); await plant("acacia", a, { size: 8, sprays: { half: 0.5, gaps: [[0.36, 1, 9000, 1200], [0.72, 1.3, 1200, 110], [1.4, 2, 260, 20]] } });
+const o = from("island_tree_02"); await plant("olive", o, { size: 5.6, sprays: { half: 0.5, more: { thick: 0.9 }, gaps: [[0.29, 1, 8000, 900], [0.52, 1.3, 1100, 90], [1.0, 2, 240, 18]], hero: [15000, 17000, 2600, 0.24] } });
+const s = from("tree_small_02"); await plant("tamarisk", s, { size: 6, not: ([u, v]) => u > 0.88 || (u > 0.6 && v > 0.7), sprays: { half: 0.55, more: { thick: 0.6, above: 0.7, limb: 0.03 }, gaps: [[0.3, 1, 7000, 700], [0.4, 1.12, 1000, 90], [1.0, 2, 220, 18]] } });
+bush("round1", { wide: 1.4, high: 0.95, lumps: 4, half: 0.27, seed: 11 }); bush("round2", { wide: 1.6, high: 0.8, lumps: 6, half: 0.27, seed: 12 });
+bush("round3", { wide: 2.7, high: 1.7, lumps: 5, half: 0.4, seed: 13 }); bush("round4", { wide: 3.1, high: 1.5, lumps: 7, half: 0.4, seed: 14 });
+bush("round5", { wide: 4.6, high: 2.9, lumps: 6, half: 0.55, seed: 15 }); bush("round6", { wide: 5.4, high: 2.5, lumps: 9, half: 0.55, seed: 16 });
 const b = from("searsia_burchellii");
-plant("thicket1", of(b, "searsia_burchellii_large"), { size: 3, lods: [[13000, 7000, 2500, 900], [2600, 800, 90, 120], [900, 160, 16]] });
-plant("thicket2", of(b, "searsia_burchellii_medium"), { size: 2.2, lods: [[9000, 5000, 1800, 700], [1900, 600, 70, 90], [700, 120, 14]] });
+await plant("thicket1", of(b, "searsia_burchellii_large"), { size: 3, lods: [[13000, 7000, 2500, 900], [2600, 800, 90, 120], [900, 160, 16]] });
+await plant("thicket2", of(b, "searsia_burchellii_medium"), { size: 2.2, lods: [[9000, 5000, 1800, 700], [1900, 600, 70, 90], [700, 120, 14]] });
 const l = from("searsia_lucida");
-plant("bush1", of(l, "searsia_lucida_a"), { size: 2.1, lods: [[5280, 5000, 2500, 300], [1300, 500, 60, 60], [420, 90, 10]] });
-plant("bush2", of(l, "searsia_lucida_c"), { size: 1.5, lods: [[3960, 4000, 2000, 200], [1000, 400, 50, 40], [340, 80, 10]] });
+await plant("bush1", of(l, "searsia_lucida_a"), { size: 2.1, lods: [[5280, 5000, 2500, 300], [1300, 500, 60, 60], [420, 90, 10]] });
+await plant("bush2", of(l, "searsia_lucida_c"), { size: 1.5, lods: [[3960, 4000, 2000, 200], [1000, 400, 50, 40], [340, 80, 10]] });
 const h = from("othonna_cerarioides");
-plant("saltbush1", of(h, "othonna_cerarioides_a"), { size: 1.35, lods: [[9213, 5000, 1500], [1900, 400, 60], [560, 60, 8]] });
-plant("saltbush2", of(h, "othonna_cerarioides_b"), { size: 1.0, lods: [[4528, 3000, 800], [1200, 300, 40], [400, 50, 8]] });
+await plant("saltbush1", of(h, "othonna_cerarioides_a"), { size: 1.35, lods: [[9213, 5000, 1500], [1900, 400, 60], [560, 60, 8]] });
+await plant("saltbush2", of(h, "othonna_cerarioides_b"), { size: 1.0, lods: [[4528, 3000, 800], [1200, 300, 40], [400, 50, 8]] });
 const r = from("wild_rooibos_bush");
-plant("scrub1", of(r, "wild_rooibos_bush_a"), { size: 0.8, lods: [[1661, 2600, 280, 123], [700, 300, 30, 60], [260, 40, 8]] });
-plant("scrub2", of(r, "wild_rooibos_bush_b"), { size: 0.65, lods: [[676, 1600, 160, 64], [400, 200, 20, 30], [180, 30, 6]] });
+await plant("scrub1", of(r, "wild_rooibos_bush_a"), { size: 0.8, lods: [[1661, 2600, 280, 123], [700, 300, 30, 60], [260, 40, 8]] });
+await plant("scrub2", of(r, "wild_rooibos_bush_b"), { size: 0.65, lods: [[676, 1600, 160, 64], [400, 200, 20, 30], [180, 30, 6]] });
 for (const [i, id] of ["namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_04", "namaqualand_boulder_05"].entries()) lump(`rock${i + 1}`, from(id)[0], { size: [3.2, 2.4, 2.2, 1.6][i], lods: [5000, 700] });
 from("namaqualand_rocks_01").slice(0, 4).forEach((p, i) => lump(`stone${i + 1}`, p, { size: 0.34, lods: [700, 90] }));
 lump("log", from("dead_tree_trunk_02")[0], { size: 3.6, lods: [6000, 700] });

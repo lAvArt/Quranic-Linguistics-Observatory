@@ -40,14 +40,14 @@ class Joinery {
 }
 
 /** Writes one piece at two distances. `make` lays the clay and the joinery. */
-function piece(name, whole, near, make, { cell = 0.075, faces = [4200, 950], bend = 0.075, still, wave } = {}) {
+function piece(name, whole, near, make, { cell = 0.075, faces = [4200, 950], bend = 0.075, still, wave, bare = false } = {}) {
   if (only.length && !only.includes(name)) return;
   seed = [...name].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7);
   const clay = new Clay(near, cell, { seed: (seed % 97) / 7, bend, still, wave }), parts = new Joinery();
   make(clay, parts);
-  const skin = clay.skin(), told = [];
+  const none = { position: [], normal: [], index: [], shade: [], wear: [] }, skin = bare ? none : clay.skin(), told = [];
   faces.forEach((count, lod) => {
-    const mesh = fewer(clay, skin, count), n = mesh.position.length / 3, coarse = lod > 0;
+    const mesh = bare ? none : fewer(clay, skin, count), n = mesh.position.length / 3, coarse = lod > 0;
     const position = [...mesh.position, ...parts.position].map((v, i) => v / whole[i % 3]), index = [...mesh.index, ...parts.index.map((v) => v + n)];
     // The ways must follow the unlike sides of a piece.
     const normal = [...mesh.normal, ...parts.normal].map((v, i) => v * whole[i % 3]); for (let i = 0; i < normal.length; i += 3) { const l = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1; for (let k = 0; k < 3; k++) normal[i + k] /= l; }
@@ -154,6 +154,22 @@ piece("house10", HOUSE, [-6.4, -0.3, -6.4, 6.4, 7.2, 6.4], (c, p) => {
   c.add({ near: [-5.9, 3.8, -5.9, 5.9, 6.6, 5.9], at: (x, y, z) => { const r = Math.max(Math.abs(x), Math.abs(z)), top = 4.3 + (r - 2.4) * 0.55 + 0.05 * Math.abs(Math.sin((Math.abs(x) > Math.abs(z) ? z : x) * 7)); return Math.max((y - top) * 0.86, top - 0.45 - y, r - 5.85, 2.3 - r); } }, 0.03);
   door(c, p, -1, 5.5, 1.5, 2.6); window_(c, p, 2.8, 3, 5.5, 0.6, 1); window_(c, p, -3.8, 3, 5.5, 0.6, 1); for (const z of [-3, 0.4, 3]) { window_(c, p, z, 3, 5.5, 0.55, 0.9, { side: true }); window_(c, p, z, 3, -5.5, 0.55, 0.9, { side: true, s: -1 }); }
 });
+
+// What stands on the roofs, each its own small piece in metres: no two roofs of a town are then alike.
+const ONE = [1, 1, 1], little = { cell: 0.07, faces: [900, 240] };
+piece("roof-room", ONE, [-1.7, -0.3, -1.5, 1.7, 2.8, 1.5], (c, p) => { block(c, -1.4, -1.15, 1.4, 1.15, -0.2, 2.35, { rim: 0.2, deep: 0.3 }); door(c, p, -0.3, 1.15, 0.85, 1.75, { flat: true }); window_(c, p, 0, 1.1, 1.4, 0.4, 0.5, { side: true, bars: false }); ends(p, -1.2, 1.2, 1.9, 1.15, false, 0.22, 0.5); }, little);
+piece("roof-upper", ONE, [-2.8, -0.3, -2.3, 2.8, 3.9, 2.3], (c, p) => { block(c, -2.4, -1.9, 2.4, 1.9, -0.2, 3.3, { rim: 0.26, deep: 0.45 }); door(c, p, 1.2, 1.9, 0.95, 1.95); for (const x of [-1.5, -0.3]) window_(c, p, x, 1, 1.9, 0.5, 0.95, { flat: false }); for (const s of [-1, 1]) window_(c, p, 0, 1, s * 2.4, 0.5, 0.9, { side: true, s }); ends(p, -2.1, 2.1, 2.75, 1.9, false, 0.28); spout(p, -1.9, 2.95, 1.9); }, { cell: 0.075, faces: [1800, 420] });
+piece("roof-low", ONE, [-1.6, -0.2, -1.1, 1.6, 0.7, 1.1], (c) => { c.add(slope(-1.4, -0.9, 1.4, 0.9, -0.2, 0.42, 0.05, 0.1), 0.05); c.cut(box(-1.15, 0.2, -0.65, 1.15, 0.8, 0.65, 0.08), 0.05); c.add(dome(0.3, 0.05, 0, 0.7, 0.3), 0.1); }, little);
+/** Joinery alone, without clay. */
+const wares = (name, make) => piece(name, ONE, [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], (c, p) => make(p), { bare: true });
+wares("roof-mats", (p) => { for (const [x, z, w, d, s] of [[-0.9, -0.4, 0.8, 1.2, MAT], [0.85, 0.3, 0.75, 1, MAT], [0.1, 1.2, 0.6, 0.45, CLOTH]]) p.beam([x - w, 0.04, z], [x + w, 0.045, z], d, 0.03, s, 0.95); for (const [x, z, r] of [[-1.1, -0.5, 0.42], [0.9, 0.2, 0.36]]) for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI, b = ((i + 1) / 9) * 2 * PI; p.face([[x + cos(a) * r, 0.05, z + sin(a) * r], [x, 0.05 + r * 0.5, z], [x + cos(b) * r, 0.05, z + sin(b) * r]], CLAYPOT, 0.9); } });
+wares("roof-jars", (p) => { for (const [x, z, h, r] of [[0, 0, 0.8, 0.3], [0.6, 0.15, 0.6, 0.24], [0.25, 0.6, 0.5, 0.2], [-0.5, 0.35, 0.7, 0.26], [-0.45, -0.3, 0.42, 0.2]]) p.jar(x, 0, z, h, r); p.beam([-0.9, 0.04, -0.7], [0.3, 0.05, -0.7], 0.5, 0.05, MAT, 0.9); });
+wares("roof-wood", (p) => { for (let i = 0; i < 16; i++) { const y = 0.05 + Math.floor(i / 6) * 0.1, z = -0.35 + (i % 6) * 0.13 + roll() * 0.05, l = 0.8 + roll() * 0.6; p.beam([-l, y, z + (roll() - 0.5) * 0.2], [l, y + 0.03, z + (roll() - 0.5) * 0.2], 0.08 + roll() * 0.05, 0.08, WOOD, 0.7 + roll() * 0.2, true); } });
+wares("roof-shade", (p) => { shelter(p, -1.5, -1.1, 1.5, 1.1, 0, 1.9); p.beam([-0.9, 0.04, 0], [0.9, 0.05, 0], 1.3, 0.03, MAT, 0.7); p.jar(1.1, 0, 0.7, 0.55, 0.2); });
+wares("roof-cloth", (p) => { shelter(p, -1.2, -1, 1.2, 1, 0, 1.75, CLOTH); });
+wares("roof-line", (p) => { for (const x of [-1.6, 1.6]) p.beam([x, -0.1, 0], [x, 1.7, 0], 0.07, 0.07, WOOD, 0.8, true); p.beam([-1.6, 1.62, 0], [1.6, 1.62, 0], 0.025, 0.025, WOOD, 0.7); for (const [x, w, h] of [[-0.9, 0.42, 0.8], [0.05, 0.36, 1.05], [0.95, 0.4, 0.7]]) { const q = [[x - w, 1.62 - h, 0.05], [x + w, 1.62 - h, -0.04], [x + w, 1.62, 0], [x - w, 1.62, 0]]; p.face(q, CLOTH, 0.95); p.face([...q].reverse(), CLOTH, 0.8); } });
+// A yard of low walls that leans on a house; a tree may stand in it.
+piece("yard", ONE, [-3.6, -0.6, -3.1, 3.6, 2.5, 3.1], (c, p) => { for (const [a, b, d, e] of [[-3.3, 2.45, 3.3, 2.8], [-3.3, -2.8, -2.95, 2.8], [2.95, -2.8, 3.3, 2.8]]) c.add(slope(a, b, d, e, -0.5, 1.95, 0.012, 0.1), 0.08); door(c, p, 1.4, 2.8, 1, 1.7, { flat: true }); p.jar(-2.5, 0, 2, 0.7, 0.27); p.jar(-2, 0, 2.15, 0.5, 0.2); }, { cell: 0.09, faces: [1500, 380], bend: 0.09 });
 
 // A length of town wall: mud brick that leans in, a walk behind the merlons.
 piece("wall", [14, 11, 25.2], [-7.05, -0.3, -4.3, 7.05, 13.4, 4.3], (c, p) => {
