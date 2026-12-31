@@ -88,6 +88,8 @@ export class Built {
         // The map has a portico for each side of it; here it is one building.
         else if (kind === "mosque-stone") { if (!this.where.has(kind)) this.add(kind, { ...item, x: 0, z: 0, turn: 0, size: [1, 1, 1] }); }
         else if (kind === "mosque" && part.piece === "towered") this.add(kind, { ...item, turn: item.turn + Math.PI, size: [sx, 38, sz * 0.68] });
+        // On the map al-Aqsa opens at the back of its piece; this one was modelled with its arcade in front.
+        else if (kind === "aqsa") this.add(kind, { ...item, turn: item.turn + Math.PI, y: item.y + 0.2, luck: 0.1 + hash(kind.length, place.length) * 0.45 });
         // The floor of a court lies a little over the land about it. What stands in several places of one town is of one clay.
         else this.add(kind, GREAT.has(kind) && !/porch|dome/.test(kind) ? { ...item, y: item.y + 0.2, luck: 0.1 + hash(kind.length, place.length) * 0.45 } : item);
       }
