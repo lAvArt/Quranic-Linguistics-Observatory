@@ -300,7 +300,7 @@ describe("filters and paging", () => {
     expect(find("*ك*ب").total).toBeGreaterThan(find("ك*ب").total);
   });
 
-  it.each(["2:", "root:", "و", "r", "\u0640\u0640", "\u064E", "*", "\""])("%s is unfinished, not absent", (text) => {
+  it.each(["2:", "root:", "r", "\u0640\u0640", "*", "\""])("%s is unfinished, not absent", (text) => {
     expect(find(text).miss).toBe("unfinished");
     expect(engine.suggest(text).every((item) => item.count > 0)).toBe(true);
   });

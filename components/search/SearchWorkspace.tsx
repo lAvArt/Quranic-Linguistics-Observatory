@@ -10,7 +10,10 @@ import ActiveFilters, { countFilters } from "@/components/search/results/ActiveF
 import FacetPanel from "@/components/search/results/FacetPanel";
 import FilterSheet from "@/components/search/results/FilterSheet";
 import ResultList from "@/components/search/results/ResultList";
-import ResultSummary, { Count } from "@/components/search/results/ResultSummary";
+import { Count } from "@/components/search/results/Count";
+import LetterBoard from "@/components/search/results/LetterBoard";
+import PartBoard from "@/components/search/results/PartBoard";
+import ResultSummary from "@/components/search/results/ResultSummary";
 import SearchExamples from "@/components/search/results/SearchExamples";
 import AppWorkspaceShell from "@/components/ui/AppWorkspaceShell";
 import { trackPerformanceMetric } from "@/lib/analytics/events";
@@ -38,7 +41,7 @@ function AddressWatcher({ onChange }: { onChange: () => void }) {
 
 /** What "this root" is for a result: its commonest root, or its word if it has none. */
 function subjectOf(result: SearchResult | null): ExploreSubject | null {
-  if (!result?.total || result.kind === "verse" || result.kind === "surah" || result.kind === "tag") return null;
+  if (!result?.total || ["verse", "surah", "tag", "letter", "part"].includes(result.kind)) return null;
   const root = result.roots[0]?.root;
   const lemma = result.facets.lemma[0]?.[0];
   return root || lemma ? { root, lemma } : null;
@@ -58,6 +61,7 @@ export default function SearchWorkspace() {
   }, []);
 
   const typed = query.text.trim();
+  const asked = Boolean(typed || query.filters.parts?.length);
   const near = parseSearchQuery(typed).near ?? null;
   const subject = subjectOf(result);
   // An affix or a phrase has no neighbours of its own; the dictionary word does.
@@ -70,8 +74,8 @@ export default function SearchWorkspace() {
   const canSort = Boolean(result && result.kind !== "verse" && result.kind !== "surah" && result.tiers.filter(Boolean).length > 1);
 
   const setMode = (mode: SearchMode) => {
-    const { surah, place, tag } = query.filters;
-    go({ ...query, mode, filters: { surah, place, tag } });
+    const { surah, place, tag, parts } = query.filters;
+    go({ ...query, mode, filters: { surah, place, tag, parts } });
   };
 
   return (
@@ -80,13 +84,17 @@ export default function SearchWorkspace() {
       <div className={styles.layout}>
         <SearchBox text={query.text} mode={query.mode} engine={engine} onType={search.type} onMode={setMode} onPick={go} />
 
-        {status === "failed" ? (
+        {status === "failed" || (query.filters.parts?.length && search.parts.status === "failed") ? (
           <div className={styles.message} role="alert" data-testid="search-failed">
             <h2 className={styles.lead}>{tPage("failed.title")}</h2>
             <p className={styles.note}>{tPage("failed.body")}</p>
             <button type="button" className={styles.loadMore} onClick={search.retry}>{tPage("failed.retry")}</button>
           </div>
-        ) : !typed ? (
+        ) : !asked && query.mode === "part" ? (
+          <PartBoard onGo={go} />
+        ) : !asked && query.mode === "letter" && engine ? (
+          <LetterBoard engine={engine} onGo={go} />
+        ) : !asked && query.mode !== "letter" ? (
           <SearchExamples onGo={go} />
         ) : !engine || !result ? (
           <p className={styles.note} role="status" data-testid="search-preparing">{tPage("preparing")}</p>
@@ -97,7 +105,7 @@ export default function SearchWorkspace() {
             <div className={`${styles.columns} ${canFilter ? styles.hasSide : ""}`}>
               {canFilter ? (
                 <aside className={styles.side} aria-label={tPage("filters.title")} data-testid="search-filters">
-                  <FacetPanel result={result} onFilters={setFilters} />
+                  <FacetPanel result={result} onFilters={setFilters} parts={search.parts} />
                 </aside>
               ) : null}
               <div className={styles.main}>
@@ -131,13 +139,13 @@ export default function SearchWorkspace() {
             </div>
             {sheetOpen && canFilter ? (
               <FilterSheet onClose={closeSheet} words={tPage("count.words", { n: result.total })}>
-                <FacetPanel result={result} onFilters={setFilters} />
+                <FacetPanel result={result} onFilters={setFilters} parts={search.parts} />
               </FilterSheet>
             ) : null}
           </>
         )}
 
-        {typed && (subject || near) ? null : explore()}
+        {asked && (subject || near) ? null : explore()}
       </div>
     </AppWorkspaceShell>
   );

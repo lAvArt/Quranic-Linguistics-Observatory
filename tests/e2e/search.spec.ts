@@ -209,6 +209,58 @@ test("half a query is not called missing", async ({ page }) => {
   }
 });
 
+test("one letter lists every word that has it, and where", async ({ page }) => {
+  await open(page, "en", { q: "ق" });
+  await expect(total(page)).toHaveAttribute("data-total", "7020");
+  await expect(total(page)).toContainText("7,034 times");
+  await page.getByTestId("letter-at-end").click();
+  await expect(page).toHaveURL(/at=end/);
+  const last = page.getByTestId("search-result").first().locator("mark").first();
+  expect((await last.textContent())?.replace(/[^\u0621-\u064A]/g, "").endsWith("ق")).toBe(true);
+});
+
+test("a letter is picked from the board", async ({ page }) => {
+  await page.goto("/ar/search?mode=letter");
+  await page.getByTestId("letter-ظ").click();
+  await expect(total(page)).toHaveAttribute("data-total", "853");
+});
+
+test("word parts are picked, combined, shared by link and undone", async ({ page }) => {
+  await page.goto("/en/search?mode=part");
+  await page.getByTestId("part-att.3MP").click();
+  await expect(total(page)).toHaveAttribute("data-total", "3455");
+  // Only the pronoun is marked inside its word.
+  await expect(page.getByTestId("search-result").first().locator("mark span span").first()).toHaveText(/^ه[\u064B-\u0652]?م[\u064B-\u0652]?$/);
+
+  await page.getByTestId("search-filters").getByTestId("parts-aspect").getByRole("button", { name: "Verb tense" }).click();
+  const past = page.getByTestId("search-filters").getByTestId("part-aspect.PERF");
+  const promised = Number((await past.textContent())?.replace(/\D/g, ""));
+  await past.click();
+  await expect(total(page)).toHaveAttribute("data-total", String(promised));
+
+  await page.reload();
+  await expect(total(page)).toHaveAttribute("data-total", String(promised));
+  await page.getByTestId("search-active-filters").getByRole("button", { name: /Past/ }).click();
+  await expect(total(page)).toHaveAttribute("data-total", "3455");
+});
+
+test("word parts are not downloaded until they are needed", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => { if (/\/data\/parts\./.test(request.url())) asked.push(request.url()); });
+  await open(page, "en", { q: "كتاب" });
+  await expect(total(page)).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await page.getByTestId("search-filters").getByTestId("facet-parts-toggle").click();
+  await expect(page.getByTestId("search-filters").getByTestId("part-picker")).toBeVisible();
+  expect(asked).toHaveLength(1);
+});
+
+test("a pronoun typed as a word also offers the joined one", async ({ page }) => {
+  await open(page, "ar", { q: "هم" });
+  await page.getByTestId("search-readings").getByRole("button", { name: /الضمير المتصل/ }).click();
+  await expect(total(page)).toHaveAttribute("data-total", "3455");
+});
+
 test("says when a verse does not exist", async ({ page }) => {
   await open(page, "en", { q: "2:999" });
   await expect(page.getByTestId("search-summary")).toContainText("There is no such verse");

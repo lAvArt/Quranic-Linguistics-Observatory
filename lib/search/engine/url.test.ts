@@ -7,7 +7,7 @@ describe("search links", () => {
     const query: SearchQuery = {
       text: "رحمة",
       mode: "word",
-      filters: { surah: [2, 3], place: "madinah", tag: ["N", "V"], lemma: ["رَحْمَة"], tier: 2 },
+      filters: { surah: [2, 3], place: "madinah", tag: ["N", "V"], lemma: ["رَحْمَة"], tier: 2, parts: ["pre.wCONJ", "att.3MP"], at: "end" },
       sort: "mushaf",
     };
     expect(searchFromParams(new URLSearchParams(searchToParams(query).toString()))).toEqual(query);
@@ -19,7 +19,7 @@ describe("search links", () => {
   });
 
   it("ignore values that mean nothing", () => {
-    expect(searchFromParams(new URLSearchParams("q=x&mode=magic&surah=0,2,900,abc&place=mars&pos=%3Cb%3E&match=no&sort=up"))).toEqual({
+    expect(searchFromParams(new URLSearchParams("q=x&mode=magic&surah=0,2,900,abc&place=mars&pos=%3Cb%3E&match=no&sort=up&part=pre,zz.w,att.%3Cb%3E&at=middle"))).toEqual({
       text: "x", mode: "all", filters: { surah: [2] }, sort: "closest",
     });
   });

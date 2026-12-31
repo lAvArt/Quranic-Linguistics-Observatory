@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { usePartLabel } from "@/components/search/partLabel";
 import { tagLabelKey } from "@/components/search/results/FacetPanel";
 import { surahDisplayName } from "@/lib/data/surahData";
 import type { SearchFilters } from "@/lib/search/engine/types";
@@ -12,8 +13,8 @@ interface ActiveFiltersProps {
 }
 
 export function countFilters(filters: SearchFilters): number {
-  const { surah = [], tag = [], lemma = [], place, tier } = filters;
-  return surah.length + tag.length + lemma.length + (place ? 1 : 0) + (tier ? 1 : 0);
+  const { surah = [], tag = [], lemma = [], parts = [], place, tier } = filters;
+  return surah.length + tag.length + lemma.length + parts.length + (place ? 1 : 0) + (tier ? 1 : 0);
 }
 
 /** Every filter in force, each removable with one press. */
@@ -21,7 +22,8 @@ export default function ActiveFilters({ filters, onFilters }: ActiveFiltersProps
   const t = useTranslations("SearchPage");
   const tAll = useTranslations();
   const locale = useLocale();
-  const { surah = [], tag = [], lemma = [], place, tier } = filters;
+  const { full: partName } = usePartLabel();
+  const { surah = [], tag = [], lemma = [], parts = [], place, tier } = filters;
   const without = <T,>(list: T[], value: T) => (list.length > 1 ? list.filter((item) => item !== value) : undefined);
 
   const chips: { key: string; name: string; arabic?: boolean; next: SearchFilters }[] = [];
@@ -35,6 +37,9 @@ export default function ActiveFilters({ filters, onFilters }: ActiveFiltersProps
   }
   for (const value of lemma) {
     chips.push({ key: `lemma:${value}`, name: value, arabic: true, next: { ...filters, lemma: without(lemma, value) } });
+  }
+  for (const value of parts) {
+    chips.push({ key: `part:${value}`, name: partName(value), next: { ...filters, parts: without(parts, value) } });
   }
   if (!chips.length) return null;
 

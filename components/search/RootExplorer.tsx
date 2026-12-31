@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import NearbyPanel from "@/components/search/NearbyPanel";
 import { spacedRoot } from "@/components/search/readingLabel";
-import { Count } from "@/components/search/results/ResultSummary";
+import { Count } from "@/components/search/results/Count";
 import CorpusIndex from "@/components/ui/CorpusIndex";
 import { posTagKey } from "@/lib/corpus/posLabel";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";

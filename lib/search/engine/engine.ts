@@ -16,6 +16,7 @@ import {
   spellingKeys,
   type LatinKeys,
 } from "@/lib/search/engine/keys";
+import { countIn, LETTER_BOARD, LETTER_BOARD_FORMS, LETTER_BOARD_MARKS, letterCount, letterPattern, letterRanges, lettersOf, LETTER_VARIANTS } from "@/lib/search/engine/letters";
 import { findSurah, parseQuery, phraseWords, surahsStartingWith, wholeSurah, type ParsedQuery, type VerseRange } from "@/lib/search/engine/parse";
 import type {
   Interpretation,
@@ -31,6 +32,9 @@ import type {
   Suggestion,
   Tier,
 } from "@/lib/search/engine/types";
+import type { PartsFile } from "@/lib/search/parts/partsFile";
+import { prepareParts, type PreparedParts } from "@/lib/search/parts/prepare";
+import { countOfPart, partsCalled, partsWritten } from "@/lib/search/parts/words";
 
 export interface EngineMeta {
   /** English sense of a root by its corpus spelling, or null where none is recorded. */
@@ -66,6 +70,8 @@ interface Answer {
   miss?: MissReason;
   /** Readings that are not simply the lemmas of the hits. */
   readings?: Interpretation[];
+  /** Per text: how often the letters asked for occur in it. */
+  times?: Uint8Array;
 }
 
 type KeyTable = Map<string, number[]>;
@@ -117,7 +123,7 @@ const mostFirst = (counts: Uint32Array) => counted(counts).sort((a, b) => b[1] -
 /** Too little typed to say that it is not in the Quran: "2:", "r", "و". */
 function isUnfinished(text: string, main: ParsedQuery["main"]): boolean {
   if (!main) return true;
-  if (main.kind === "verse") return false;
+  if (main.kind === "verse" || main.kind === "letter") return false;
   return baseKey(text).replace(/[^\p{L}]/gu, "").length < (hasArabic(text) ? 2 : 3);
 }
 
@@ -496,6 +502,57 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     name.at = [...spots].sort((a, b) => a[0] - b[0]);
   }
 
+  // --- letters and word parts -----------------------------------------------
+  let parts: PreparedParts | null = null;
+  const allWords = () => collect(matchEntries(() => true, 0), false);
+
+  const partReading = (code: string): Interpretation => ({
+    kind: "part",
+    label: code,
+    count: countOfPart(code),
+    query: { text: "", mode: "part", filters: { parts: [code] } },
+  });
+
+  /** Times per text, and the words they are in. */
+  function countLetters(pattern: RegExp): { times: Uint8Array; words: number; total: number } {
+    const times = Uint8Array.from(texts, (text) => countIn(text, pattern));
+    let inWords = 0;
+    let total = 0;
+    entryUses.forEach((uses, e) => {
+      const n = times[eText[e]];
+      if (n) inWords += uses;
+      total += n * uses;
+    });
+    return { times, words: inWords, total };
+  }
+
+  let board: Map<string, { words: number; times: number }> | null = null;
+  function letterCounts() {
+    board ??= new Map([...LETTER_BOARD, ...LETTER_BOARD_FORMS, ...LETTER_BOARD_MARKS].map((letter) => {
+      const { words: inWords, total } = countLetters(letterPattern(letter)!);
+      return [letter, { words: inWords, times: total }];
+    }));
+    return board;
+  }
+
+  function answerLetter(text: string, at: SearchFilters["at"]): Answer {
+    const pattern = letterPattern(text, at);
+    if (!pattern) return { kind: "letter", hits: NO_HITS, miss: "letters-in-arabic" };
+    const { times } = countLetters(pattern);
+    const hits = collect(matchEntries((e) => times[eText[e]] > 0, 0), false);
+    // The letters that open a surah stand alone, and so come first.
+    const alone = texts.map((word) => baseKey(word) === baseKey(text));
+    hits.rank = hits.start.map((w) => (alone[eText[words[w]]] ? 1 : 2));
+    const typed = lettersOf(text);
+    const variants = (LETTER_VARIANTS[typed] ?? []).map((letter): Interpretation => ({
+      kind: "letter",
+      label: letter,
+      count: letterCounts().get(letter)?.words ?? 0,
+      query: { text: letter, mode: "letter" },
+    }));
+    return { kind: "letter", hits, times, readings: [...partsWritten(text).map(partReading), ...variants] };
+  }
+
   // --- answering ------------------------------------------------------------
   const isEmpty = (hits: Hits) => hits.start.length === 0;
 
@@ -544,7 +601,8 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     if (where) return { kind: "word", hits: wordsLike(text, where) };
     const hits = collect(matchWord(text));
     const surah = findSurah(text);
-    const readings = surah ? [surahReading(surah)] : [];
+    const readings = [...partsWritten(text), ...partsCalled(text)].map(partReading);
+    if (surah) readings.push(surahReading(surah));
     if (!isEmpty(hits)) return { kind: "word", hits, readings };
 
     const root = rootsFor(text);
@@ -649,12 +707,14 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     const named = findNames(text).sure;
     // A compound name found as this very phrase is not a second reading of it.
     const readings = named.filter((name) => name.at.length !== hits.start.length).map(nameReading);
+    readings.unshift(...partsCalled(text).map(partReading));
     const surah = findSurah(text);
     if (surah) readings.push(surahReading(surah));
     if (!isEmpty(hits)) return { kind: "phrase", hits, readings };
     if (named.length) return { kind: "name", hits: nameHits(named) };
     if (surah) return answerVerse(wholeSurah(surah));
-    return answerScattered(parts);
+    const scattered = answerScattered(parts);
+    return { ...scattered, readings: [...partsCalled(text).map(partReading), ...(scattered.readings ?? [])] };
   }
 
   /** The words of a phrase that never occurs, wherever one ayah holds them all. */
@@ -773,6 +833,7 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     const bySound = [...heard, ...alsoHeard].filter((l) => !nameLemmas.has(l)).map((l) => lemmaReading(l, "translit"));
     const bySense = meant.map((r) => rootReading(r, "meaning"));
     const readings: Interpretation[] = [
+      ...(english ? partsCalled(text).map(partReading) : []),
       ...named.map(nameReading),
       ...(soundsRight ? [...bySound, ...bySense] : [...bySense, ...bySound]),
       ...(english ? mentioned.map(nameReading) : []),
@@ -794,14 +855,17 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     // Several words that mean nothing together may still be known one by one.
     const parts = text.split(/\s+/).filter((part) => part.length > 2);
     const each = parts.length > 1 ? parts.flatMap((part) => (answerLatin(part, mode).readings ?? []).slice(0, 1)) : [];
-    return { kind: english ? "meaning" : "translit", readings: each, hits: NO_HITS, miss: english ? "no-meaning" : "nothing" };
+    return { kind: english ? "meaning" : "translit", readings: [...readings, ...each], hits: NO_HITS, miss: english ? "no-meaning" : "nothing" };
   }
 
   function answer(query: SearchQuery): Answer & { parsed: ReturnType<typeof parseQuery> } {
-    const mode = query.mode ?? "all";
+    const mode = query.mode === "part" ? "all" : query.mode ?? "all";
+    const byParts = Boolean(query.filters?.parts?.length);
     const parsed = parseQuery(query.text, mode);
     const main = parsed.main;
-    if (!main) return { kind: "empty", hits: NO_HITS, parsed };
+    if (!main) return byParts && !query.text.trim() ? { kind: "part", hits: allWords(), parsed } : { kind: "empty", hits: NO_HITS, parsed };
+    // With parts chosen, a verse or a surah says where to look for them.
+    if (byParts && main.kind === "verse") return { kind: "part", hits: allWords(), parsed: { ...parsed, main: null, range: main.range } };
     const result = ((): Answer => {
       switch (main.kind) {
         case "verse": return answerVerse(main.range);
@@ -811,7 +875,11 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
         case "meaning": return hasArabic(main.text) ? { kind: "meaning", hits: NO_HITS, miss: "meaning-in-english" } : answerMeaning(main.text);
         case "phrase": return answerPhrase(main.text);
         case "latin": return answerLatin(main.text, mode);
-        case "word": return answerWord(main.text, main.where);
+        case "letter": return answerLetter(main.text, query.filters?.at);
+        // One letter is no word: it is every word that holds it.
+        case "word": return mode === "all" && !main.where && letterCount(main.text) === 1
+          ? answerLetter(main.text, query.filters?.at)
+          : answerWord(main.text, main.where);
         case "tag": return { kind: "tag", hits: collect(matchEntries((e) => classOf(tagOf(e)) === main.pos, 0), false) };
       }
     })();
@@ -864,12 +932,16 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     const wantTag = filters.tag?.length ? new Set(filters.tag.map((tag) => tags.indexOf(tag))) : null;
     const wantLemma = filters.lemma?.length ? new Set(filters.lemma.map(lemmaId)) : null;
     const wantTier = filters.tier ?? null;
+    if (filters.parts?.length && !parts) throw new Error("The word parts are not loaded");
+    const wantParts = filters.parts?.length ? parts!.filter(filters.parts) : null;
 
     // Arrays rather than maps: pos:N alone asks this of thirty thousand words.
     const surahFacet = new Uint32Array(115);
     const tagFacet = new Uint32Array(tags.length);
     const lemmaFacet = new Uint32Array(lemmas.length);
     const rootFacet = new Uint32Array(roots.length);
+    const patternUses = new Uint32Array(parts?.patternCount ?? 0);
+    let times = 0;
     const place: [number, number] = [0, 0];
     const tiers: [number, number, number, number] = [0, 0, 0, 0];
     const start: number[] = [];
@@ -891,7 +963,8 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
         (wantPlace && (wantPlace === "makkah") !== makki ? 2 : 0) |
         (wantTag && !wantTag.has(tagOf(entry)) ? 4 : 0) |
         (wantLemma && !wantLemma.has(lemmaOf(entry)) ? 8 : 0) |
-        (wantTier && hits.tier[i] !== wantTier ? 16 : 0);
+        (wantTier && hits.tier[i] !== wantTier ? 16 : 0) |
+        (wantParts?.verdict[parts!.patternOf[w]] ? 32 : 0);
       // A facet counts what its own filter hides, and nothing the others hide:
       // that is what makes every number equal what choosing it will list.
       if (!(fails & ~1)) surahFacet[surah]++;
@@ -899,7 +972,9 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
       if (perWord && !(fails & ~4)) tagFacet[tagOf(entry)]++;
       if (perWord && !(fails & ~8) && lemmas[lemmaOf(entry)]) lemmaFacet[lemmaOf(entry)]++;
       if (hits.tier[i] && !(fails & ~16)) tiers[hits.tier[i] - 1]++;
+      if (parts && perWord && !(fails & ~32)) patternUses[parts.patternOf[w]]++;
       if (fails) continue;
+      if (found.times) times += found.times[eText[entry]];
       start.push(w);
       length.push(hits.length[i]);
       tier.push(hits.tier[i]);
@@ -919,6 +994,7 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
       place,
       tag: mostFirst(tagFacet).map(([t, n]) => [tags[t], n]),
       lemma: mostFirst(lemmaFacet).map(([l, n]) => [lemmas[l], n]),
+      parts: parts?.countCodes(patternUses, wantParts) ?? [],
     };
 
     const mode = query.mode ?? "all";
@@ -926,6 +1002,7 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
       kind: found.kind,
       query,
       total: start.length,
+      times: found.times ? times : null,
       ayahs: order.length,
       surahs: surahs.reduce((sum, n) => sum + n, 0),
       tiers,
@@ -934,7 +1011,7 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
       approximate: Boolean(found.loosened),
       loosened: found.loosened ?? null,
       miss: hits.start.length ? null : found.readings?.length || !isUnfinished(query.text, parsed.main) ? found.miss ?? "nothing" : "unfinished",
-      elsewhere: mode === "all" || hits.start.length ? 0 : find({ text: query.text }).total,
+      elsewhere: mode === "all" || mode === "part" || hits.start.length ? 0 : find({ text: query.text }).total,
       roots: mostFirst(rootFacet).slice(0, 5).map(([r]) => ({ root: roots[r], count: rootCount[r], gloss: rootGlosses[r] })),
       hits: { start: new Int32Array(start), length: new Uint8Array(length), tier: new Uint8Array(tier) },
       ayahOrder: new Int32Array(order),
@@ -967,6 +1044,13 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
   // --- reading results ------------------------------------------------------
   function page(result: SearchResult, offset: number, limit: number): ResultAyah[] {
     const { start, length, tier } = result.hits;
+    const { filters = {}, text } = result.query;
+    const pattern = result.kind === "letter" ? letterPattern(text, filters.at) : null;
+    const chosen = filters.parts?.length ? filters.parts : null;
+    const marksOf = (w: number) => {
+      const marks = pattern ? letterRanges(texts[eText[words[w]]], pattern) : chosen && parts ? parts.ranges(w, chosen) : [];
+      return marks.length ? { marks } : {};
+    };
     return [...result.ayahOrder.slice(offset, offset + limit)].map((ayah) => {
       const first = ayahStart[ayah];
       const end = ayahStart[ayah + 1];
@@ -981,6 +1065,7 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
             lemma: lemmas[lemmaOf(entry)],
             root: roots[rootOf(entry)],
             tag: tags[tagOf(entry)],
+            ...marksOf(start[i] + k),
           });
         }
       }
@@ -1024,8 +1109,9 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
       add({ kind: "word", label: text, count: result.total, query: { text } });
     }
     if (!result.approximate) for (const reading of result.interpretations) if (reading.kind !== "lemma") add(reading);
+    for (const code of partsCalled(text, true).slice(0, 2)) add(partReading(code));
     const single = arabic && !/\s/.test(text);
-    if (single || result.kind === "root") {
+    if ((single && result.kind !== "letter") || result.kind === "root") {
       const letters = result.kind === "root" ? result.roots[0]?.root ?? text : text;
       for (const r of rootsFor(letters).slice(0, 2)) add(rootReading(r, "root"));
       if (result.roots[0]) add(rootReading(roots.indexOf(result.roots[0].root), "root"));
@@ -1049,7 +1135,12 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     return out.slice(0, limit);
   }
 
-  return { search, page, suggest, coverage };
+  function useParts(file: PartsFile) {
+    parts = prepareParts(file);
+    last = null;
+  }
+
+  return { search, page, suggest, coverage, useParts, letterCounts };
 }
 
 function lowerBound(sorted: Int32Array, value: number): number {

@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Count } from "@/components/search/results/ResultSummary";
+import PartPicker from "@/components/search/PartPicker";
+import { Count } from "@/components/search/results/Count";
 import { isQacTag, posTagKey, QAC_TAG_POS } from "@/lib/corpus/posLabel";
 import { surahDisplayName } from "@/lib/data/surahData";
+import type { EngineStatus } from "@/lib/hooks/useCorpusSearch";
 import type { SearchFilters, SearchResult } from "@/lib/search/engine/types";
 import styles from "@/components/search/search.module.css";
 
@@ -18,9 +20,11 @@ export function tagLabelKey(tag: string) {
 interface FacetPanelProps {
   result: SearchResult;
   onFilters: (filters: SearchFilters) => void;
+  /** The index of word parts is its own download, fetched when this is opened. */
+  parts: { status: EngineStatus; load: () => void };
 }
 
-export default function FacetPanel({ result, onFilters }: FacetPanelProps) {
+export default function FacetPanel({ result, onFilters, parts }: FacetPanelProps) {
   const t = useTranslations("SearchPage.filters");
   const tAll = useTranslations();
   const locale = useLocale();
@@ -60,6 +64,17 @@ export default function FacetPanel({ result, onFilters }: FacetPanelProps) {
         label={(tag) => tAll(tagLabelKey(tag))}
         onToggle={(tag) => onFilters({ ...filters, tag: toggle(filters.tag, tag) })}
       />
+      {result.kind === "phrase" ? null : (
+        <PartsFacet
+          key={filters.parts?.length || result.query.mode === "part" ? "open" : "closed"}
+          startOpen={Boolean(filters.parts?.length) || result.query.mode === "part"}
+          counts={facets.parts}
+          chosen={filters.parts ?? []}
+          status={parts.status}
+          onOpen={parts.load}
+          onChange={(codes) => onFilters({ ...filters, parts: codes.length ? codes : undefined })}
+        />
+      )}
       <FacetList
         name="lemma"
         title={t("lemma")}
@@ -78,6 +93,36 @@ export default function FacetPanel({ result, onFilters }: FacetPanelProps) {
         onToggle={(surah) => onFilters({ ...filters, surah: toggle(filters.surah, surah) })}
       />
     </div>
+  );
+}
+
+interface PartsFacetProps {
+  startOpen: boolean;
+  counts: [string, number][];
+  chosen: string[];
+  status: EngineStatus;
+  onOpen: () => void;
+  onChange: (codes: string[]) => void;
+}
+
+function PartsFacet({ startOpen, counts, chosen, status, onOpen, onChange }: PartsFacetProps) {
+  const t = useTranslations("SearchPage.parts");
+  const [open, setOpen] = useState(startOpen);
+  const byCode = useMemo(() => Object.fromEntries(counts), [counts]);
+  useEffect(() => { if (open && status === "idle") onOpen(); }, [open, status, onOpen]);
+
+  return (
+    <section className={styles.facet} data-testid="facet-parts">
+      <button type="button" className={styles.partToggle} aria-expanded={open} onClick={() => setOpen(!open)} data-testid="facet-parts-toggle">
+        <span>{t("open")}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {!open ? null : status === "ready" ? <PartPicker counts={byCode} chosen={chosen} onChange={onChange} folded /> : (
+        <p className={styles.note} role="status">{t(status === "failed" ? "failed" : "loading")}</p>
+      )}
+    </section>
   );
 }
 

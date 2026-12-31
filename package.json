@@ -49,6 +49,7 @@
     "i18n:pseudo": "node scripts/pseudo-localize.js",
     "fetch:morphology": "node scripts/fetch-morphology.js",
     "data:corpus": "tsx scripts/build-corpus.ts",
+    "data:parts": "tsx scripts/build-parts.ts",
     "data:home": "tsx scripts/build-home-featured.ts",
     "data:rijal": "tsx scripts/import-rijal.ts",
     "audit:engine": "tsx scripts/audit-search-engine.ts",

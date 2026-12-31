@@ -1,4 +1,8 @@
-export type SearchMode = "all" | "word" | "root" | "name" | "meaning" | "phrase";
+import type { LetterPlace } from "@/lib/search/engine/letters";
+import type { PartsFile } from "@/lib/search/parts/partsFile";
+
+/** `letter` looks inside words. `part` answers like `all`; it is where the page offers word parts. */
+export type SearchMode = "all" | "word" | "root" | "name" | "meaning" | "phrase" | "letter" | "part";
 export type SearchSort = "closest" | "mushaf";
 export type RevelationSide = "makkah" | "madinah";
 
@@ -21,6 +25,10 @@ export interface SearchFilters {
   /** Vocalised lemmas, as the corpus writes them. */
   lemma?: string[];
   tier?: Tier;
+  /** Part codes (lib/search/parts/codes.ts). The engine needs `useParts` first. */
+  parts?: string[];
+  /** Where in the word the letters must be. Only for a letter search. */
+  at?: LetterPlace;
 }
 
 export interface SearchQuery {
@@ -30,12 +38,12 @@ export interface SearchQuery {
   sort?: SearchSort;
 }
 
-export type InterpretationKind = "surah" | "name" | "root" | "lemma" | "translit" | "meaning";
+export type InterpretationKind = "surah" | "name" | "root" | "lemma" | "translit" | "meaning" | "letter" | "part";
 
 /** One way of reading the query, offered as a choice. */
 export interface Interpretation {
   kind: InterpretationKind;
-  /** Arabic for everything but a surah, whose number it is. */
+  /** Arabic for everything but a surah, whose number it is, and a word part, whose code it is. */
   label: string;
   /** What the search box said this reading means, e.g. a root's recorded gloss. */
   detail?: string;
@@ -45,10 +53,10 @@ export interface Interpretation {
 }
 
 /** What the listed results are. Decides the sentence above them. */
-export type ResultKind = "empty" | "verse" | "surah" | "word" | "phrase" | "root" | "lemma" | "name" | "translit" | "meaning" | "tag";
+export type ResultKind = "empty" | "verse" | "surah" | "word" | "phrase" | "root" | "lemma" | "name" | "translit" | "meaning" | "tag" | "letter" | "part";
 
 /** Why there is nothing to list, when that is more specific than "no results". */
-export type MissReason = "no-such-verse" | "no-meaning" | "meaning-in-english" | "unfinished" | "nothing";
+export type MissReason = "no-such-verse" | "no-meaning" | "meaning-in-english" | "letters-in-arabic" | "unfinished" | "nothing";
 
 /** How the engine had to loosen the query before anything matched. */
 export type Loosened = "spelling" | "affix" | "prefix" | "same-ayah" | "some-words";
@@ -58,6 +66,8 @@ export interface SearchFacets {
   place: [makkah: number, madinah: number];
   tag: [tag: string, count: number][];
   lemma: [lemma: string, count: number][];
+  /** Empty until the word parts are loaded. */
+  parts: [code: string, count: number][];
 }
 
 export interface SearchResult {
@@ -65,6 +75,8 @@ export interface SearchResult {
   query: SearchQuery;
   /** Matching words; whole occurrences for a phrase; ayahs for a verse reference. */
   total: number;
+  /** For letters: how many times they occur, since a word can hold them twice. */
+  times: number | null;
   ayahs: number;
   surahs: number;
   /** Counts per tier. All zero unless the query was a word. */
@@ -94,6 +106,8 @@ export interface HitWord {
   lemma: string;
   root: string;
   tag: string;
+  /** The letters of the word that were asked for, as [start, end); absent when it is the whole word. */
+  marks?: [start: number, end: number][];
 }
 
 export interface ResultAyah {
@@ -123,4 +137,8 @@ export interface SearchEngine {
   page(result: SearchResult, offset: number, limit: number): ResultAyah[];
   suggest(text: string, limit?: number): Suggestion[];
   coverage: MeaningCoverage;
+  /** Gives the engine the index of word parts, which is a separate download. */
+  useParts(file: PartsFile): void;
+  /** Words and times each letter of the boards occurs. Worked out on first use. */
+  letterCounts(): ReadonlyMap<string, { words: number; times: number }>;
 }

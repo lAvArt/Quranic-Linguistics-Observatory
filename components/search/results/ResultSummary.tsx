@@ -2,9 +2,12 @@
 
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { readingLabel, spacedRoot } from "@/components/search/readingLabel";
+import { usePartLabel, useReadingLabel } from "@/components/search/partLabel";
+import { spacedRoot } from "@/components/search/readingLabel";
+import { Count } from "@/components/search/results/Count";
 import { posTagKey, QAC_TAG_POS } from "@/lib/corpus/posLabel";
 import { surahDisplayName } from "@/lib/data/surahData";
+import { letterCount, lettersOf } from "@/lib/search/engine/letters";
 import { parseQuery } from "@/lib/search/engine/parse";
 import type { Interpretation, MeaningCoverage, ResultAyah, SearchFilters, SearchQuery, SearchResult, Tier } from "@/lib/search/engine/types";
 import styles from "@/components/search/search.module.css";
@@ -24,12 +27,15 @@ const quote = (chunks: ReactNode) => <bdi className={styles.term} lang="ar">{chu
 export default function ResultSummary({ result, first, coverage, onGo, onFilters }: ResultSummaryProps) {
   const t = useTranslations("SearchPage");
   const locale = useLocale();
+  const readingLabel = useReadingLabel();
+  const { full: partName } = usePartLabel();
   const { query, kind, tiers, interpretations, facets } = result;
   const filters = query.filters ?? {};
   const typed = query.text.trim();
   const inAyahs = kind === "verse" || kind === "surah";
 
-  const numbers = t("numbers", {
+  const numbers = t(result.times === null ? "numbers" : "numbersLetters", {
+    times: t("count.times", { n: result.times ?? 0 }),
     words: t(kind === "phrase" ? "count.times" : "count.words", { n: result.total }),
     ayahs: t("count.ayahs", { n: result.ayahs }),
     surahs: t("count.surahs", { n: result.surahs }),
@@ -41,7 +47,7 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
 
   // One reading is already on screen unless it is of another kind, like a surah
   // that shares its name with a word.
-  const otherReadings = interpretations.length > 1 || missing || (interpretations[0]?.kind === "surah" && !inAyahs)
+  const otherReadings = interpretations.length > 1 || missing || interpretations[0]?.kind === "part" || interpretations[0]?.kind === "letter" || (interpretations[0]?.kind === "surah" && !inAyahs)
     ? interpretations
     : [];
   const shownTiers = TIERS.filter((tier) => tiers[tier - 1] > 0);
@@ -83,6 +89,23 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
         </div>
       ) : null}
 
+      {kind === "letter" && result.miss !== "letters-in-arabic" ? (
+        <div className={styles.chipRow} role="group" aria-label={t("letters.place")}>
+          {([undefined, "start", "end"] as const).map((at) => (
+            <button
+              key={at ?? "anywhere"}
+              type="button"
+              className={styles.chip}
+              aria-pressed={filters.at === at}
+              data-testid={`letter-at-${at ?? "anywhere"}`}
+              onClick={() => onFilters({ ...filters, at })}
+            >
+              {t(`letters.${at ?? "anywhere"}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {showTiers || wholeRoots.length ? (
         <div className={styles.chipRow}>
           {showTiers ? shownTiers.map((tier) => (
@@ -118,7 +141,7 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
           <h3 className={styles.smallHead}>{t(missing ? "tryInstead" : "didYouMean")}</h3>
           <div className={styles.chipRow}>
             {otherReadings.map((reading) => {
-              const label = readingLabel(reading, locale);
+              const label = readingLabel(reading);
               return (
                 <button
                   key={`${reading.kind}:${reading.label}`}
@@ -146,9 +169,17 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
     </div>
   );
 
+  /** The verses the word parts were looked for in, when the box names some. */
+  function inRange(): ReactNode {
+    const main = typed ? parseQuery(query.text, "all").main : null;
+    if (main?.kind !== "verse") return null;
+    const { surah, from, to, whole } = main.range;
+    return <>{surahDisplayName(surah, locale)}{whole ? null : <> <bdi dir="ltr">{surah}:{from}{to > from ? `–${to}` : ""}</bdi></>}</>;
+  }
+
   function lead(): ReactNode {
     const join = (labels: string[]) => labels.slice(0, 4).join(t("listSeparator")) + (labels.length > 4 ? "…" : "");
-    const labelled = (of: Interpretation["kind"]) => interpretations.filter((i) => i.kind === of).map((i) => readingLabel(i, locale).text);
+    const labelled = (of: Interpretation["kind"]) => interpretations.filter((i) => i.kind === of).map((i) => readingLabel(i).text);
     const rich = (key: string, labels: string[]) => t.rich(`lead.${key}`, { term: join(labels), typed: cleanTyped, n: labels.length, q: quote });
     const cleanTyped = typed.replace(/^\S+:/, "") || typed;
 
@@ -175,6 +206,12 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
         return rich("lemma", facets.lemma.map(([lemma]) => lemma));
       case "translit":
         return rich("translit", facets.lemma.map(([lemma]) => lemma));
+      case "letter":
+        return t.rich("lead.letter", { term: letterCount(typed) ? lettersOf(typed) : typed, n: letterCount(typed), q: quote });
+      case "part": {
+        const where = inRange();
+        return <>{t("lead.part", { term: (filters.parts ?? []).map(partName).join(t("partsAnd")) })}{where ? <> ({where})</> : null}</>;
+      }
       case "tag": {
         const tag = facets.tag[0]?.[0];
         const pos = QAC_TAG_POS[tag as keyof typeof QAC_TAG_POS] ?? "P";
@@ -191,7 +228,3 @@ function TagLead({ pos }: { pos: "N" | "V" | "P" | "ADJ" | "PRON" }) {
   return t("SearchPage.lead.tag", { term: t(posTagKey({ pos })) });
 }
 
-export function Count({ n }: { n: number }) {
-  const locale = useLocale();
-  return <span className={styles.count}>{new Intl.NumberFormat(locale).format(n)}</span>;
-}

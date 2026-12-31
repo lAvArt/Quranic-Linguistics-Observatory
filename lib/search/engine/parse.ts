@@ -18,7 +18,7 @@ export interface ParsedQuery {
   /** The part that decides how to search; null when only fields were given. */
   main:
     | { kind: "verse"; range: VerseRange }
-    | { kind: "word" | "phrase" | "latin" | "root" | "lemma" | "name" | "meaning"; text: string; where?: "prefix" | "contains" | "pattern" }
+    | { kind: "word" | "phrase" | "latin" | "root" | "lemma" | "name" | "meaning" | "letter"; text: string; where?: "prefix" | "contains" | "pattern" }
     | { kind: "tag"; pos: PartOfSpeech }
     | null;
   root?: string;
@@ -151,6 +151,9 @@ export function phraseWords(text: string): string[] {
 export function parseQuery(raw: string, mode: SearchMode): ParsedQuery {
   const text = plainLetters(raw).trim();
   if (!text) return { main: null };
+  if (mode === "letter") return { main: { kind: "letter", text } };
+  // The word-parts mode only changes what the page offers beside the box.
+  if (mode === "part") mode = "all";
 
   const quoted = QUOTED.exec(text);
   if (quoted && mode === "all") return { main: textQuery(quoted[1], "phrase") };
