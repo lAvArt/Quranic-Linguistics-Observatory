@@ -43,8 +43,16 @@ const MIN_RIBBON = 1.5;
 /** Space above the ribbons for the scope switch. */
 const HEAD_SPACE = 68;
 /** Screen pixels: labels keep this size at every zoom. */
-const LABEL_PX = 15;
+const LABEL_PX = 17;
+/** A form that takes much of the root is also written larger, up to this. */
+const LABEL_PX_MAX = 28;
 const COUNT_PX = 12;
+/** Room beside the bars of the start list: the root's name and its count. */
+const START_NAME = 72;
+const START_COUNT = 44;
+const START_WIDTH = 860;
+/** The heading above the start list, with the padding round both. */
+const START_HEAD = 104;
 
 function ribbonPath(x1: number, x2: number, y1: number, y2: number, thickness: number): string {
   const half = thickness / 2;
@@ -52,11 +60,18 @@ function ribbonPath(x1: number, x2: number, y1: number, y2: number, thickness: n
   return `M${x1},${y1 - half} C${mid},${y1 - half} ${mid},${y2 - half} ${x2},${y2 - half} L${x2},${y2 + half} C${mid},${y2 + half} ${mid},${y1 + half} ${x1},${y1 + half} Z`;
 }
 
+/** Whether a form's name has room inside its part of the bar. */
+function fitsInBar(lemma: string, width: number): boolean {
+  const letters = lemma.replace(/\p{M}/gu, "").length;
+  return width >= letters * 9 + 14;
+}
+
 /**
  * One root and the forms it takes, as ribbons sized by how often each occurs.
  *
- * Without a root it lists the surah's commonest ones instead: every root at
- * once is hundreds of crossing ribbons that answer no question.
+ * Without a root it draws the surah's commonest ones instead, each as a bar
+ * split into its forms: every root at once is hundreds of crossing ribbons that
+ * answer no question.
  */
 export default function RootFlowSankey({
   flows,
@@ -92,7 +107,13 @@ export default function RootFlowSankey({
   );
   const total = forms.reduce((sum, form) => sum + form.tokenIds.length, 0);
   const starters = useMemo(
-    () => (root ? [] : commonestRoots(flows, selectedSurahId, STARTER_ROOTS)),
+    () =>
+      root
+        ? []
+        : commonestRoots(flows, selectedSurahId, STARTER_ROOTS).map((starter) => ({
+            ...starter,
+            forms: formsOfRoot(flows, starter.root, selectedSurahId),
+          })),
     [flows, root, selectedSurahId]
   );
   const pickableRoots = useMemo(() => roots.filter(Boolean), [roots]);
@@ -116,8 +137,8 @@ export default function RootFlowSankey({
   const layout = useMemo(() => {
     const compact = area.width < COMPACT_WIDTH;
     const side = compact ? 12 : 32;
-    const rootWidth = compact ? 76 : 120;
-    const labelWidth = compact ? 112 : 170;
+    const rootWidth = compact ? 78 : 130;
+    const labelWidth = compact ? 112 : 180;
     const top = area.y + HEAD_SPACE;
     const height = Math.max(area.height - HEAD_SPACE - 16, 160);
     // Each row first gets its minimum; the ribbons share what is left, so the
@@ -131,7 +152,7 @@ export default function RootFlowSankey({
     const startY = top + Math.max(0, (height - content) / 2);
     const middle = startY + content / 2;
 
-    const width = Math.min(area.width, 940);
+    const width = Math.min(area.width, 1040);
     const left = area.x + (area.width - width) / 2;
     // Arabic reads from the right, so there the root stands on the right.
     const place = (offset: number) => (rtl ? left + width - offset : left + offset);
@@ -150,19 +171,20 @@ export default function RootFlowSankey({
         y,
         height: heights[i],
         thickness: thickness[i],
+        labelPx: Math.min(compact ? 22 : LABEL_PX_MAX, Math.max(LABEL_PX, thickness[i] * 0.34)),
         path: ribbonPath(place(rootEdge), place(formEdge), from, y, thickness[i]),
       };
     });
-    const boxHeight = Math.max(stack, 58);
+    const stem = Math.max(stack, 24);
     return {
       rows,
-      rootBox: {
-        x: rtl ? place(rootEdge) : place(side),
-        y: middle - boxHeight / 2,
-        width: rootWidth,
-        height: boxHeight,
-        cx: place(side + rootWidth / 2),
-        cy: middle,
+      root: {
+        edge: place(rootEdge),
+        top: middle - stem / 2,
+        height: stem,
+        labelX: place(rootEdge - 16),
+        labelPx: compact ? 30 : 42,
+        y: middle,
       },
       formX: place(formEdge),
       countX: place(formEdge + 24),
@@ -187,6 +209,13 @@ export default function RootFlowSankey({
     if (lexicalColorMode === "frequency") return getFrequencyColor(Math.log1p(tokenIds.length) / Math.log1p(maxCount), theme);
     return getNodeColor(tokenById.get(tokenIds[0])?.pos ?? "N");
   };
+  // One gradient a colour: a ribbon leaves the root in the root's own light and
+  // arrives in the colour of its word type.
+  const ribbonColors = [...new Set(layout.rows.map((row) => colorOf(row.lemma, row.tokenIds)))];
+  const startTrack = Math.max(0, Math.min(area.width - 32, START_WIDTH) - START_NAME - START_COUNT);
+  // All the rows in one view where they fit, and never too small to press.
+  const startRow = Math.min(54, Math.max(40, (area.height - START_HEAD) / Math.max(starters.length, 1)));
+  const startMax = Math.max(1, ...starters.map((starter) => starter.count));
 
   const scopeSwitch = (
     <div className="root-forms-scope" role="group" aria-label={ts("scope")}>
@@ -224,7 +253,7 @@ export default function RootFlowSankey({
           </button>
         )}
       </div>
-      {root && lexicalColorMode === "theme" && (
+      {lexicalColorMode === "theme" && (
         <div className="viz-legend" data-tour-id="viz-legend">
           <span className="eyebrow" style={{ fontSize: "0.7em" }}>{ts("legend")}</span>
           {(["N", "V", "ADJ"] as const).map((pos) => (
@@ -263,12 +292,29 @@ export default function RootFlowSankey({
           <div className="root-forms-start-inner">
             <h2>{t("startTitle")}</h2>
             <p>{starters.length > 0 ? t("startBody", { surah: surahName }) : t("loading")}</p>
-            <ol data-testid="sankey-starter-roots">
+            <ol data-testid="sankey-starter-roots" style={{ "--bar-start": rtl ? "0 0 0 100%" : "0 100% 0 0", "--row": `${startRow}px` } as React.CSSProperties}>
               {starters.map((starter) => (
                 <li key={starter.root}>
                   <button type="button" onClick={() => onRootSelect?.(starter.root)}>
                     <span className="root-forms-start-root" lang="ar">{starter.root}</span>
-                    <span>{t("wordCount", { count: starter.count })}</span>
+                    <span className="root-forms-bar" aria-hidden="true" style={{ width: (startTrack * starter.count) / startMax }}>
+                      {starter.forms.map((form) => (
+                        <span
+                          key={form.lemma}
+                          lang="ar"
+                          style={{
+                            flexGrow: form.tokenIds.length,
+                            "--form": colorOf(form.lemma, form.tokenIds),
+                          } as React.CSSProperties}
+                        >
+                          {fitsInBar(form.lemma, (startTrack * form.tokenIds.length) / startMax) && form.lemma}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="root-forms-start-count">
+                      <span aria-hidden="true">{fmt(starter.count)}</span>
+                      <span className="sr-only">{t("wordCount", { count: starter.count })}</span>
+                    </span>
                   </button>
                 </li>
               ))}
@@ -301,21 +347,47 @@ export default function RootFlowSankey({
               className="viz-canvas root-forms-svg"
               data-testid="root-forms"
             >
-              <g ref={gRef}>
-                {layout.rows.map((row) => (
-                  <path
-                    key={row.lemma}
-                    className="root-forms-ribbon"
-                    d={row.path}
-                    fill={colorOf(row.lemma, row.tokenIds)}
-                    opacity={hoveredLemma === null ? 0.5 : hoveredLemma === row.lemma ? 0.85 : 0.18}
-                  />
+              <defs>
+                {ribbonColors.map((color, i) => (
+                  <linearGradient
+                    key={color}
+                    id={`root-forms-flow-${i}`}
+                    gradientUnits="userSpaceOnUse"
+                    x1={layout.root.edge}
+                    x2={layout.formX}
+                    y1={0}
+                    y2={0}
+                  >
+                    <stop offset="0" className="root-forms-flow-start" />
+                    <stop offset="0.45" stopColor={color} stopOpacity={0.42} />
+                    <stop offset="1" stopColor={color} stopOpacity={0.88} />
+                  </linearGradient>
                 ))}
-                <rect className="root-forms-root" x={layout.rootBox.x} y={layout.rootBox.y} width={layout.rootBox.width} height={layout.rootBox.height} rx={10} />
-                <text className="root-forms-label" x={layout.rootBox.cx} y={layout.rootBox.cy} dy="-0.05em" textAnchor="middle" style={{ fontSize: `calc(22 * var(--label-unit, 1px))` }}>
+              </defs>
+              <g ref={gRef}>
+                <g key={pictureKey} className="root-forms-flow" style={{ transformOrigin: `${layout.root.edge}px 0px` }}>
+                  {layout.rows.map((row) => (
+                    <path
+                      key={row.lemma}
+                      className="root-forms-ribbon"
+                      d={row.path}
+                      fill={`url(#root-forms-flow-${ribbonColors.indexOf(colorOf(row.lemma, row.tokenIds))})`}
+                      opacity={hoveredLemma === null || hoveredLemma === row.lemma ? 1 : 0.22}
+                    />
+                  ))}
+                </g>
+                <rect className="root-forms-root" x={layout.root.edge - 3} y={layout.root.top} width={6} height={layout.root.height} rx={3} />
+                <text
+                  className="root-forms-label"
+                  x={layout.root.labelX}
+                  y={layout.root.y}
+                  textAnchor={rtl ? "start" : "end"}
+                  direction="ltr"
+                  style={{ fontSize: `calc(${layout.root.labelPx} * var(--label-unit, 1px))` }}
+                >
                   {root}
                 </text>
-                <text className="root-forms-count" x={layout.rootBox.cx} y={layout.rootBox.cy} dy="1.6em" textAnchor="middle" data-testid="root-forms-total">
+                <text className="root-forms-count" x={layout.root.labelX} y={layout.root.y} dy={`${(layout.root.labelPx * 0.72) / COUNT_PX + 0.8}em`} textAnchor="end" data-testid="root-forms-total">
                   {t("wordCount", { count: total })}
                 </text>
                 {layout.rows.map((row) => (
@@ -323,6 +395,10 @@ export default function RootFlowSankey({
                     key={row.lemma}
                     className="root-forms-row"
                     data-count={row.tokenIds.length}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${row.lemma}: ${t("wordCount", { count: row.tokenIds.length })}`}
+                    opacity={hoveredLemma === null || hoveredLemma === row.lemma ? 1 : 0.4}
                     onMouseEnter={() => {
                       setHoveredLemma(row.lemma);
                       onTokenHover(row.tokenIds[0]);
@@ -330,6 +406,13 @@ export default function RootFlowSankey({
                     onMouseLeave={() => {
                       setHoveredLemma(null);
                       onTokenHover(null);
+                    }}
+                    onFocus={() => setHoveredLemma(row.lemma)}
+                    onBlur={() => setHoveredLemma(null)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
+                      onTokenFocus(row.tokenIds[0]);
                     }}
                     onClick={() => onTokenFocus(row.tokenIds[0])}
                   >
@@ -339,7 +422,15 @@ export default function RootFlowSankey({
                     <text className="root-forms-count" x={layout.countX} y={row.y} dy="0.35em" textAnchor="middle">
                       {fmt(row.tokenIds.length)}
                     </text>
-                    <text className="root-forms-label" x={layout.labelX} y={row.y} dy="0.35em" textAnchor={rtl ? "end" : "start"} direction="ltr">
+                    <text
+                      className="root-forms-label"
+                      x={layout.labelX}
+                      y={row.y}
+                      dy="0.35em"
+                      textAnchor={rtl ? "end" : "start"}
+                      direction="ltr"
+                      style={{ fontSize: `calc(${row.labelPx} * var(--label-unit, 1px))` }}
+                    >
                       {row.lemma}
                     </text>
                   </g>
@@ -370,17 +461,46 @@ export default function RootFlowSankey({
           transition: opacity 0.12s ease;
         }
         .root-forms-root {
-          fill: var(--bg-1);
-          stroke: var(--selection);
-          stroke-width: 1.5;
+          fill: var(--selection);
+        }
+        .root-forms-flow-start {
+          stop-color: var(--selection);
+          stop-opacity: 0.3;
         }
         .root-forms-row {
           cursor: pointer;
+          transition: opacity 0.12s ease;
+        }
+        .root-forms-row:focus-visible {
+          outline: none;
+        }
+        .root-forms-row:focus-visible > rect:first-child {
+          stroke: var(--selection);
+          stroke-width: 2;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          .root-forms-flow {
+            animation: root-forms-pour 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+          }
+          .root-forms-bar {
+            animation: root-forms-fill 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+          }
+        }
+        @keyframes root-forms-pour {
+          from {
+            opacity: 0;
+            transform: scaleX(0.7);
+          }
+        }
+        @keyframes root-forms-fill {
+          from {
+            clip-path: inset(var(--bar-start));
+          }
         }
         .root-forms-label {
           fill: var(--ink);
           font-family: var(--font-arabic, "Amiri"), serif;
-          font-size: calc(${LABEL_PX + 2} * var(--label-unit, 1px));
+          font-size: calc(${LABEL_PX} * var(--label-unit, 1px));
           pointer-events: none;
         }
         .root-forms-count {
@@ -448,49 +568,80 @@ export default function RootFlowSankey({
           text-align: center;
         }
         .root-forms-start-inner {
-          width: min(100%, 640px);
+          width: min(100%, ${START_WIDTH}px);
           margin: auto;
-          text-align: center;
         }
         .root-forms-start h2 {
-          margin: 0 0 6px;
+          margin: 0 0 4px;
           font-size: 1.2rem;
           color: var(--ink);
         }
         .root-forms-start p {
-          margin: 0 0 18px;
+          margin: 0 0 14px;
           font-size: 0.9rem;
           color: var(--ink-secondary);
         }
         .root-forms-start ol {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-          gap: 10px;
           margin: 0;
           padding: 0;
           list-style: none;
         }
         .root-forms-start li button {
-          display: grid;
-          gap: 2px;
+          display: flex;
+          align-items: center;
           width: 100%;
-          padding: 10px 8px;
-          border: 1px solid var(--line);
-          border-radius: 12px;
-          background: var(--bg-1);
+          height: var(--row);
+          padding: 0;
+          border: 0;
+          border-radius: 10px;
+          background: transparent;
           color: var(--ink-secondary);
           font: inherit;
-          font-size: 0.78rem;
+          text-align: start;
           cursor: pointer;
         }
         .root-forms-start li button:hover {
-          border-color: var(--selection);
+          background: color-mix(in srgb, var(--selection) 7%, transparent);
         }
         .root-forms-start-root {
+          flex: 0 0 ${START_NAME}px;
+          padding-inline: 8px 12px;
           font-family: var(--font-arabic, "Amiri"), serif;
-          font-size: 1.5rem;
-          line-height: 1.6;
+          font-size: 1.45rem;
+          line-height: 1;
           color: var(--ink);
+          text-align: end;
+        }
+        .root-forms-bar {
+          display: flex;
+          flex: none;
+          gap: 2px;
+          height: 68%;
+        }
+        .root-forms-bar > span {
+          flex-basis: 0;
+          min-width: 2px;
+          display: grid;
+          place-items: center;
+          overflow: hidden;
+          border-radius: 3px;
+          background: color-mix(in srgb, var(--form) 42%, var(--bg-1));
+          box-shadow: inset 0 -3px 0 var(--form);
+          color: var(--ink);
+          font-family: var(--font-arabic, "Amiri"), serif;
+          font-size: 1.05rem;
+          line-height: 1;
+          white-space: nowrap;
+          transition: background-color 0.12s ease;
+        }
+        .root-forms-start li button:hover .root-forms-bar > span {
+          background: color-mix(in srgb, var(--form) 64%, var(--bg-1));
+        }
+        .root-forms-start-count {
+          padding-inline-start: 10px;
+          font-size: 0.85rem;
+          font-variant-numeric: tabular-nums;
         }
         .root-forms-action {
           min-height: 44px;

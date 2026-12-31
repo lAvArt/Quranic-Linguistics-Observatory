@@ -59,6 +59,8 @@ export const LINE_PITCH = 1.85;
 export const WORD_GAP = 0.34;
 /** The least clear space between two ayahs, in lines. */
 const AYAH_GAP = 0.55;
+/** Up to this many lines the ring is open: a smaller hub buys larger words. */
+const OPEN_RING = 14;
 
 const TAU = Math.PI * 2;
 
@@ -112,7 +114,8 @@ export function buildRing(source: CorpusToken[], measure: Measure, maxLine = 44)
     const wrapped = wrap(tokens, widths, length);
     const reach = Math.max(...wrapped.lines.map((line) => line.length));
     const slots = wrapped.lines.length + ayahCount * AYAH_GAP;
-    const inner = Math.max((slots * LINE_PITCH) / (2 * Math.PI), reach * 0.75, 7);
+    const isOpen = wrapped.lines.length <= OPEN_RING;
+    const inner = Math.max((slots * LINE_PITCH) / (2 * Math.PI), reach * (isOpen ? 0.5 : 0.75), isOpen ? 5.4 : 7);
     const outer = inner + reach;
     if (!best || outer < best.outer) best = { wrapped, inner, outer, slots };
   }
@@ -213,11 +216,15 @@ export function rootLinks(tokens: CorpusToken[]): { links: RootLink[]; ayahsByRo
   return { links, ayahsByRoot, countByRoot };
 }
 
-/** One faint line per pair of ayahs, the commonest roots first. */
+/**
+ * One faint line per pair of ayahs, the rarest roots first. In a long surah the
+ * commonest roots join each ayah to the next and say nothing; a root that comes
+ * back only once or twice joins ayahs far apart, which is what is worth seeing.
+ */
 export function backgroundWeb(links: RootLink[], countByRoot: Map<string, number>, cap: number): RootLink[] {
   const seen = new Set<string>();
   const out: RootLink[] = [];
-  for (const link of [...links].sort((a, b) => (countByRoot.get(b.root) ?? 0) - (countByRoot.get(a.root) ?? 0))) {
+  for (const link of [...links].sort((a, b) => (countByRoot.get(a.root) ?? 0) - (countByRoot.get(b.root) ?? 0))) {
     const key = `${link.from}-${link.to}`;
     if (seen.has(key)) continue;
     seen.add(key);

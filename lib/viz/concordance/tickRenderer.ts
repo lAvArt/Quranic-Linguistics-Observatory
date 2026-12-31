@@ -325,18 +325,26 @@ export function createTickRenderer(canvas: HTMLCanvasElement): TickRenderer | nu
 
 /** CSS colour → RGBA 0–1, via a scratch canvas so any CSS syntax works. */
 export function parseColour(css: string, alpha = 1): [number, number, number, number] {
-  if (typeof document === "undefined") return [0.5, 0.5, 0.5, alpha];
+  // Asked for every frame while rings move; a canvas each time is not free.
+  let base = parsed.get(css);
+  if (!base) parsed.set(css, (base = readColour(css)));
+  return [base[0], base[1], base[2], base[3] * alpha];
+}
+const parsed = new Map<string, [number, number, number, number]>();
+
+function readColour(css: string): [number, number, number, number] {
+  if (typeof document === "undefined") return [0.5, 0.5, 0.5, 1];
   const c = document.createElement("canvas").getContext("2d");
-  if (!c) return [0.5, 0.5, 0.5, alpha];
+  if (!c) return [0.5, 0.5, 0.5, 1];
   c.fillStyle = "#000";
   c.fillStyle = css;
   const v = String(c.fillStyle);
   if (v.startsWith("#")) {
     const hex = v.slice(1);
-    return [parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255, alpha];
+    return [parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255, 1];
   }
   const m = v.match(/rgba?\(([^)]+)\)/);
-  if (!m) return [0.5, 0.5, 0.5, alpha];
+  if (!m) return [0.5, 0.5, 0.5, 1];
   const parts = m[1].split(",").map((x) => parseFloat(x));
-  return [parts[0] / 255, parts[1] / 255, parts[2] / 255, (parts[3] ?? 1) * alpha];
+  return [parts[0] / 255, parts[1] / 255, parts[2] / 255, parts[3] ?? 1];
 }

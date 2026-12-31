@@ -196,7 +196,6 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
             highlightRoot={selectedRoot}
             selectedSurahId={selectedSurahId}
             theme={theme}
-            showLabels={true}
             lexicalColorMode="frequency"
           />
         );

@@ -1783,39 +1783,48 @@ body {
   animation: sm-fade-in 180ms ease-out;
 }
 
+.sm-centre {
+  --sm-eyebrow: max(20px, calc(9px * var(--sm-u, 1)));
+  --sm-title: max(54px, calc(18px * var(--sm-u, 1)));
+  --sm-arabic: max(44px, calc(16px * var(--sm-u, 1)));
+  --sm-root: max(118px, calc(34px * var(--sm-u, 1)));
+  --sm-sub: max(22px, calc(10px * var(--sm-u, 1)));
+  --sm-hint: max(17px, calc(9px * var(--sm-u, 1)));
+}
+
 .sm-centre-eyebrow {
   fill: var(--ink-muted);
-  font-size: max(20px, calc(9px * var(--sm-u, 1)));
+  font-size: var(--sm-eyebrow);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .sm-centre-title {
   fill: var(--ink);
-  font-size: max(54px, calc(18px * var(--sm-u, 1)));
+  font-size: var(--sm-title);
   font-weight: 600;
 }
 
 .sm-centre-arabic {
   fill: var(--accent);
-  font-size: max(44px, calc(16px * var(--sm-u, 1)));
+  font-size: var(--sm-arabic);
   font-family: var(--font-arabic, "Amiri"), serif;
 }
 
 .sm-centre-root {
   fill: var(--ink);
-  font-size: max(118px, calc(34px * var(--sm-u, 1)));
+  font-size: var(--sm-root);
   font-family: var(--font-arabic, "Amiri"), serif;
 }
 
 .sm-centre-sub {
   fill: var(--ink-secondary, var(--ink));
-  font-size: max(22px, calc(10px * var(--sm-u, 1)));
+  font-size: var(--sm-sub);
 }
 
 .sm-centre-hint {
   fill: var(--ink-muted);
-  font-size: max(17px, calc(9px * var(--sm-u, 1)));
+  font-size: var(--sm-hint);
   letter-spacing: 0.04em;
 }
 
@@ -2398,6 +2407,22 @@ body {
   touch-action: none;
 }
 
+/* Labels that grow with the camera: their shaped outlines are scaled, where the
+   browser would otherwise shape every one again at each step of a zoom. Not for a
+   view that holds its labels at one size on screen: there it is the slower way. */
+.root-field text,
+.companions text {
+  text-rendering: geometricPrecision;
+}
+
+/* Set by useZoom while the scale is changing: the marks sliding past the pointer
+   are not being pointed at. Only where a hover redraws the picture; elsewhere
+   restyling every mark costs more than it saves. */
+.root-field[data-zooming] > g,
+.companions[data-zooming] > g {
+  pointer-events: none;
+}
+
 /* ============================================================================
    Theme Text Color Consistency
    ============================================================================ */
@@ -2697,6 +2722,19 @@ body {
   height: 3px;
   border-radius: 2px;
   flex-shrink: 0;
+}
+
+/* The one line above a drawing that says what it shows, or what the pointer is on. */
+.viz-caption {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink);
+  pointer-events: none;
 }
 
 /* Encoding notes ("Size = ayahs", "Height = words") — plain muted caption
@@ -4944,11 +4982,6 @@ body {
   }
 }
 
-/* Collocation graph's "Heuristic estimate" badge, under the title row. */
-.collocation-heuristic-badge {
-  top: calc(var(--header-clearance) + 64px);
-}
-
 /* ============================================================================
    Root frequency page (/frequency)
    Server-rendered: the "Top N" filter is CSS-only (hidden radios + :has()) so
@@ -5545,7 +5578,7 @@ body {
 .cr-meta { display: flex; gap: 5px; color: var(--ink-muted); min-inline-size: 0; overflow: hidden; white-space: nowrap; }
 .cr-meta > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .cr-count { color: var(--ink-muted); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
-.cr-meta .cr-count::before { content: "· "; }
+.cr-meta > span + .cr-count::before { content: "· "; }
 .cr-x {
   margin-inline-start: auto;
   flex: 0 0 auto;

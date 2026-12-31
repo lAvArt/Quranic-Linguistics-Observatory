@@ -408,6 +408,9 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
       centre.style.top = `${f.cy}px`;
     }
 
+    // With one root there is nothing to meet: its ayahs keep the root's colour.
+    const lit = L.selection.roots.length === 1 ? ink.roots[0] : ink.meeting;
+
     const back = mask & BACK && backRef.current ? prepare(backRef.current, w, h, dpr) : null;
     if (back) {
       drawScale(back, f, ink, L.aligned && !turning && L.view !== "overlaid");
@@ -416,7 +419,7 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
       } else if (L.layout) {
         // Once turned, the histogram's positions describe unrotated rings.
         const histAlpha = L.toggles.histogram ? fadeRef.current * (L.aligned || turning ? 0.33 : 1) : 0;
-        drawHistogram(back, f, L.histogram, ink, histAlpha);
+        drawHistogram(back, f, L.histogram, lit, histAlpha);
         if (L.toggles.threads) drawThreads(back, f, threadsFor(L.layout.order, L.selection, poses), poses, ink, fadeRef.current);
         drawSurahNumbers(back, f, poses, ink);
       }
@@ -442,10 +445,11 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
         palette: {
           slots: [
             parseColour(ink.ink, L.theme === "dark" ? 0.13 : 0.17),
-            parseColour(ink.roots[0]),
-            parseColour(ink.roots[1]),
-            parseColour(ink.roots[2]),
-            parseColour(ink.meeting),
+            // A step quieter than the meetings, which are what the view is for.
+            parseColour(ink.roots[0], 0.78),
+            parseColour(ink.roots[1], 0.78),
+            parseColour(ink.roots[2], 0.78),
+            parseColour(lit),
           ],
           makki: parseColour(ink.makki),
           madani: parseColour(ink.madani),
@@ -994,9 +998,17 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
                   </span>
                 ))}
               </p>
-              <p className="cr-centre-gloss">{roots.map((r) => (r.gloss ?? r.bw).split(" / ")[0]).join(" · ")}</p>
+              {/* The glosses are English; an Arabic reader has the roots themselves. */}
+              {locale === "ar" ? null : <p className="cr-centre-gloss">{roots.map((r) => (r.gloss ?? r.bw).split(" / ")[0]).join(" · ")}</p>}
               <p className="cr-centre-meta">
-                <b>{nf.format(shownSurahs)}</b> {t("surahsWord")} · <b>{nf.format(selection?.totalMeetings ?? 0)}</b> {t("meetingsWord")}
+                <b>{nf.format(shownSurahs)}</b> {t("surahsWord")} ·{" "}
+                {roots.length === 1 ? (
+                  <b>{t("ayahCount", { n: selection?.totalMeetings ?? 0 })}</b>
+                ) : (
+                  <>
+                    <b>{nf.format(selection?.totalMeetings ?? 0)}</b> {t("meetingsWord")}
+                  </>
+                )}
               </p>
             </div>
           ) : null}

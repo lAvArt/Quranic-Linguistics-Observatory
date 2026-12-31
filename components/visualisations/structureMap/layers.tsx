@@ -275,6 +275,10 @@ export const LabelLayer = memo(function LabelLayer({ labels }: { labels: LabelSp
           className={`sm-label sm-label--${l.kind}${l.arabic ? " is-arabic" : ""}${l.heavy ? " is-heavy" : ""}${l.strong ? " is-strong" : ""}`}
           transform={`translate(${f2(l.x)},${f2(l.y)})${l.rotate ? ` rotate(${l.rotate.toFixed(1)})` : ""}`}
           textAnchor={l.anchor}
+          // Anchors are worked out left to right. On an Arabic page the text
+          // would inherit rtl, which swaps start and end and writes every name
+          // back across its own dots. The words themselves still run rtl.
+          direction="ltr"
           dy="0.35em"
         >
           {l.text}

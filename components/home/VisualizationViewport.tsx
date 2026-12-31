@@ -133,7 +133,6 @@ export default function VisualizationViewport({
             highlightRoot={selectedRoot}
             selectedSurahId={selectedSurahId}
             theme={theme}
-            showLabels={true}
             lexicalColorMode={lexicalColorMode}
           />
         );

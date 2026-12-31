@@ -46,17 +46,22 @@ export interface FarPicture {
 }
 /** Largest side of the kept picture, in device pixels; nearer than this, culling is cheaper. */
 const FAR_LIMIT = 2600;
+/** How far the kept picture is stretched or shrunk within one gesture before it is drawn again. */
+const FAR_STRETCH = 2.4;
 
 export function drawFar(kept: FarPicture | null, ratio: number, camera: Camera, scene: RingScene, state: RingState, moving: boolean): FarPicture | null {
+  const same = !!kept && kept.scene === scene && sameState(kept.state, state);
+  // A little soft while the hand moves, and sharp again as soon as it rests: all
+  // the strokes and the web, drawn anew at every step of a zoom, cannot keep up.
+  if (kept && same && moving && camera.k < TEXT_FROM) {
+    const scale = camera.k / kept.camera.k;
+    if (scale > 1 / FAR_STRETCH && scale < FAR_STRETCH) return kept;
+  }
   if (camera.k >= STROKE_UNTIL) return null;
   const half = (scene.ring.outer + 1) * camera.k + 4;
   const side = Math.ceil(half * 2 * ratio);
   if (side > FAR_LIMIT) return null;
-  if (kept && kept.scene === scene && sameState(kept.state, state)) {
-    const scale = camera.k / kept.camera.k;
-    const turned = Math.abs(camera.turn - kept.camera.turn);
-    if ((scale === 1 && turned === 0) || (moving && scale > 0.7 && scale < 1.4)) return kept;
-  }
+  if (kept && same && camera.k === kept.camera.k && camera.turn === kept.camera.turn) return kept;
   const canvas = kept?.canvas ?? document.createElement("canvas");
   canvas.width = side;
   canvas.height = side;
@@ -241,12 +246,14 @@ function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number,
     ctx.beginPath();
     ctx.arc(cx, cy, foot, 0, 2 * Math.PI);
     ctx.stroke();
-    const webAlpha = (root ? 0.08 : 0.26) * (1 - reading);
+    // A full web is kept fainter, line by line, than one of a few threads.
+    const webAlpha = (root ? 0.08 : clamp(0.62 - scene.web.length * 0.0007, 0.34, 0.6)) * (1 - reading);
     if (webAlpha > 0.01) {
       ctx.globalAlpha = webAlpha;
-      ctx.lineWidth = 0.7;
+      ctx.lineWidth = 0.8;
       ctx.strokeStyle = scene.thread;
       arcs(scene.web);
+      clearHub(ctx, cx, cy, foot);
     }
     if (root) {
       ctx.strokeStyle = scene.accent;
@@ -256,6 +263,8 @@ function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number,
     }
     ctx.globalAlpha = 1;
   }
+
+  drawSlices(ctx, width, height, camera, scene, state);
 
   /* The words. Only slices that reach the screen are visited in detail. */
   const strokes = new Map<string, number[]>();
@@ -284,7 +293,7 @@ function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number,
         const match = !!root && word.token.root === root;
         const hovered = word.token.id === state.hoverWord;
         const color = match ? scene.accent : root || (active && !isActive) ? scene.ink : scene.colorOf(word);
-        const alpha = match || hovered ? 1 : root ? (isActive ? 0.55 : 0.17) : active ? (isActive ? 1 : 0.28) : 0.85;
+        const alpha = match || hovered ? 1 : root ? (isActive ? 0.55 : 0.17) : active ? (isActive ? 1 : 0.28) : 0.95;
         if (match && k < 4) marks.push([(x0 + x1) / 2, (y0 + y1) / 2]);
         if (reading < 1) {
           const key = `${color}|${alpha}`;
@@ -299,7 +308,7 @@ function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number,
     }
   }
   if (reading < 1) {
-    ctx.lineWidth = Math.max(0.9, 0.9 * k);
+    ctx.lineWidth = Math.max(1, (k < 3 ? 1.15 : 0.95) * k);
     strokes.forEach((list, key) => {
       const [color, alpha] = key.split("|");
       ctx.strokeStyle = color;
@@ -336,6 +345,63 @@ function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number,
   ctx.globalAlpha = 1;
 }
 
+/** Fades the web out behind the surah's name, so the name stays easy to read. */
+function clearHub(ctx: CanvasRenderingContext2D, cx: number, cy: number, foot: number) {
+  const radius = foot * 0.62;
+  const fade = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+  fade.addColorStop(0, "rgba(0,0,0,0.9)");
+  fade.addColorStop(0.5, "rgba(0,0,0,0.72)");
+  fade.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = fade;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Fewer ayahs than this and each slice is drawn: the lines alone leave the circle unseen. */
+const SLICES_UNTIL = 40;
+
+/** The slice of the ayah being looked at and, in a short surah, every other one. */
+function drawSlices(ctx: CanvasRenderingContext2D, width: number, height: number, camera: Camera, scene: RingScene, state: RingState) {
+  const { ring } = scene;
+  const { k, x: cx, y: cy, turn } = camera;
+  const active = state.hoverAyah ?? state.selectedAyah;
+  const few = ring.ayahs.length < SLICES_UNTIL;
+  const r0 = Math.max(0, (ring.inner - 0.5) * k);
+  const r1 = (ring.outer + 0.5) * k;
+  if (r1 <= r0) return;
+  // Faint at the hub and clear at the rim, so a slice reads as light falling
+  // outwards and not as a grey plate.
+  const shade = ctx.createRadialGradient(cx, cy, r0, cx, cy, r1);
+  shade.addColorStop(0, "transparent");
+  shade.addColorStop(1, scene.ink);
+  ring.ayahs.forEach((ayah, i) => {
+    const isActive = ayah.ayah === active || ayah.ayah === state.selectedAyah;
+    if (!isActive && !few) return;
+    if (!sliceVisible(ayah, ring, camera, width, height)) return;
+    ctx.fillStyle = shade;
+    ctx.globalAlpha = isActive ? 0.2 : i % 2 === 0 ? 0.11 : 0.06;
+    const inset = few ? Math.min(0.012, (ayah.a0 - ayah.a1) * 0.08) : 0;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r1, ayah.a1 + turn + inset, ayah.a0 + turn - inset);
+    ctx.arc(cx, cy, r0, ayah.a0 + turn - inset, ayah.a1 + turn + inset, true);
+    ctx.closePath();
+    ctx.fill();
+    if (!few) return;
+    ctx.globalAlpha = isActive ? 0.9 : 0.35;
+    ctx.strokeStyle = scene.ink;
+    ctx.lineWidth = isActive ? 2 : 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r1, ayah.a1 + turn + inset, ayah.a0 + turn - inset);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+}
+
 function drawLabels(ctx: CanvasRenderingContext2D, width: number, height: number, camera: Camera, scene: RingScene, state: RingState) {
   const { ring } = scene;
   const { k, x: cx, y: cy, turn } = camera;
@@ -350,7 +416,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, width: number, height: number
   const last = ring.ayahs[ring.ayahs.length - 1]?.ayah ?? 0;
   const pixelsPerLine = ring.step * ring.inner * k;
   const every = pixelsPerLine > 11 ? 1 : last > 200 ? 25 : last > 80 ? 20 : last > 20 ? 10 : 5;
-  const size = clamp(0.6 * k, 11, 14);
+  const size = clamp(0.6 * k, 11, 16);
   for (const ayah of ring.ayahs) {
     const isActive = ayah.ayah === active || ayah.ayah === state.selectedAyah;
     if (!isActive && every > 1 && ayah.ayah !== 1 && ayah.ayah % every !== 0) continue;
@@ -369,7 +435,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, width: number, height: number
   /* The hub: what this circle is. */
   const hub = foot * 0.62;
   const hubOnScreen = cx > -hub && cy > -hub && cx < width + hub && cy < height + hub;
-  if (hub > 34 && hubOnScreen && (reading < 1 || ring.inner * k < 340)) {
+  if (hub > 28 && hubOnScreen && (reading < 1 || ring.inner * k < 340)) {
     ctx.globalAlpha = 1;
     const titleSize = clamp(hub * 0.36, 18, 40);
     const small = clamp(hub * 0.13, 12, 15);
@@ -384,7 +450,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, width: number, height: number
     ctx.font = `500 ${small}px ${scene.uiFont}`;
     rows.forEach((row) => {
       ctx.fillStyle = scene.muted;
-      ctx.fillText(row, cx, y, hub * 1.7);
+      ctx.fillText(row, cx, y, hub * 2.4);
       y += small * 1.55;
     });
   }

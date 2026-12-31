@@ -163,9 +163,9 @@ export const VIZ_EXPLAINERS: Record<VisualizationMode, VizExplainer> = {
   "root-network": {
     summaryKey: "root-network.summary",
     legend: [
-      { color: "var(--accent)", shape: "circle", labelKey: "root-network.legend.root" },
-      { color: CATEGORY_COLORS.noun, shape: "circle", labelKey: "root-network.legend.lemma" },
-      { color: NEUTRAL, shape: "line", labelKey: "root-network.legend.link" },
+      { color: CATEGORY_COLORS.noun, shape: "circle", labelKey: "root-network.legend.root" },
+      { color: CATEGORY_COLORS.verb, shape: "circle", labelKey: "root-network.legend.lemma" },
+      { color: "var(--selection)", shape: "line", labelKey: "root-network.legend.link" },
     ],
     hintKeys: [
       "root-network.hint.hover",
@@ -184,8 +184,8 @@ export const VIZ_EXPLAINERS: Record<VisualizationMode, VizExplainer> = {
   "sankey-flow": {
     summaryKey: "sankey-flow.summary",
     legend: [
-      { color: "var(--accent)", shape: "rect", labelKey: "sankey-flow.legend.root" },
-      { color: "var(--accent-2)", shape: "rect", labelKey: "sankey-flow.legend.lemma" },
+      { color: "var(--selection)", shape: "rect", labelKey: "sankey-flow.legend.root" },
+      { color: CATEGORY_COLORS.noun, shape: "rect", labelKey: "sankey-flow.legend.lemma" },
       { color: NEUTRAL, shape: "line", labelKey: "sankey-flow.legend.flow" },
     ],
     hintKeys: [
@@ -204,9 +204,9 @@ export const VIZ_EXPLAINERS: Record<VisualizationMode, VizExplainer> = {
   "collocation-network": {
     summaryKey: "collocation-network.summary",
     legend: [
-      { color: "var(--accent)", shape: "circle", labelKey: "collocation-network.legend.root" },
-      { color: "var(--accent-2)", shape: "circle", labelKey: "collocation-network.legend.collocate" },
-      { color: CATEGORY_COLORS.preposition, shape: "line", labelKey: "collocation-network.legend.pmi" },
+      { color: "var(--selection)", shape: "circle", labelKey: "collocation-network.legend.root" },
+      { color: CATEGORY_COLORS.noun, shape: "circle", labelKey: "collocation-network.legend.collocate" },
+      { color: "var(--ink-muted)", shape: "line", labelKey: "collocation-network.legend.pmi" },
     ],
     hintKeys: [
       "collocation-network.hint.hover",
