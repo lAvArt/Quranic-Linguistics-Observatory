@@ -1,0 +1,143 @@
+{
+    "title": "What you know of {name}",
+    "plate": "A plaster disc, one sector for each of the {stops} stops. {level}",
+    "level": {
+        "blank": "Still smooth. It is carved as you come to know {name}.",
+        "begun": "The first lines are cut.",
+        "half": "The picture is taking shape.",
+        "near": "Nearly all of it is carved.",
+        "whole": "Fully carved: you know all that is told here."
+    },
+    "key": {
+        "carved": "You know it",
+        "blank": "Still to find",
+        "silent": "The books are silent"
+    },
+    "missing": {
+        "title": "What you are missing",
+        "none": "You are missing nothing.",
+        "go": "Go there"
+    },
+    "hint": {
+        "start": "The road begins in {place}.",
+        "person": "{count, plural, one {One person in {place} you have not met.} other {# people in {place} you have not met.}}",
+        "words": "You have not read what the source says of {place}.",
+        "time": "You have not looked into the years of {place}.",
+        "road": "{count, plural, one {One stop is left: {place}.} other {The road goes on to {place}. # stops are left.}}",
+        "memory": "{count, plural, one {One thing you have seen, and not yet recalled from memory.} other {# things you have seen, and not yet recalled from memory.}}"
+    },
+    "part": {
+        "places": "Stops travelled",
+        "people": "People met",
+        "words": "Words read",
+        "times": "Years known",
+        "memory": "Kept in memory"
+    },
+    "of": "{have} of {all}",
+    "complete": "complete",
+    "open": {
+        "people": "{count, plural, one {Someone in {place}} other {# people in {place}}}",
+        "words": "The source on {place}",
+        "times": "The years of {place}",
+        "ahead": "{count, plural, one {One more, further along the road} other {# more, further along the road}}",
+        "road": "Next on the road: {place}"
+    },
+    "silent": {
+        "title": "What the books do not tell",
+        "text": "You have not missed these. The books this journey is drawn from are silent here, and the silence is left as it is.",
+        "birth": "The year {g, select, f {she} other {he}} was born.",
+        "years": "In which year {g, select, f {she} other {he}} was in {places}.",
+        "place": "Where {g, select, f {she} other {he}} met {name}.",
+        "gap": "{years} years without one recorded year.",
+        "loose": "{count, plural, one {One stop falls somewhere among them.} other {# stops fall somewhere among them.}}",
+        "ahead": "{count, plural, one {One more silence lies further along the road.} other {# more silences lie further along the road.}}",
+        "none": "So far the books have answered everything asked here."
+    },
+    "kept": {
+        "title": "What you have come to know",
+        "town": "Known as fully as it is told here, with {names}",
+        "none": "When you know a town through and through, it is written here."
+    },
+    "reward": {
+        "now": "Now you know",
+        "close": "Close",
+        "company": "You have met everyone this journey names in {place}: {names}.",
+        "town": "You know all this journey tells of {place}, and who was met there: {names}.",
+        "road": "You have travelled the whole road of {names}: {stops, plural, one {# stop} other {# stops}} and {km} km, from {from} to {to}.",
+        "teachers": "You know all {count} teachers this journey names: {names}.",
+        "recall": "All that can be asked here of the life of {names}, you have answered from memory.",
+        "life": "You know all that is told here of {names}. The disc is fully carved.",
+        "teacherAt": "{one} heard from {other} in {place}. You now know the two lives that met.",
+        "studentAt": "{other} heard from {one} in {place}. You now know the two lives that met.",
+        "teacher": "{one} heard from {other}; the source does not say where. You now know the two lives that met.",
+        "student": "{other} heard from {one}; the source does not say where. You now know the two lives that met.",
+        "shared": "You now know {count} people who were in {place}: {names}.",
+        "generation": "From {from} to {to} AH they were all alive at once: {names}.",
+        "more": "{count, plural, one {one more} other {# more}}"
+    },
+    "people": {
+        "title": "The people of this journey",
+        "unknown": "Not met yet",
+        "remembered": "placed from memory"
+    },
+    "shelf": {
+        "title": "Lives you have begun",
+        "here": "You are here",
+        "whole": "Complete",
+        "road": "{have} of {all} stops",
+        "died": "died {year} AH"
+    },
+    "close": "Close",
+    "test": "Test your memory",
+    "ask": {
+        "teacher": "Where did {g, select, f {she} other {he}} learn from {name}?",
+        "student": "Where did {name} hear from {g, select, f {her} other {him}}?",
+        "deed": {
+            "born": "Where was {traveller} born?",
+            "grew_up": "Where did {traveller} grow up?",
+            "studied": "Where does the source say {traveller} studied?",
+            "fought": "Where does the source say {traveller} fought?",
+            "ruled": "Where does the source say {traveller} governed?",
+            "judged": "Where does the source say {traveller} was a judge?",
+            "taught": "Where does the source say {traveller} taught?",
+            "imprisoned": "Where was {traveller} imprisoned?",
+            "settled": "Where did {traveller} settle?",
+            "died": "Where did {traveller} die?",
+            "buried": "Where was {traveller} buried?"
+        },
+        "words": "Of which place are these words?",
+        "order": "By the recorded years, in which of the two was {g, select, f {she} other {he}} first?",
+        "when": "Around which year does the source put {g, select, f {her} other {him}} in {place}?",
+        "how": "How does the source say {g, select, f {she} other {he}} travelled to {place}?"
+    },
+    "way": {
+        "foot": "on foot",
+        "sea": "by sea",
+        "donkey": "on a donkey",
+        "mule": "on a mule",
+        "camel": "by camel",
+        "caravan": "with a caravan",
+        "bound": "in chains"
+    },
+    "year": "about {year} AH",
+    "round": {
+        "at": "{at} of {of}",
+        "touch": "Touch the place on the map, or choose here.",
+        "choose": "Choose here.",
+        "right": "You remembered: {answer}.",
+        "wrong": "It was {answer}.",
+        "place": "in {place}",
+        "first": "{first} in {from} AH, then {second} in {to} AH",
+        "year": "in {year} AH",
+        "next": "Next",
+        "last": "See what you remembered",
+        "kept": "What you remembered",
+        "again": "Worth going back to",
+        "all": "You remembered everything you were asked.",
+        "some": "You remembered {right} of {all}.",
+        "go": "Go back to {place}",
+        "more": "Ask me more",
+        "close": "Back to the journey",
+        "none": "There is nothing to ask yet. Travel a little further first."
+    }
+}

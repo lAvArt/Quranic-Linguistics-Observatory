@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { SITE_URL, LOCALES } from '@/lib/seo/site';
+import { SITE_URL, LOCALES, languageAlternates } from '@/lib/seo/site';
 import { VIZ_GALLERY, graphImagePath } from '@/lib/seo/vizGallery';
 
 const PAGES = [
@@ -28,12 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
                 priority: page.priority,
                 // hreflang cross-links so Google treats en/ar as one page in
                 // two languages instead of duplicate content.
-                alternates: {
-                    languages: {
-                        en: `${SITE_URL}/en${page.path}`,
-                        ar: `${SITE_URL}/ar${page.path}`,
-                    },
-                },
+                alternates: { languages: languageAlternates(page.path) },
             });
         }
     }
@@ -51,12 +46,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
                 changeFrequency: 'monthly',
                 priority: 0.6,
                 images: [`${SITE_URL}${graphImagePath(entry.mode)}`],
-                alternates: {
-                    languages: {
-                        en: `${SITE_URL}/en${path}`,
-                        ar: `${SITE_URL}/ar${path}`,
-                    },
-                },
+                alternates: { languages: languageAlternates(path) },
             });
         }
     }

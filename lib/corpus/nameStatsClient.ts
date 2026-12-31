@@ -75,6 +75,10 @@ export async function loadNameStats(): Promise<NameStatsIndex> {
       .then((d: NameStatsIndex) => {
         cache = d;
         return d;
+      })
+      .catch((e) => {
+        promise = null; // allow a later retry
+        throw e;
       });
   }
   return promise;

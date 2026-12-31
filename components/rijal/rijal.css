@@ -1,0 +1,169 @@
+/* The narrator map. Every narrator has the same colours on purpose: a hue here
+   would read as a grade. The accent marks only the centre and keyboard focus. */
+
+.rj { display: grid; gap: 14px; font-size: 0.92rem; line-height: 1.7; }
+.rj p, .rj h2, .rj h3, .rj h4, .rj ul, .rj ol, .rj blockquote { margin: 0; }
+.rj ul, .rj ol { padding: 0; list-style: none; }
+.rj h2 { font-size: 1.05rem; }
+.rj h3 { font-size: 0.86rem; color: var(--ink-secondary); }
+.rj-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rj-note, .rj-facts { color: var(--ink-secondary); font-size: 0.78rem; }
+.rj-missing { color: var(--ink-secondary); font-style: italic; }
+.locale-shell[lang="ar"] .rj-missing { font-style: normal; }
+.rj-name, .rj-item-name, .rj-details-name, .rj-chain button, .rj-item h2, .rj-claims > li > bdi, .rj blockquote p, .rj q {
+  font-family: "Amiri", var(--font-arabic), serif;
+  font-size: 1.12rem;
+}
+/* An Arabic name in the English page keeps its own direction, but sits at the same edge as the line below it. */
+.rj-results .rj-name, .rj-item h2, .rj-details-name { justify-self: start; }
+.rj-banner { margin-block-end: 14px; padding: 8px 12px; border: 1px solid var(--line); border-inline-start: 2px solid var(--accent-2); border-radius: 10px; background: none; color: var(--ink); font-size: 0.8125rem; font-weight: 400; }
+/* Once somebody is in the centre, the page is the map. */
+.ui-page-panel:has(.rj-columns) .ui-subtitle, .rj:has(.rj-columns) > .rj-search .rj-search-hint { display: none; }
+.rj-full { border: 1px solid var(--line); }
+
+.rj-chip {
+  min-block-size: 40px;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.rj-chip:hover { border-color: var(--accent); }
+.rj-chip:disabled, .rj-chip[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.rj button:focus-visible, .rj select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* These only take focus from a script, to say where the reader now is. */
+.rj h2:focus, .rj-path:focus { outline: none; }
+.rj h2:focus-visible, .rj-path:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+/* Quoted text is Arabic in both languages. */
+.rj q { quotes: "«" "»"; }
+
+/* Search */
+.rj-search { display: grid; gap: 6px; }
+.rj-search-box { position: relative; }
+.rj-search label { font-weight: 700; }
+.rj-search .ui-input { inline-size: 100%; padding-block: 0.65rem; }
+.rj-results {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 4px);
+  z-index: 5;
+  max-block-size: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg-1);
+  box-shadow: var(--shadow-2);
+}
+.rj-results li { display: grid; padding: 8px 14px; cursor: pointer; }
+.rj-results li + li { border-block-start: 1px solid var(--line); }
+.rj-results li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.rj-homonym { color: var(--ink); font-size: 0.78rem; font-weight: 700; }
+
+.rj-start { display: grid; gap: 8px; max-inline-size: 70ch; }
+.rj-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.rj-people .rj-chip { min-block-size: 44px; font-size: 1rem; }
+.rj-quotes { margin-block-start: 6px; }
+.rj-quotes summary { min-block-size: 32px; color: var(--ink-secondary); font-size: 0.78rem; cursor: pointer; }
+.rj-quotes q { display: block; margin-block: 6px; font-family: "Amiri", var(--font-arabic), serif; font-size: 1.05rem; line-height: 1.8; }
+.rj-warn { padding-inline-start: 10px; border-inline-start: 2px solid var(--accent-2); font-size: 0.85rem; }
+.rj-start h3 { margin-block-start: 8px; }
+
+.rj-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.rj-switch { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; }
+.rj-switch button { min-block-size: 34px; padding: 4px 16px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.rj-switch button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 12%, transparent); font-weight: 600; }
+.rj-switch button:focus-visible { outline-offset: -3px; }
+.rj-scheme { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.rj-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+
+/* Map */
+.rj-map { position: relative; min-inline-size: 0; }
+.rj-map > svg { display: block; inline-size: 100%; block-size: 640px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-0); cursor: grab; }
+.rj-map > svg:active { cursor: grabbing; }
+.rj-edge { fill: none; stroke: var(--ink-muted); stroke-width: 1.2; opacity: 0.6; }
+.rj-edge.is-weak { stroke-dasharray: 4 5; opacity: 0.45; }
+.rj-side { fill: var(--ink); font-size: 16px; font-weight: 700; }
+.rj-band { fill: var(--ink-secondary); font-size: 13px; font-weight: 700; }
+.rj-card, .rj-more, .rj-card-tool { cursor: pointer; outline: none; }
+.rj-card-box { fill: var(--bg-1); stroke: var(--ink-muted); stroke-width: 1; }
+.rj-card:hover .rj-card-box { stroke: var(--ink); }
+.rj-card.is-center .rj-card-box { stroke: var(--accent); stroke-width: 2.5; }
+.rj-card-name { fill: var(--ink); font-family: "Amiri", var(--font-arabic), serif; font-size: 17px; font-weight: 700; }
+.rj-card-sub { fill: var(--ink-secondary); font-size: 12px; }
+.rj-map .is-far .rj-card-sub { display: none; }
+.rj-card-tool circle { fill: var(--bg-0); stroke: var(--ink-muted); }
+.rj-card-tool:hover circle { stroke: var(--accent); stroke-width: 2; }
+.rj-card-tool text { fill: var(--ink-secondary); font-size: 13px; font-weight: 700; }
+.rj-card-tool path { stroke: var(--ink); stroke-width: 2; }
+.rj-more rect { fill: transparent; stroke: var(--ink-muted); stroke-dasharray: 4 3; }
+.rj-more text { fill: var(--ink); font-size: 13px; }
+.rj-more:hover rect { stroke: var(--accent); }
+.rj-card:focus-visible .rj-card-box, .rj-more:focus-visible rect { stroke: var(--accent); stroke-width: 4; stroke-dasharray: none; }
+.rj-zoom { display: flex; gap: 6px; margin-block-start: 8px; }
+.rj-zoom button { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-1); color: var(--ink); font-size: 1.1rem; cursor: pointer; }
+.rj-zoom svg { inline-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.rj-keys { margin-block-start: 6px !important; }
+
+/* List */
+.rj-tree { display: grid; gap: 16px; min-inline-size: 0; }
+.rj-tree section { display: grid; gap: 6px; }
+.rj-count { font-weight: 400; }
+.rj-group { margin-block: 8px 4px !important; font-weight: 700; font-size: 0.82rem; }
+.rj-list { display: grid; gap: 6px; }
+.rj-list .rj-list { margin-block: 6px; margin-inline-start: 10px; padding-inline-start: 10px; border-inline-start: 2px solid var(--line); }
+.rj-item { display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.rj-item.is-center { border: 2px solid var(--accent); }
+.rj-item-name { min-block-size: 32px; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 700; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.rj-item-name:hover { text-decoration: underline; }
+.rj-item-actions, .rj-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 4px; }
+
+/* Details, and the full list of neighbours */
+.rj-panel { display: grid; gap: 10px; min-inline-size: 0; max-block-size: 640px; overflow-y: auto; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.rj-panel > header, .rj-path > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rj-details { display: grid; gap: 14px; overflow-wrap: anywhere; }
+.rj-details section, .rj-critic { display: grid; gap: 6px; }
+.rj-details-name { font-size: 1.35rem; font-weight: 700; line-height: 1.5; }
+.rj-claims { display: grid; gap: 6px; }
+.rj-label { margin-inline-end: 8px; color: var(--ink-secondary); font-size: 0.78rem; }
+.rj blockquote { padding-inline-start: 12px; border-inline-start: 2px solid var(--line); }
+.rj h4 { font-size: 0.92rem; }
+.rj-prov { display: block; color: var(--ink-secondary); font-size: 0.76rem; }
+.rj-prov summary { padding-block: 6px; cursor: pointer; }
+.rj-prov cite { display: block; font-style: normal; }
+
+/* Connection */
+.rj-connect, .rj-path { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.rj-connect > button { justify-self: start; }
+.rj-disclaimer { font-weight: 700; }
+.rj-path article { display: grid; gap: 6px; }
+.rj-chain { display: grid; }
+.rj-chain li { position: relative; padding-block: 5px; padding-inline-start: 24px; border-inline-start: 2px solid var(--ink-muted); margin-inline-start: 7px; }
+.rj-chain li:last-child { border-inline-start-color: transparent; }
+.rj-chain li::before { content: ""; position: absolute; inset-inline-start: -7px; inset-block-start: 15px; inline-size: 12px; block-size: 12px; border: 2px solid var(--ink-muted); border-radius: 50%; background: var(--bg-0); }
+.rj-chain li:has(.rj-gap) { border-inline-start-style: dashed; }
+.rj-chain button { padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.rj-chain button:hover { text-decoration: underline; }
+.rj-chain .is-end { font-weight: 700; }
+.rj-gap { margin-block: 6px !important; }
+
+@media (max-width: 980px) {
+  .rj-columns { grid-template-columns: minmax(0, 1fr); }
+  .rj-panel { max-block-size: none; }
+}
+@media (max-width: 699px) {
+  .rj-map > svg { block-size: 60vh; }
+  .rj-chip, .rj-item-name, .rj-zoom button { min-block-size: 44px; }
+  .rj-zoom button { inline-size: 44px; }
+  .rj-switch button { min-block-size: 40px; }
+}
+
+.rj-journey { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-block-end: 14px; padding: 14px 16px; border-radius: 14px; background: #fcf8ef; box-shadow: 0 0 0 1px #ddd3bf, 0 4px 0 #ddd3bf; color: #17323a; text-decoration: none; }
+.rj-journey span { color: #4d6770; }
+.rj-journey b { color: #b83a20; font-size: 1.125rem; }
+.ui-page-panel:has(.rj-columns) .rj-journey { display: none; }

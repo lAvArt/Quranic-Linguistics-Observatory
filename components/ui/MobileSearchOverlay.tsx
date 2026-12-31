@@ -3,6 +3,8 @@
 import { useVizControl } from "@/lib/hooks/VizControlContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import Icon from "@/components/ui/Icon";
 import CommandBar from "@/components/search/CommandBar";
 import type { CorpusToken } from "@/lib/schema/types";
 import { createPortal } from "react-dom";
@@ -31,6 +33,8 @@ export default function MobileSearchOverlay({
     onResultNavigate,
 }: MobileSearchOverlayProps) {
     const { isMobileSearchOpen, setMobileSearchOpen } = useVizControl();
+    const t = useTranslations("GlobalSearch");
+    const locale = useLocale();
     const overlayRef = useRef<HTMLDivElement>(null);
 
     // Close on escape key
@@ -63,6 +67,8 @@ export default function MobileSearchOverlay({
                         ref={overlayRef}
                         className="mobile-search-overlay"
                         data-testid="mobile-search-overlay"
+                        // In <body>, outside the wrapper that sets the direction.
+                        dir={locale === "ar" ? "rtl" : "ltr"}
                         initial={{ opacity: 0, y: -20, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -20, scale: 0.95 }}
@@ -70,18 +76,16 @@ export default function MobileSearchOverlay({
                     >
                         <div className="mobile-search-header">
                             <div className="mobile-search-title-block">
-                                <span className="mobile-search-kicker">Search</span>
+                                <span className="mobile-search-kicker">{t("title")}</span>
                             </div>
                             <button
-                                className="mobile-search-close"
+                                type="button"
+                                className="ui-icon-btn"
                                 data-testid="mobile-search-close"
                                 onClick={() => setMobileSearchOpen(false)}
-                                aria-label="Close search"
+                                aria-label={t("close")}
                             >
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <line x1="18" y1="6" x2="6" y2="18" />
-                                    <line x1="6" y1="6" x2="18" y2="18" />
-                                </svg>
+                                <Icon name="close" />
                             </button>
                         </div>
                         <div className="mobile-search-content">
@@ -98,6 +102,7 @@ export default function MobileSearchOverlay({
                                 onSearchOpened={onSearchOpened}
                                 onSearchQuerySubmitted={onSearchQuerySubmitted}
                                 onSearchResultSelected={onSearchResultSelected}
+                                onLeave={() => setMobileSearchOpen(false)}
                                 onResultNavigate={
                                     onResultNavigate
                                         ? (result) => {
@@ -115,36 +120,26 @@ export default function MobileSearchOverlay({
                                 top: 0;
                                 left: 0;
                                 right: 0;
-                                bottom: calc(var(--footer-height) + var(--mobile-tools-bar-clearance));
+                                bottom: var(--bottom-bar-h);
                                 background: rgba(0, 0, 0, 0.4);
                                 z-index: 1100;
-                                backdrop-filter: blur(4px);
-                                -webkit-backdrop-filter: blur(4px);
                             }
 
                             .mobile-search-overlay {
                                 position: fixed;
-                                top: calc(var(--header-clearance, 70px) + 12px + env(safe-area-inset-top, 0px));
-                                left: 12px;
-                                right: 12px;
+                                top: var(--header-clearance);
+                                left: 8px;
+                                right: 8px;
                                 z-index: 1101;
-                                background: rgba(255, 255, 255, 0.95);
+                                background: var(--shell-panel);
                                 border: 1px solid var(--line);
-                                border-radius: 20px;
-                                box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.1);
-                                backdrop-filter: blur(20px);
-                                -webkit-backdrop-filter: blur(20px);
+                                border-radius: 16px;
+                                box-shadow: var(--shadow-2);
                                 padding: 16px;
                                 max-height: 60vh;
                                 overflow: hidden;
                                 display: flex;
                                 flex-direction: column;
-                            }
-
-                            [data-theme="dark"] .mobile-search-overlay {
-                                background: rgba(16, 26, 31, 0.95);
-                                border-color: rgba(255, 255, 255, 0.1);
-                                box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
                             }
 
                             .mobile-search-header {
@@ -162,33 +157,14 @@ export default function MobileSearchOverlay({
 
                             .mobile-search-kicker {
                                 display: inline-block;
-                                font-size: 0.74rem;
-                                font-weight: 700;
-                                letter-spacing: 0.08em;
-                                text-transform: uppercase;
-                                color: var(--ink-secondary);
-                            }
-
-                            .mobile-search-close {
-                                background: transparent;
-                                border: 1px solid var(--line);
-                                border-radius: 10px;
-                                padding: 6px;
-                                color: var(--ink-secondary);
-                                cursor: pointer;
-                                transition: all 0.15s;
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                            }
-
-                            .mobile-search-close:hover {
+                                font-size: 16px;
+                                font-weight: 600;
                                 color: var(--ink);
-                                border-color: var(--accent);
                             }
 
                             .mobile-search-content {
                                 flex: 1;
+                                min-height: 0;
                                 overflow-y: auto;
                             }
 
@@ -225,9 +201,17 @@ export default function MobileSearchOverlay({
                                 display: block !important;
                             }
 
+                            /* Absolute, as in the header, it hung outside this
+                               panel, whose hidden overflow cut every result off. */
+                            .mobile-search-content .search-overlay-container {
+                                position: static !important;
+                                width: auto !important;
+                                transform: none !important;
+                            }
+
                             .mobile-search-content .search-results-dropdown {
                                 position: static !important;
-                                max-height: 40vh;
+                                max-height: none;
                                 margin-top: 8px;
                                 border-radius: 12px;
                             }

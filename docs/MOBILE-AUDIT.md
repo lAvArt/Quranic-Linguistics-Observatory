@@ -130,9 +130,8 @@ The palette is the V2 one: slate-teal canvas, warm ink, amber `#e8924a`, teal `#
 
 ## Still open
 
-- **Sankey** still starts at the top, under the status pill, with its own coverage pill there.
-- **Dependency tree** clips its vertical "AYAH" label at 390 px and leaves space above the tree.
-- **Radial Surah** is slightly wider than a 390 px screen, so ticks are clipped at the sides.
+- Sankey, the dependency tree and the surah circle were rewritten since; all three fit a 390 px screen (screenshots of 2026-12-31).
+- **Concordance rings** show the English glosses of the roots in the Arabic interface too.
 - **Surah Distribution, Collocation and Knowledge graph** stay sparse until the full corpus arrives, 16–27 s on a first visit at 4× CPU. Later visits are 3 s.
 - **Other bare number formatting:** 21 `toLocaleString()` calls remain in client-only components. They can't mismatch today but share the risk.
 - **Visual-regression snapshots** need regenerating: the bar labels and colours changed on purpose.

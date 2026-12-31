@@ -46,7 +46,7 @@ test.describe("theme sync", () => {
       .poll(() =>
         page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg-0").trim())
       )
-      .toBe("#0c0b0d");
+      .toBe("#0e161a");
     await expect
       .poll(() => page.evaluate(() => document.cookie.includes("quran-corpus-theme=")))
       .toBe(true);
@@ -57,17 +57,17 @@ test.describe("theme sync", () => {
       {
         name: THEME_COOKIE_NAME,
         value: encodeThemeCookie("light"),
-        url: "http://127.0.0.1:3000",
+        url: `http://127.0.0.1:${process.env.PW_PORT ?? "3000"}`,
       },
     ]);
 
-    const response = await context.request.get("/en");
+    const response = await context.request.get("/en?viz=radial-sura");
     const html = await response.text();
 
     expect(html).toContain('data-theme="light"');
     expect(html).toContain('class="immersive-dashboard" data-theme="light"');
 
-    await page.goto("/en");
+    await page.goto("/en?viz=radial-sura");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.locator(".immersive-dashboard")).toHaveAttribute("data-theme", "light");
   });

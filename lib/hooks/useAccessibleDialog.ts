@@ -13,6 +13,13 @@ export function useAccessibleDialog(
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  // Callers often pass a new function on every render. Read from a ref, it does
+  // not restart the effect below, which would move the focus out of the dialog.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   // Focus trap + Escape handler
   useEffect(() => {
     if (!isOpen) return;
@@ -20,15 +27,17 @@ export function useAccessibleDialog(
     // Store the previously focused element to restore on close
     previousFocusRef.current = document.activeElement as HTMLElement;
 
-    // Focus the dialog container
+    // Focus the dialog container, unless the user is already in one of its fields:
+    // taking the focus from there would lose what they type.
     const timer = setTimeout(() => {
-      dialogRef.current?.focus();
+      const dialog = dialogRef.current;
+      if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
     }, 50);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -70,7 +79,7 @@ export function useAccessibleDialog(
       // Restore focus to the previously focused element
       previousFocusRef.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const handleOverlayClick = useCallback(
     (e: React.MouseEvent) => {

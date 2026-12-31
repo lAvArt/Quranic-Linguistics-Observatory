@@ -16,9 +16,6 @@ import type { SearchResultItem } from "@/lib/search/searchTypes";
 import { fetchConceptExpansion } from "@/lib/search/conceptClient";
 import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
 
-/** Let the page settle after the corpus lands before warming the search index. */
-const WARM_DELAY_MS = 3000;
-
 // ---------------------------------------------------------------------------
 // Options
 // ---------------------------------------------------------------------------
@@ -80,6 +77,8 @@ export interface UseSearchReturn {
   } | null;
   handleKeyDown: (event: React.KeyboardEvent) => void;
   clearAll: () => void;
+  /** Call on focus: gets the index ready before the first query needs it. */
+  warmUp: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -168,21 +167,18 @@ export function useSearch({
     [catalog, debouncedEffectiveQuery, conceptTerms, tokens],
   );
 
-  // Warm it while the page is idle once the whole corpus is in, so the first
-  // query doesn't pay for the build. Streaming batches never trigger this.
+  // Built when a search box is first focused, so the first query does not pay for
+  // it and a visitor who never searches does not either. Focus can come before
+  // the corpus does; then it is built as soon as every word is in.
+  const [warmRequested, setWarmRequested] = useState(false);
+  const warmUp = useCallback(() => setWarmRequested(true), []);
   useEffect(() => {
-    if (tokens.length < FULL_CORPUS_TOKEN_FLOOR || hasSearchCatalog(tokens)) return;
+    if (!warmRequested || tokens.length < FULL_CORPUS_TOKEN_FLOOR || hasSearchCatalog(tokens)) return;
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1));
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
-    let idleId = 0;
-    const timer = window.setTimeout(() => {
-      idleId = idle(() => getSearchCatalog(tokens), { timeout: 10_000 }) as number;
-    }, WARM_DELAY_MS);
-    return () => {
-      window.clearTimeout(timer);
-      if (idleId) cancelIdle(idleId);
-    };
-  }, [tokens]);
+    const id = idle(() => getSearchCatalog(tokens), { timeout: 2_000 }) as number;
+    return () => cancelIdle(id);
+  }, [warmRequested, tokens]);
   const groupedResults = useMemo(() => groupSearchResults(results), [results]);
 
   // ---- result selection (pure — returns payload, consumer fires callbacks) ----
@@ -287,5 +283,6 @@ export function useSearch({
     selectResult,
     handleKeyDown,
     clearAll,
+    warmUp,
   };
 }

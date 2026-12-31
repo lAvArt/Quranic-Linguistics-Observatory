@@ -1,0 +1,17 @@
+.panel { display: grid; gap: 10px; padding: 16px 12px 8px; }
+.title { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.item { display: grid; gap: 6px; padding-block-end: 12px; border-block-end: 1px solid var(--line); }
+.item:last-child { border-block-end: 0; padding-block-end: 0; }
+.heading, .quote, .more p { font-family: var(--font-arabic), "Amiri", serif; line-height: 1.9; overflow-wrap: anywhere; }
+.heading { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+.quote { margin: 0; font-size: 16px; color: var(--ink); }
+.terms { display: flex; flex-wrap: wrap; gap: 6px; }
+.term, .all { min-height: 32px; padding: 2px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.term:hover, .all:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.term:focus-visible, .all:focus-visible, .more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.all { justify-self: start; font-size: 13px; }
+.more summary { min-height: 28px; font-size: 12px; color: var(--ink-muted); cursor: pointer; }
+.more p { margin: 6px 0 0; font-size: 16px; color: var(--ink); }
+.source { margin: 0; font-size: 12px; color: var(--ink-muted); }
+@media (pointer: coarse) { .term, .all { min-height: 44px; } .more summary { min-height: 44px; display: flex; align-items: center; } }

@@ -76,7 +76,7 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
   const containerRef = useRef<HTMLDivElement>(null);
 
   /* ---- data loading ------------------------------------------------ */
-  const needsFullCorpus = vizMode === "surah-distribution" || vizMode === "knowledge-graph";
+  const needsFullCorpus = ["surah-distribution", "knowledge-graph", "sankey-flow", "collocation-network"].includes(vizMode);
   // The concordance rings and the structure map bring their own data
   // (public/data/concordance.json); the embed reads no corpus tokens for
   // them, so they neither wait for nor trigger a corpus load.
@@ -155,6 +155,21 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
     if (vizMode === "concordance-rings") {
       return <ConcordanceRings theme={theme} highlightRoot={selectedRoot} />;
     }
+    if (vizMode === "corpus-architecture") {
+      return (
+        <CorpusArchitectureMap
+          tokens={allTokens}
+          selectedSurahId={selectedSurahId}
+          highlightRoot={selectedRoot}
+          onNodeSelect={(type, id) => {
+            if (type === "surah") handleSurahSelect(id as number);
+            if (type === "root") handleRootSelect(id as string);
+          }}
+          theme={theme}
+          lexicalColorMode="frequency"
+        />
+      );
+    }
     if (allTokens.length === 0) return null;
     switch (vizMode) {
       case "radial-sura":
@@ -162,7 +177,6 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
           <RadialSuraMap
             tokens={allTokens}
             suraId={selectedSurahId}
-            suraName={SURAH_NAMES[selectedSurahId]?.name || `Surah ${selectedSurahId}`}
             suraNameArabic={SURAH_NAMES[selectedSurahId]?.arabic || ""}
             onTokenHover={noop}
             onTokenFocus={noop}
@@ -198,20 +212,6 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
             lexicalColorMode="frequency"
           />
         );
-      case "corpus-architecture":
-        return (
-          <CorpusArchitectureMap
-            tokens={allTokens}
-            selectedSurahId={selectedSurahId}
-            highlightRoot={selectedRoot}
-            onNodeSelect={(type, id) => {
-              if (type === "surah") handleSurahSelect(id as number);
-              if (type === "root") handleRootSelect(id as string);
-            }}
-            theme={theme}
-            lexicalColorMode="frequency"
-          />
-        );
       case "arc-flow":
         return (
           <ArcFlowDiagram
@@ -237,6 +237,7 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
             onTokenHover={noop}
             onTokenFocus={noop}
             onSurahChange={setSelectedSurahId}
+            highlightRoot={selectedRoot}
             theme={theme}
             lexicalColorMode="frequency"
           />
@@ -255,6 +256,8 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
             experienceLevel="beginner"
             theme={theme}
             lexicalColorMode="frequency"
+            highlightRoot={selectedRoot}
+            onRootSelect={handleRootSelect}
           />
         );
       case "collocation-network":

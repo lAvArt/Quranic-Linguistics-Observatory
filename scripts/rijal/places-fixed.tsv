@@ -1,0 +1,6 @@
+# What the narrator map still has wrong about places. Most of the first table is now in the map itself.
+# off: cannot be placed for certain, so it is not shown. name: shown under this name.
+# lights: only people whose evidence matches this are lit there. Tab-separated: id, name, what, value, source or reason.
+RAHBAMALIKIBNTAWQ_404E349N_S	رحبة	name	الرحبة	as the books write it
+HIRA_443E320N_S	الحيرة	lights	^(?!.*(?:naysabur|نيسابور))	a quarter of Nishapur has the same name
+JUR_525E288N_S	جور	lights	^(?!.*نيسابور)	a quarter of Nishapur has the same name

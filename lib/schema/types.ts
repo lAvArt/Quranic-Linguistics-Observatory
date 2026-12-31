@@ -15,6 +15,8 @@ export interface CorpusToken {
   root: string;
   lemma: string;
   pos: PartOfSpeech;
+  /** Raw Quranic Arabic Corpus tag (e.g. ACC, INL). Show it through posTagKey(). */
+  tag?: string;
   morphology: Morphology;
 }
 
@@ -34,16 +36,3 @@ export interface AyahRecord {
   tokenIds: string[];
 }
 
-export interface DependencyEdge {
-  id: string;
-  ayahId: string;
-  dependentTokenId: string;
-  headTokenId: string;
-  relation: string;
-}
-
-export interface AyahDependencyData {
-  ayah: AyahRecord;
-  tokens: CorpusToken[];
-  dependencies: DependencyEdge[];
-}

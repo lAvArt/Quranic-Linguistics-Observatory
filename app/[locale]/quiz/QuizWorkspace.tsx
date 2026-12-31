@@ -23,7 +23,7 @@ interface QuizWorkspaceProps {
 export default function QuizWorkspace({ initialCorpusData }: QuizWorkspaceProps) {
   const locale = useLocale();
   const t = useTranslations("Quiz");
-  const tPos = useTranslations("MorphologyInspector.featuresMap.pos");
+  const tPos = useTranslations("PosTag.group");
   const searchParams = useSearchParams();
   const router = useRouter();
   const { allTokens, isLoadingCorpus, readiness } = useCorpusData(initialCorpusData);

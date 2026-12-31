@@ -153,7 +153,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
       backgroundVariant="study"
       status={
         showBackLink ? (
-          <button type="button" className="ui-btn ui-btn-ghost" onClick={() => router.push("/")}>
+          <button type="button" className="ui-btn ui-btn-ghost" onClick={() => router.push("/?viz=radial-sura")}>
             {t("backToApp")}
           </button>
         ) : undefined
@@ -355,7 +355,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
                         <strong>{recentExploration.lastRoot || t("noRecentRoot")}</strong>
                       </div>
                       <div className="ui-card-actions">
-                        <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/")}>
+                        <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/?viz=radial-sura")}>
                           {t("resumeInExplore")}
                         </button>
                       </div>
@@ -678,26 +678,21 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
         .study-panel-tab {
           display: inline-flex;
           align-items: center;
-          gap: 0.5rem;
-          padding: 0.62rem 0.9rem;
+          gap: 8px;
+          min-height: var(--control);
+          padding: 0 12px;
           border: 1px solid var(--line);
-          border-radius: var(--radius-pill);
-          background: var(--bg-2);
+          border-radius: 10px;
+          background: transparent;
           color: var(--ink-secondary);
           font: inherit;
-          font-size: 0.86rem;
-          font-weight: 700;
+          font-size: 14px;
+          font-weight: 500;
           cursor: pointer;
-          transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, transform 0.2s ease;
-        }
-
-        .study-panel-tab:hover {
-          transform: translateY(-1px);
         }
 
         .study-panel-tab.active {
-          border-color: color-mix(in srgb, var(--accent), white 36%);
-          background: color-mix(in srgb, var(--accent), transparent 88%);
+          background: var(--tint-strong);
           color: var(--ink);
         }
 
@@ -1011,19 +1006,6 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
         :global([data-theme="dark"] .study-detail-row),
         :global([data-theme="dark"] .study-tool-actions) {
           border-color: var(--line);
-        }
-
-        :global([data-theme="dark"] .study-panel-tab) {
-          background: var(--bg-2);
-          border-color: var(--line);
-        }
-
-        :global([data-theme="dark"] .study-panel-tab.active) {
-          background: color-mix(in srgb, var(--accent), transparent 86%);
-        }
-
-        :global([data-theme="dark"] .study-panel-tab small) {
-          background: var(--line);
         }
       `}</style>
     </AppWorkspaceShell>

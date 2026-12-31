@@ -17,9 +17,9 @@ import type { CorpusToken, PartOfSpeech } from "@/lib/schema/types";
  * assertions pass for the wrong reason.
  */
 let id = 0;
-// NOTE: the app's PartOfSpeech has no "PN" — normalizePos() folds proper nouns
-// into "N" — so names here are plain nouns and the assertions key off lemmas
-// instead. The UI's "names only" filter uses the curated name index for the
+// NOTE: the app's PartOfSpeech has no "PN" — the corpus folds proper nouns
+// into "N" (the raw tag is on CorpusToken.tag) — so names here are plain nouns
+// and the assertions key off lemmas instead. The UI's "names only" filter uses the curated name index for the
 // same reason; see components/search/NearbyPanel.tsx.
 function tok(sura: number, ayah: number, position: number, text: string, lemma: string, root: string, pos: PartOfSpeech = "N"): CorpusToken {
     return { id: `t${(id += 1)}`, sura, ayah, position, text, root, lemma, pos, morphology: {} as CorpusToken["morphology"] };
@@ -91,14 +91,13 @@ describe("collocation: window width decides what is found", () => {
     });
 });
 
-describe("collocation: anchorRefs against glyph-text tokens", () => {
-    // The production condition: token.text is font presentation glyphs, so no
-    // string can match it. The form index supplies positions instead.
-    const glyphs = corpus.map((tk) => ({ ...tk, text: "ﭑ" /* ﭑ-class junk */ }));
+describe("collocation: anchorRefs without readable text", () => {
+    // Tokens whose text matches nothing, so only the positions can anchor.
+    const glyphs = corpus.map((tk) => ({ ...tk, text: "ﭑ" }));
     const glyphFreq = calculateRootFrequencies(glyphs);
     const refs: [number, number, number][] = [[6, 74, 3], [19, 42, 3]];
 
-    it("string matching finds nothing in glyph text", () => {
+    it("string matching finds nothing", () => {
         const rows = getCollocations({ kind: "form", value: "لأبيه" }, glyphs, glyphFreq, {
             windowType: "distance", distance: 10, groupBy: "lemma", minFrequency: 1,
         });

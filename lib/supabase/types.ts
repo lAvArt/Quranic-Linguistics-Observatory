@@ -79,6 +79,65 @@ export interface Database {
                 };
                 Relationships: [];
             };
+            correction_proposals: {
+                Row: {
+                    id: string;
+                    author: string | null;
+                    origin: "user" | "review";
+                    dataset: string;
+                    record_id: string;
+                    record_label: string;
+                    field: string;
+                    fact_id: string | null;
+                    action: "change" | "add" | "remove" | "split" | "flag";
+                    current_value: Json | null;
+                    proposed_value: Json | null;
+                    source_key: string | null;
+                    source_title: string;
+                    volume: string;
+                    page: string;
+                    quote: string;
+                    reason: string;
+                    status: "open" | "accepted" | "rejected" | "duplicate" | "closed" | "withdrawn";
+                    check_result: "pending" | "found" | "not_found" | "not_held" | "no_quote" | "no_record";
+                    check_detail: Json | null;
+                    checked_at: string | null;
+                    released_in: string | null;
+                    created_at: string;
+                };
+                // Only what a user has the grant for; the rest is the database's to fill.
+                Insert: {
+                    dataset: string;
+                    record_id: string;
+                    record_label?: string;
+                    field: string;
+                    fact_id?: string | null;
+                    action: "change" | "add" | "remove" | "split";
+                    current_value?: Json | null;
+                    proposed_value?: Json | null;
+                    source_key?: string | null;
+                    source_title?: string;
+                    volume?: string;
+                    page?: string;
+                    quote?: string;
+                    reason?: string;
+                };
+                Update: Record<string, never>;
+                Relationships: [];
+            };
+            correction_decisions: {
+                Row: {
+                    id: number;
+                    proposal_id: string;
+                    decision: "accepted" | "rejected" | "duplicate" | "closed" | "reopened" | "withdrawn";
+                    note: string;
+                    duplicate_of: string | null;
+                    decided_at: string;
+                };
+                Insert: Record<string, never>;
+                Update: Record<string, never>;
+                Relationships: [];
+            };
             corpus_tokens: {
                 Row: {
                     id: string;
@@ -192,6 +251,31 @@ export interface Database {
             cross_reference_roots: {
                 Args: { root_a: string; root_b: string };
                 Returns: Array<{ sura: number; ayah: number; roots: string[] }>;
+            };
+            correction_me: {
+                Args: Record<string, never>;
+                Returns: Array<{ may_submit: boolean; maintainer: boolean; reviewer: boolean; trust: number }>;
+            };
+            correction_withdraw: { Args: { p_id: string }; Returns: string };
+            correction_vote: { Args: { p_id: string; p_agree: boolean; p_note?: string }; Returns: string };
+            correction_decide: {
+                Args: { p_id: string; p_decision: string; p_note?: string; p_duplicate_of?: string | null };
+                Returns: string;
+            };
+            correction_queue: {
+                Args: { p_status?: string; p_origin?: string; p_limit?: number; p_offset?: number };
+                Returns: Array<{
+                    id: string; dataset: string; record_id: string; record_label: string; field: string;
+                    fact_id: string | null; action: "change" | "add" | "remove" | "split" | "flag";
+                    current_value: Json | null; proposed_value: Json | null;
+                    source_key: string | null; source_title: string; volume: string; page: string; quote: string; reason: string;
+                    status: "open" | "accepted" | "rejected" | "duplicate" | "closed" | "withdrawn";
+                    check_result: "pending" | "found" | "not_found" | "not_held" | "no_quote" | "no_record";
+                    check_detail: Json | null; released_in: string | null; created_at: string;
+                    own: boolean; author_trust: number | null; my_vote: boolean | null;
+                    votes_for: number | null; votes_against: number | null; vote_weight: number | null;
+                    decision_note: string | null; decided_by: string | null; decided_at: string | null; total: number;
+                }>;
             };
         };
         Enums: {

@@ -8,7 +8,7 @@
  * Lazy + best-effort: ~2 MB (brotli ≈ 0.5 MB), fetched only once a root result
  * is shown, so the resting home page never pays for it.
  */
-import { foldRasmAlef, searchKeyVariants } from "@/lib/search/arabicNormalize";
+import { foldRasmAlef, normalizeArabicForSearch, searchKeyVariants } from "@/lib/search/arabicNormalize";
 
 export interface DrillEntry {
   /** Display Arabic (with diacritics), e.g. عَزِيز / عَزِيزٌ. */
@@ -27,6 +27,21 @@ export interface LemmaFormStats {
   version: number;
   forms: Record<string, DrillEntry>;
   lemmas: Record<string, DrillEntry>;
+}
+
+/**
+ * Key of a vocalised lemma in `lemmas`. The small alef is read as the letter it
+ * stands for, as people type it: كِتَٰب is كتاب and صَلَوٰة is صلاة. Dropping it,
+ * as plain normalisation does, files كِتَٰب under the verb كَتَبَ.
+ */
+export function lemmaKeyOf(lemma: string): string {
+  return normalizeArabicForSearch(
+    lemma
+      .replace(/وٰ/g, "ا")
+      .replace(/ىٰ(?=\p{M}*\p{L})/gu, "ا")
+      .replace(/ىٰ/g, "ى")
+      .replace(/ٰ/g, "ا"),
+  );
 }
 
 let cache: LemmaFormStats | null = null;
@@ -85,6 +100,13 @@ export function lookupLemma(idx: LemmaFormStats, query: string): DrillEntry | nu
     const f = foldRasmAlef(v);
     if (f !== v) {
       const hit = tryKey(f);
+      if (hit) return hit;
+    }
+  }
+  // الصلاة: the corpus only has the form ٱلصَّلَوٰة, but the lemma key is صلاة.
+  for (const v of variants) {
+    if (v.startsWith("ال") && v.length > 4) {
+      const hit = tryKey(v.slice(2));
       if (hit) return hit;
     }
   }
