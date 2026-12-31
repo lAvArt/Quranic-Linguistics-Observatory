@@ -101,6 +101,8 @@ read at build time. They are derived straight from the morphology source, so the
 | File | Built by | Used by |
 | --- | --- | --- |
 | `corpus.<hash>.json` | `npm run data:corpus` | Charts, search, `/api/corpus/*` |
+| `parts.<hash>.json` | `npm run data:parts` | Search by word parts ([SEARCH.md](SEARCH.md)) |
+| `topics.<hash>.json` | `npm run data:topics` | Search by meaning; AI-written topics, not from the morphology ([SEARCH.md](SEARCH.md)) |
 | `root-stats.json` | `npm run data:roots` | Landing page search and "today's root" |
 | `root-frequency.json` | `npm run data:root-dist` | `/frequency` — tiers, leaderboard, coverage, charts |
 | `name-stats.json` | `npm run data:names` | Proper-noun search |

@@ -71,7 +71,7 @@ const nextConfig: NextConfig = {
       {
         // Named after its content, so it never changes. Must come after the
         // rule above: the last match wins.
-        source: "/data/corpus.:hash([0-9a-f]{10}).json",
+        source: "/data/:name(corpus|parts|topics).:hash([0-9a-f]{10}).json",
         headers: [
           { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
         ],

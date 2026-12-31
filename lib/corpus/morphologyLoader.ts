@@ -187,7 +187,8 @@ function buildFeatureMap(features: string[]): Record<string, string> {
   return map;
 }
 
-interface Segment {
+/** One part of a word as the source lists it, its form still in Buckwalter letters. */
+export interface Segment {
   form: string;
   tag: string;
   features: string[];
@@ -198,17 +199,8 @@ export interface ParseOptions {
   strict?: boolean;
 }
 
-/**
- * Parse the morphology file into one entry per word, in file order.
- *
- * A word is several segments: وَلَهُمْ is وَ + لَ + هُمْ. Its root, lemma, tag and
- * features all come from ONE of them, the content segment, so they can never
- * describe different parts of the word.
- */
-export function parseMorphologyText(
-  text: string,
-  { strict = false }: ParseOptions = {},
-): Map<string, MorphologyEntry> {
+/** Every part of every word, in file order. */
+export function readSegments(text: string): Map<string, Segment[]> {
   const words = new Map<string, Segment[]>();
 
   for (const line of text.split(/\r?\n/)) {
@@ -228,9 +220,22 @@ export function parseMorphologyText(
     if (segments) segments.push(segment);
     else words.set(match[1], [segment]);
   }
+  return words;
+}
 
+/**
+ * Parse the morphology file into one entry per word, in file order.
+ *
+ * A word is several segments: وَلَهُمْ is وَ + لَ + هُمْ. Its root, lemma, tag and
+ * features all come from ONE of them, the content segment, so they can never
+ * describe different parts of the word.
+ */
+export function parseMorphologyText(
+  text: string,
+  { strict = false }: ParseOptions = {},
+): Map<string, MorphologyEntry> {
   const entries = new Map<string, MorphologyEntry>();
-  for (const [id, segments] of words) entries.set(id, readWord(id, segments, strict));
+  for (const [id, segments] of readSegments(text)) entries.set(id, readWord(id, segments, strict));
   return entries;
 }
 

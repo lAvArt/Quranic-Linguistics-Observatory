@@ -130,7 +130,7 @@ test("asks for word meanings only when told to, and never for AI suggestions", a
   await expect(page.getByTestId("search-coverage")).toContainText("180");
   await expect(page.getByTestId("search-coverage")).toContainText("1,642");
   await input(page).fill("water");
-  await expect(page.getByTestId("search-summary")).toContainText("No meaning recorded for this yet");
+  await expect(page.getByTestId("search-topic-note")).toContainText("AI");
   await input(page).fill("2:255");
   await expect(page.getByTestId("search-result")).toHaveCount(1);
   expect(asked.filter(isQuranCom)).toEqual([]);
@@ -148,7 +148,8 @@ test("loads more ayahs until all are there", async ({ page }) => {
   const cards = page.getByTestId("search-result");
   await expect(async () => {
     const more = page.getByTestId("search-load-more");
-    if (await more.count()) await more.click();
+    // Scrolling to the button may load the rest itself, and then it is gone.
+    if (await more.count()) await more.click({ timeout: 1000 });
     await expect(cards).toHaveCount(113, { timeout: 500 });
   }).toPass();
   await expect(page.getByTestId("search-load-more")).toHaveCount(0);
@@ -196,9 +197,34 @@ test("fast typing is never undone by the address", async ({ page }) => {
 });
 
 test("a mode that finds nothing points to the ones that do", async ({ page }) => {
-  await open(page, "ar", { q: "رحمة", mode: "meaning" });
+  await open(page, "ar", { q: "رحمة", mode: "name" });
   await page.getByTestId("search-all-modes").click();
   await expect(total(page)).toHaveAttribute("data-total", "115");
+});
+
+test("a subject finds the ayahs about it, in both languages, and says who wrote the topics", async ({ page }) => {
+  for (const [locale, q, note] of [["en", "backbiting", "AI"], ["ar", "شكر النعمة", "الذكاء الاصطناعي"]] as const) {
+    await open(page, locale, { q, mode: "meaning" });
+    await expect(page.getByTestId("search-topic-note")).toContainText(note);
+    await expect(page.getByTestId("card-topics").first()).toBeVisible();
+    expect(await overflowing(page), locale).toEqual({ sideways: 0, wide: [] });
+  }
+  await page.getByTestId("card-topics").first().getByRole("link").first().click();
+  await param(page, "mode").toBe("meaning");
+  await expect(page.getByTestId("search-result").first()).toBeVisible();
+});
+
+test("words that no ayah has together fall back to what ayahs are about", async ({ page }) => {
+  await open(page, "en", { q: "kindness to parents" });
+  await expect(page.getByTestId("search-topic-note")).toBeVisible();
+  await expect(page.locator('[data-testid="search-result"][data-ref="17:23"]')).toBeVisible();
+});
+
+test("a word offers the ayahs about it", async ({ page }) => {
+  await open(page, "ar", { q: "صبر" });
+  await page.getByTestId("search-by-topic").click();
+  await param(page, "mode").toBe("meaning");
+  await expect(page.getByTestId("search-topic-note")).toBeVisible();
 });
 
 test("half a query is not called missing", async ({ page }) => {
@@ -207,6 +233,58 @@ test("half a query is not called missing", async ({ page }) => {
     await input(page).fill(text);
     await expect(page.getByTestId("search-summary")).toContainText("Keep typing");
   }
+});
+
+test("one letter lists every word that has it, and where", async ({ page }) => {
+  await open(page, "en", { q: "ق" });
+  await expect(total(page)).toHaveAttribute("data-total", "7020");
+  await expect(total(page)).toContainText("7,034 times");
+  await page.getByTestId("letter-at-end").click();
+  await expect(page).toHaveURL(/at=end/);
+  const last = page.getByTestId("search-result").first().locator("mark").first();
+  expect((await last.textContent())?.replace(/[^\u0621-\u064A]/g, "").endsWith("ق")).toBe(true);
+});
+
+test("a letter is picked from the board", async ({ page }) => {
+  await page.goto("/ar/search?mode=letter");
+  await page.getByTestId("letter-ظ").click();
+  await expect(total(page)).toHaveAttribute("data-total", "853");
+});
+
+test("word parts are picked, combined, shared by link and undone", async ({ page }) => {
+  await page.goto("/en/search?mode=part");
+  await page.getByTestId("part-att.3MP").click();
+  await expect(total(page)).toHaveAttribute("data-total", "3455");
+  // Only the pronoun is marked inside its word.
+  await expect(page.getByTestId("search-result").first().locator("mark span span").first()).toHaveText(/^ه[\u064B-\u0652]?م[\u064B-\u0652]?$/);
+
+  await page.getByTestId("search-filters").getByTestId("parts-aspect").getByRole("button", { name: "Verb tense" }).click();
+  const past = page.getByTestId("search-filters").getByTestId("part-aspect.PERF");
+  const promised = Number((await past.textContent())?.replace(/\D/g, ""));
+  await past.click();
+  await expect(total(page)).toHaveAttribute("data-total", String(promised));
+
+  await page.reload();
+  await expect(total(page)).toHaveAttribute("data-total", String(promised));
+  await page.getByTestId("search-active-filters").getByRole("button", { name: /Past/ }).click();
+  await expect(total(page)).toHaveAttribute("data-total", "3455");
+});
+
+test("word parts are not downloaded until they are needed", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => { if (/\/data\/parts\./.test(request.url())) asked.push(request.url()); });
+  await open(page, "en", { q: "كتاب" });
+  await expect(total(page)).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await page.getByTestId("search-filters").getByTestId("facet-parts-toggle").click();
+  await expect(page.getByTestId("search-filters").getByTestId("part-picker")).toBeVisible();
+  expect(asked).toHaveLength(1);
+});
+
+test("a pronoun typed as a word also offers the joined one", async ({ page }) => {
+  await open(page, "ar", { q: "هم" });
+  await page.getByTestId("search-readings").getByRole("button", { name: /الضمير المتصل/ }).click();
+  await expect(total(page)).toHaveAttribute("data-total", "3455");
 });
 
 test("says when a verse does not exist", async ({ page }) => {

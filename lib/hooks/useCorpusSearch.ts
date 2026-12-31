@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { loadSearchEngine, readySearchEngine } from "@/lib/search/engine/client";
+import { loadSearchEngine, loadTopics, loadWordParts, readySearchEngine } from "@/lib/search/engine/client";
 import { searchFromParams, searchToParams } from "@/lib/search/engine/url";
 import type { ResultAyah, SearchEngine, SearchFilters, SearchQuery, SearchResult } from "@/lib/search/engine/types";
 
@@ -44,6 +44,33 @@ export function useSearchEngine() {
   return { engine, status, load };
 }
 
+/** One of the engine's separate downloads, once per page. `holder` is the engine that has it. */
+function useExtraIndex(engine: SearchEngine | null, needed: boolean, fetchInto: (engine: SearchEngine) => Promise<void>) {
+  const [state, setState] = useState<{ status: EngineStatus; engine: SearchEngine | null }>({ status: "idle", engine: null });
+  const started = useRef(false);
+
+  const load = useCallback(() => {
+    if (!engine || started.current) return;
+    started.current = true;
+    setState({ status: "loading", engine: null });
+    fetchInto(engine).then(
+      () => startTransition(() => setState({ status: "ready", engine })),
+      () => {
+        started.current = false;
+        setState({ status: "failed", engine: null });
+      },
+    );
+  }, [engine, fetchInto]);
+
+  useEffect(() => { if (needed) load(); }, [needed, load]);
+  const index = useMemo(() => ({ status: state.status, load }), [state.status, load]);
+  return { index, holder: state.engine };
+}
+
+/** Whether the words themselves answered poorly, so that what verses are about may do better. */
+const isWeak = (result: SearchResult) =>
+  result.query.mode === "all" && (result.kind === "topic" || result.loosened === "same-ayah" || result.loosened === "some-words" || result.loosened === "spelling" || result.miss === "nothing" || result.miss === "no-meaning");
+
 const PAGE_SIZE = 50;
 /** Typing rewrites the address once it pauses, not on every letter. */
 const TYPING_PAUSE_MS = 300;
@@ -55,6 +82,10 @@ export interface CorpusSearchState {
   engine: SearchEngine | null;
   status: EngineStatus;
   retry: () => void;
+  /** The index of word parts: fetched for a search that needs it, or when `load` is called. */
+  parts: { status: EngineStatus; load: () => void };
+  /** Something this search cannot do without did not load. */
+  failed: boolean;
   /** Null until there is both a query and an engine. */
   result: SearchResult | null;
   ayahs: ResultAyah[];
@@ -105,7 +136,8 @@ export function useCorpusSearch(): CorpusSearchState {
   // of static prerendering.
   useEffect(() => {
     // Text typed before the page was ready is newer than an address without any.
-    if (!latest.current.text || new URLSearchParams(window.location.search).has("q")) read();
+    const address = new URLSearchParams(window.location.search);
+    if (!latest.current.text || address.has("q") || address.has("part")) read();
     else known.current = window.location.search;
     load();
     window.addEventListener("popstate", read);
@@ -128,8 +160,8 @@ export function useCorpusSearch(): CorpusSearchState {
   const type = useCallback((text: string) => {
     // A chosen lemma or closeness belongs to the word it was chosen for; the
     // surah, place and part of speech say where to look and stay.
-    const { surah, place, tag } = latest.current.filters;
-    show({ ...latest.current, text, filters: { surah, place, tag } });
+    const { surah, place, tag, parts, at } = latest.current.filters;
+    show({ ...latest.current, text, filters: { surah, place, tag, parts, at } });
     window.clearTimeout(pendingWrite.current);
     pendingWrite.current = window.setTimeout(() => write("replace"), TYPING_PAUSE_MS);
   }, [show, write]);
@@ -144,7 +176,21 @@ export function useCorpusSearch(): CorpusSearchState {
   const setFilters = useCallback((filters: SearchFilters) => go({ ...latest.current, filters }), [go]);
 
   const deferred = useDeferredValue(query);
-  const result = useMemo(() => (engine && deferred.text.trim() ? engine.search(deferred) : null), [engine, deferred]);
+  const needsParts = Boolean(deferred.filters.parts?.length);
+  const { index: parts, holder: partsEngine } = useExtraIndex(engine, needsParts, loadWordParts);
+  const byTopic = deferred.mode === "meaning" && Boolean(deferred.text.trim());
+  const [weak, setWeak] = useState(false);
+  const { index: topics, holder: topicsEngine } = useExtraIndex(engine, byTopic || weak, loadTopics);
+  const found = useMemo(() => {
+    if (!engine || (needsParts ? partsEngine !== engine : !deferred.text.trim())) return null;
+    if (byTopic && topicsEngine !== engine) return null;
+    return engine.search(deferred);
+    // Once the parts or topics arrive the same search also uses them.
+  }, [engine, deferred, needsParts, partsEngine, byTopic, topicsEngine]);
+  const nowWeak = found !== null && isWeak(found);
+  if (nowWeak && !weak) setWeak(true);
+  // Rather than "nothing found" for the moment the topics take.
+  const result = found && nowWeak && found.total === 0 && !topicsEngine && topics.status !== "failed" ? null : found;
   const ayahs = useMemo(() => (engine && result ? engine.page(result, 0, pages * PAGE_SIZE) : []), [engine, result, pages]);
   const loadMore = useCallback(() => setPages((n) => n + 1), []);
 
@@ -152,7 +198,13 @@ export function useCorpusSearch(): CorpusSearchState {
     query,
     engine,
     status,
-    retry: load,
+    retry: () => {
+      load();
+      if (needsParts) parts.load();
+      if (byTopic) topics.load();
+    },
+    parts,
+    failed: status === "failed" || (needsParts && parts.status === "failed") || (byTopic && topics.status === "failed"),
     result,
     ayahs,
     hasMore: result !== null && ayahs.length < result.ayahs,
