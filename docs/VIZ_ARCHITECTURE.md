@@ -295,8 +295,8 @@ onboarding localStorage `quran-corpus-onboarding`.
   lengths, root forms) must NOT have it: their font size changes each step, and it made
   them slower.
 - **While the scale changes, `useZoom` sets `data-zooming` on the svg** and
-  `globals.css` takes the marks out of the pointer's reach, so what slides past a still
-  pointer is not hovered. Not for drags: a press may still become a click.
+  `globals.css` takes the marks of those same two views out of the pointer's reach, so
+  what slides past a still pointer is not hovered. Not for drags: a press may still become a click.
 - **Dim groups, not marks.** One `transition` per node or line sends React three
   transition events each per hover. The companions view fades two groups and draws the
   chosen companion again on top; the surah roots dim without a transition.

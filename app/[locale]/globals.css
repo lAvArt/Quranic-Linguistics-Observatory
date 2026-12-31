@@ -2416,8 +2416,10 @@ body {
 }
 
 /* Set by useZoom while the scale is changing: the marks sliding past the pointer
-   are not being pointed at. */
-svg[data-zooming] > g {
+   are not being pointed at. Only where a hover redraws the picture; elsewhere
+   restyling every mark costs more than it saves. */
+.root-field[data-zooming] > g,
+.companions[data-zooming] > g {
   pointer-events: none;
 }
 
