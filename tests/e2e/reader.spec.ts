@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockPaidSearch, expectParams, param, skipWelcome } from "./shell-helpers";
 
-/** Reading the Quran: running text on a phone, word cards or text on a wide screen. */
+/** Reading the Quran: running text on every screen; a wide one opens an ayah's words on a press. */
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
@@ -203,42 +203,97 @@ test.describe("on a phone", () => {
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("cards first, and the same ayah as running text", async ({ page }) => {
-    await skipWelcome(page);
-    await page.goto("/en?viz=dependency-tree&surah=2&ayah=255");
-    await expect(page.getByTestId("ayah-words").locator(".ayah-word")).toHaveCount(50);
-    await page.getByRole("button", { name: "Reading text" }).click();
+  const shell = (page: Page) => page.locator(".immersive-dashboard");
+  const words = (page: Page) => page.getByTestId("ayah-words").locator(".ayah-word");
+  const pressed = (page: Page) => page.getByTestId("ayah-words").locator('.ayah-word[aria-pressed="true"]');
+
+  test("opens as running text at the linked ayah, with nothing picked and no panel", async ({ page }) => {
+    await openReader(page, `/en?viz=dependency-tree&surah=2&ayah=255&root=${encodeURIComponent("علم")}`);
+    await expect(page.locator("[data-ayah]")).toHaveCount(286);
     await expect(page.locator('[data-ayah="255"]')).toBeInViewport();
-    await page.getByRole("button", { name: "Word by word" }).click();
-    await expect(page.getByTestId("ayah-words").locator(".ayah-word")).toHaveCount(50);
+    await expect(page.getByTestId("reader-lead")).toHaveText("Press an ayah to see its words.");
+    await page.waitForTimeout(2000);
+    await expect(shell(page)).toHaveAttribute("data-drawer", "closed");
+    await expect(page.getByTestId("ayah-words")).toHaveCount(0);
+    await expect(page.getByTestId("word-sheet")).toHaveCount(0);
+    await expect(page.getByTestId("reader-word-mark")).toHaveCount(0);
+    await expectParams(page, { surah: "2", ayah: "255" });
   });
 
-  test("the keyboard walks the ayahs and opens their words", async ({ page }) => {
-    await openTextOnDesktop(page, "/en?viz=dependency-tree&surah=112");
+  test("a press on an ayah shows its words, a press on a word picks it, Escape steps back", async ({ page }) => {
+    await openReader(page, "/en?viz=dependency-tree&surah=2&ayah=255");
+    const point = await wordPoint(page, 255, 3);
+    await page.mouse.click(point.x, point.y);
+    await expect(words(page)).toHaveCount(50);
+    await expect(pressed(page)).toHaveCount(0);
+    await expect(shell(page)).toHaveAttribute("data-drawer", "closed");
+
+    await words(page).nth(2).click();
+    await expect(pressed(page)).toHaveCount(1);
+    await expect(shell(page)).toHaveAttribute("data-drawer", "open");
+    await expect(page.getByTestId("reader-all-of-word")).toHaveAttribute("href", /\/en\/search\?q=/);
+
+    // One thing per press: the word, then the ayah's words.
+    await page.keyboard.press("Escape");
+    await expect(pressed(page)).toHaveCount(0);
+    await expect(words(page)).toHaveCount(50);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expect(page.locator('[data-ayah="255"]')).toBeInViewport();
+  });
+
+  test("the words and the running text, and from ayah to ayah", async ({ page }) => {
+    await openReader(page, "/en?viz=dependency-tree&surah=2&ayah=255");
+    await page.getByRole("button", { name: "Word by word" }).click();
+    await expect(words(page)).toHaveCount(50);
+    await page.getByRole("button", { name: "Next ayah" }).click();
+    await expectParams(page, { ayah: "256" });
+    await page.getByRole("button", { name: "Reading text" }).click();
+    await expect(page.locator('[data-ayah="256"]')).toBeInViewport();
+  });
+
+  test("Back returns to the surah left, as text", async ({ page }) => {
+    await openReader(page, "/en?viz=dependency-tree&surah=2&ayah=255");
+    await page.waitForTimeout(600);
+    await heading(page).getByRole("button").click();
+    await page.getByTestId("surah-picker").getByRole("searchbox").fill("18:10");
+    await page.keyboard.press("Enter");
+    await expectParams(page, { surah: "18", ayah: "10" });
+    await expect(page.locator("[data-ayah]")).toHaveCount(110);
+    await page.locator('[data-ayah-end="10"]').click();
+    await expect(page.getByTestId("ayah-words")).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.goBack();
+    await expectParams(page, { surah: "2" });
+    await expect(page.locator("[data-ayah]")).toHaveCount(286);
+    await expect(shell(page)).toHaveAttribute("data-drawer", "closed");
+  });
+
+  test("the keyboard walks the ayahs, opens their words and picks one", async ({ page }) => {
+    await openReader(page, "/en?viz=dependency-tree&surah=112");
     await page.locator('[data-ayah-end="1"]').focus();
     await expect(page.locator('[data-ayah-end][tabindex="0"]')).toHaveCount(1);
     await page.keyboard.press("ArrowDown");
     await expect(page.locator('[data-ayah-end="2"]')).toBeFocused();
     await page.keyboard.press("Enter");
-    const card = page.getByTestId("word-sheet");
-    await expect(card.locator("strong")).toHaveText((await wordsOf(page, 2))[0]);
-    await expect(card).toBeFocused();
+    await expect(page.getByTestId("ayah-words")).toBeFocused();
+    await expect(pressed(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(card).toHaveCount(0);
     await expect(page.locator('[data-ayah-end="2"]')).toBeFocused();
-    // That Escape closed the card and nothing else.
+    // That Escape closed the words and nothing else.
     await expectParams(page, { ayah: "2" });
+
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("ayah-words")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(words(page).first()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(pressed(page)).toHaveCount(1);
+    await expect(shell(page)).toHaveAttribute("data-drawer", "open");
   });
 
   test("words of the selected root are marked in the text", async ({ page }) => {
-    await openTextOnDesktop(page, `/en?viz=dependency-tree&surah=1&root=${encodeURIComponent("رحم")}`);
+    await openReader(page, `/en?viz=dependency-tree&surah=1&root=${encodeURIComponent("رحم")}`);
     await expect(page.locator("[data-ayah] mark")).toHaveCount(4);
   });
 });
-
-async function openTextOnDesktop(page: Page, path: string) {
-  await skipWelcome(page);
-  await page.goto(path);
-  await page.getByRole("button", { name: "Reading text" }).click();
-  await expect(page.getByTestId("surah-text")).toBeVisible();
-}

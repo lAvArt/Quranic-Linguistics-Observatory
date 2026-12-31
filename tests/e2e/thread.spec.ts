@@ -12,10 +12,10 @@ const ALM = "علم";
 
 /** What each view offers for the thing its link names. `null`: nothing is held, the hint shows. */
 const OFFERS: [link: string, thing: string | null, steps: string[]][] = [
-  ["viz=radial-sura&surah=2", "Surah Al-Baqarah", ["surahRoots", "surahFirstAyah"]],
+  ["viz=radial-sura&surah=2", null, []],
   [`viz=radial-sura&surah=2&root=${ALM}`, `Root ${ALM}`, ["rootEverywhere", "rootCompanions", "rootForms"]],
   ["viz=radial-sura&surah=2&ayah=255", "Ayah 2:255", ["ayahRead", "surahRoots"]],
-  ["viz=root-network&surah=2", "Surah Al-Baqarah", ["surahRing", "surahFirstAyah"]],
+  ["viz=root-network&surah=2", null, []],
   [`viz=root-network&surah=2&root=${ALM}`, `Root ${ALM}`, ["rootInSurah", "rootEverywhere", "rootCompanions"]],
   ["viz=dependency-tree&surah=2&ayah=255", "Ayah 2:255", ["ayahInSurah", "surahRoots"]],
   ["viz=corpus-architecture", null, []],
@@ -33,7 +33,7 @@ const OFFERS: [link: string, thing: string | null, steps: string[]][] = [
 ];
 
 const offered = (page: Page) =>
-  page.locator(".thread-step").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-testid")!.replace("thread-step-", "")));
+  page.locator(".thread .thread-step").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-testid")!.replace("thread-step-", "")));
 
 const stops = (page: Page) => page.locator(".thread-stop");
 const here = (page: Page) => page.locator('.thread-stop[aria-current="step"]');
@@ -69,8 +69,9 @@ for (const [screen, options] of SCREENS) {
       for (const [link, thing, steps] of OFFERS) {
         await open(page, link);
         if (thing === null) {
-          await expect(page.locator(".thread-hint"), link).toBeAttached();
-          await expect(page.locator(".thread-step"), link).toHaveCount(0);
+          // At rest the line says what the picture is and what to press.
+          await expect(page.locator(".thread-hint"), link).not.toBeEmpty();
+          await expect(page.locator(".thread .thread-step"), link).toHaveCount(0);
           continue;
         }
         await expect(page.getByTestId("thread-thing"), link).toHaveText(thing);
@@ -89,7 +90,7 @@ for (const [screen, options] of SCREENS) {
       await expect(page.getByTestId("thread-thing")).toContainText("Root");
       await expect.poll(() => offered(page)).toEqual(["rootInSurah", "rootEverywhere", "rootCompanions"]);
       const chosen = (await page.locator(".rf-group.is-selected").first().boundingBox())!;
-      for (const step of await page.locator(".thread-step").all()) {
+      for (const step of await page.locator(".thread .thread-step").all()) {
         const box = (await step.boundingBox())!;
         const apart = box.x + box.width <= chosen.x || chosen.x + chosen.width <= box.x || box.y + box.height <= chosen.y || chosen.y + chosen.height <= box.y;
         expect(apart).toBe(true);
@@ -98,8 +99,12 @@ for (const [screen, options] of SCREENS) {
 
     test("a walk of four stops, back along the trail, and Back and Forward agree with it", async ({ page }) => {
       test.setTimeout(120_000);
-      await open(page, "viz=radial-sura&surah=36");
+      await open(page, "viz=radial-sura&surah=36&ayah=1");
       await expect(stops(page)).toHaveCount(0);
+      await expect(page.getByTestId("thread-thing")).toHaveText("Ayah 36:1");
+      // The shell writes its own state to the address first; a change made in
+      // that instant joins that write and makes no entry (any chart click does the same).
+      await page.waitForTimeout(800);
 
       await page.getByTestId("thread-step-surahRoots").click();
       await expectParams(page, { viz: "root-network", surah: "36", root: null });
@@ -131,7 +136,7 @@ for (const [screen, options] of SCREENS) {
 
       // The browser's own buttons move along the same trail.
       await page.goBack();
-      await expectParams(page, { viz: "radial-sura", surah: "36", root: null });
+      await expectParams(page, { viz: "radial-sura", surah: "36", ayah: "1", root: null });
       await expect(here(page)).toHaveAttribute("data-testid", "thread-stop-0");
       await page.goForward();
       await page.goForward();

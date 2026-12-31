@@ -122,7 +122,10 @@ test("hovering and stepping through ayahs leave the history alone", async ({ pag
   await page.mouse.move(700, 450, { steps: 10 });
   await page.waitForTimeout(500);
 
-  // The occurrence list in the details panel steps from ayah to ayah.
+  // The occurrence list in the details panel steps from ayah to ayah. The reader opens none by itself.
+  await page.locator(".drawer-edge-handle").click();
+  await page.getByTestId("inspector-more-toggle").click();
+  await page.getByTestId("inspector-surahs-toggle").click();
   const ayahs = page.locator(".mi-root button").filter({ hasText: /^\d+/ });
   const seen = new Set<string | null>([param(page, "ayah")]);
   for (const at of [0, 1, 2]) {
@@ -151,7 +154,8 @@ test("Escape lets go of the ayah, then the root, then nothing", async ({ page })
 
   // So is an open popover's.
   await page.getByTestId("viz-switcher-trigger").first().click();
-  await expect(page.locator(".ui-viz-switcher-option.active")).toBeFocused();
+  // The picker opens on its suggestions, the first of them in hand.
+  await expect(page.locator(".ui-viz-switcher-option").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator(".ui-viz-switcher-dropdown")).toHaveCount(0);
   await expect(page.getByTestId("viz-switcher-trigger").first()).toBeFocused();
@@ -175,11 +179,17 @@ test("the picker shows all eight views as questions, and the arrows move through
   await skipWelcome(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en?viz=radial-sura&surah=2");
+  await corpusReady(page);
   // The tightest case: both side panels open.
   await page.locator(".drawer-edge-handle").click();
   await page.getByTestId("viz-switcher-trigger").first().click();
   const picker = page.getByRole("dialog", { name: en.VisualizationSwitcher.title });
+  // Three suggestions and the way to the rest; never the view one is in.
+  await expect(picker.locator(".ui-viz-switcher-option")).toHaveCount(4);
+  await expect(page.getByTestId("viz-option-radial-sura")).toHaveCount(0);
+  await page.getByTestId("viz-all-views").click();
   await expect(picker.locator(".ui-viz-switcher-option")).toHaveCount(8);
+  await expect(page.getByTestId("viz-option-radial-sura")).toBeFocused();
   for (const mode of LISTED) {
     const option = page.getByTestId(`viz-option-${mode}`);
     await expect(option).toContainText(en.VizCatalog[mode].question);
@@ -198,6 +208,7 @@ test("a view that is not listed still opens by link and shows as current", async
   await skipWelcome(page);
   await page.goto("/en?viz=knowledge-graph");
   await page.getByTestId("viz-switcher-trigger").first().click();
+  await page.getByTestId("viz-all-views").click();
   await expect(page.locator(".ui-viz-switcher-option")).toHaveCount(9);
   await expect(page.getByTestId("viz-option-knowledge-graph")).toHaveAttribute("aria-current", "true");
 });

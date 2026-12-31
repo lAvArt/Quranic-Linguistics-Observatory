@@ -93,6 +93,11 @@ function findFaults(): Fault[] {
     if (scrolls) continue;
 
     const label = el.closest("label");
+    // Drawn, in place, and deaf: a press goes through it to what is behind.
+    if (getComputedStyle(el).pointerEvents === "none") {
+      faults.push({ control: name(el), fault: "does not take presses (pointer-events: none)" });
+      continue;
+    }
     let covered: Element | null = null;
     for (const fx of [0.12, 0.5, 0.88]) {
       for (const fy of [0.15, 0.5, 0.85]) {

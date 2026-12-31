@@ -37,5 +37,8 @@ export async function expectParams(page: Page, expected: Record<string, string |
 
 export async function chooseView(page: Page, mode: string) {
   await page.getByTestId("viz-switcher-trigger").first().click();
+  // A few views are suggested; the rest are under "All views".
+  const all = page.getByTestId("viz-all-views");
+  if (await all.isVisible()) await all.click();
   await page.getByTestId(`viz-option-${mode}`).click();
 }
