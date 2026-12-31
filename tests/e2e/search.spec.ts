@@ -5,6 +5,7 @@ async function blockDatabase(page: Page) {
   await page.route(/supabase\.(co|in)/, (route) => route.abort());
 }
 
+const isQuranCom = (url: string) => /(^|\.)quran\.com$/.test(new URL(url).hostname);
 const total = (page: Page) => page.getByTestId("search-total");
 const input = (page: Page) => page.getByTestId("search-page-input");
 const open = async (page: Page, locale: string, query: Record<string, string>) => {
@@ -132,12 +133,12 @@ test("asks for word meanings only when told to, and never for AI suggestions", a
   await expect(page.getByTestId("search-summary")).toContainText("No meaning recorded for this yet");
   await input(page).fill("2:255");
   await expect(page.getByTestId("search-result")).toHaveCount(1);
-  expect(asked.filter((url) => url.includes("quran.com"))).toEqual([]);
+  expect(asked.filter(isQuranCom)).toEqual([]);
 
   await page.getByTestId("word-meanings-button").click();
   await expect(page.getByTestId("word-meanings")).toContainText("meaning 50");
   await expect(page.getByTestId("word-meanings")).toContainText("Quran.com");
-  expect(asked.filter((url) => url.includes("quran.com"))).toHaveLength(1);
+  expect(asked.filter(isQuranCom)).toHaveLength(1);
   expect(asked.filter((url) => url.includes("/api/search"))).toEqual([]);
 });
 

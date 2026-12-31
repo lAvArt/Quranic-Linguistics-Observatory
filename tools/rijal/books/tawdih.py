@@ -763,7 +763,7 @@ def main() -> None:
             else:
                 chunks.append((pi, t))
         text = "\n".join(t for _, t in chunks if t)
-        text = re.sub(r"(?:\s+\[?\s?و?(?:قال|قلت|ذكر بعده|قال بعده)\s?:?\s?\]?)+$", "", text)
+        text = re.sub(r"(?:\s+(?:\[\s?)?و?(?:قال|قلت|ذكر بعده|قال بعده)(?:\s?:(?:\s?\])?|\s{0,2}\])?)+\s{0,2}$", "", text)
         if len(text) > 40 and text in lately:
             continue  # a leaf that stands twice in the file
         lately = lately[-150:] + [text]
