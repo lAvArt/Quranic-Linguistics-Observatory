@@ -505,7 +505,7 @@ export default function RadialSuraMap({
     if (!at) return;
     if (camera.current.k > at.read * 1.05) {
       mode.current = "free";
-      flyTo(zoomAt(camera.current, at.fit.x, at.fit.y, 1 / 1.3, { ...at, fit: { ...at.fit, k: at.read } }), 200);
+      flyTo(zoomAt(camera.current, at.fit.x, at.fit.y, 1 / 1.3, at), 200);
     } else showAll(550);
   }, [flyTo, showAll]);
 

@@ -150,8 +150,9 @@ The words of the surah written around a circle, drawn on one canvas. Three modul
   line length that makes the smallest circle. Ayahs run anticlockwise from the top, so
   on the left, where Arabic lines start at the ring, the next ayah is below.
   `hitRing` turns a pointer position back into an ayah and a word.
-- `camera.ts` holds scale, centre and turn. Zooming in turns the ring until the lines
-  are level and start at the free edge; dragging at reading size turns it like a dial.
+- `camera.ts` holds scale, centre and turn. Zooming keeps what is under the
+  pointer in place and does not turn the ring; choosing an ayah brings its lines level at
+  the free edge; dragging at reading size turns it like a dial.
 - `draw.ts` draws a word as a stroke below `STROKE_UNTIL` px/em and as text above
   `TEXT_FROM`. Slices off screen are skipped. While a gesture runs, the whole-surah
   picture (`FarPicture`) and the lines of text (`LineImages`) are moved as images, then
