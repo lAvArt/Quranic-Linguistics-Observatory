@@ -1403,6 +1403,8 @@ export class JourneyScene {
 
   /** Trades sharpness for speed on a slow device, and gives up when there is none left to trade. */
   private keepPace(spent: number): boolean {
+    // While a real town is made ready the page stands still at times: that is not the map being slow. Once shown, the town minds its own pace.
+    if (this.real) { this.pace = { frames: 0, spent: 0, long: 0, lost: 0 }; return true; }
     const { pace } = this;
     // The first frames make the shaders ready, and say nothing about the device.
     if (pace.frames < 0) { pace.lost += spent; pace.frames = pace.lost > 2500 ? 0 : pace.frames + 1; if (!pace.frames) pace.lost = 0; return true; }
