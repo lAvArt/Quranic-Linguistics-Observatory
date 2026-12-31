@@ -222,6 +222,7 @@ export default function VisualizationViewport({
             lexicalColorMode={lexicalColorMode}
             highlightRoot={selectedRoot}
             onRootSelect={handleRootSelect}
+            onSurahChange={setSelectedSurahId}
           />
         );
       case "collocation-network":

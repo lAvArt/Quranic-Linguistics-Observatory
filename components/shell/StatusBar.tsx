@@ -106,9 +106,6 @@ export default function StatusBar({
 
       <div className="status-bar-row">
         <VisualizationSwitcher currentMode={vizMode} onModeChange={onVizModeChange} />
-        <button type="button" className="ui-icon-btn desktop-only" onClick={onOpenExplain} aria-label={tHelp("chipLabel")} title={tHelp("chipLabel")}>
-          <Icon name="quiz" />
-        </button>
         {isAboutASurah && (
           <label className="surah-picker">
             <span className="sr-only">{t("surahPicker")}</span>
@@ -122,15 +119,20 @@ export default function StatusBar({
             <Icon name="chevron" size={16} />
           </label>
         )}
-        <div className="status-bar-sheets mobile-only">
+        {/* What the reader can ask for: how to read the view (the one place
+            for help), its details on a phone, and its options. */}
+        <div className="status-bar-sheets">
           {showTable && (
-            <button type="button" className="ui-icon-btn" aria-pressed onClick={onToggleTable} aria-label={tTable("toggle")}>
+            <button type="button" className="ui-icon-btn mobile-only" aria-pressed onClick={onToggleTable} aria-label={tTable("toggle")}>
               <Icon name="table" />
             </button>
           )}
+          <button type="button" className="ui-icon-btn desktop-only" data-testid="viz-help" onClick={onOpenExplain} aria-label={tHelp("chipLabel")} title={tHelp("chipLabel")}>
+            <Icon name="quiz" />
+          </button>
           <button
             type="button"
-            className="ui-icon-btn"
+            className="ui-icon-btn mobile-only"
             data-testid="mobile-viz-bar-tools"
             aria-pressed={isDetailsOpen}
             onClick={onToggleDetails}
@@ -140,13 +142,16 @@ export default function StatusBar({
           </button>
           <button
             type="button"
-            className="ui-icon-btn"
+            className="ui-icon-btn status-bar-options"
             data-testid="mobile-viz-bar-legend"
-            aria-pressed={isControlsOpen}
+            aria-expanded={isControlsOpen}
+            aria-controls="viz-options"
             onClick={onToggleControls}
-            aria-label={isControlsOpen ? tBar("hideLegend") : tBar("showLegend")}
+            aria-label={isControlsOpen ? t("overlay.hideOptions") : t("overlay.showOptions")}
+            title={isControlsOpen ? t("overlay.hideOptions") : t("overlay.showOptions")}
           >
             <Icon name="sliders" />
+            <span className="status-bar-options-label" aria-hidden="true">{t("overlay.showOptions")}</span>
           </button>
         </div>
       </div>

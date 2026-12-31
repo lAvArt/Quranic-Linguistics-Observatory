@@ -9,8 +9,7 @@ import { useZoom } from "@/lib/hooks/useZoom";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import { useLocale, useTranslations } from "next-intl";
-import { useVizControl } from "@/lib/hooks/VizControlContext";
-import { VizExplainerDialog, HelpIcon } from "@/components/ui/VizExplainerDialog";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 import { estimateLabelWidth, fitLabels, spreadDown, type LabelBox } from "@/lib/viz/labelPlacement";
 import { useVisibleArea, type VisibleArea } from "@/lib/viz/useVisibleArea";
 
@@ -80,9 +79,7 @@ export default function SurahDistributionGraph({
         onZoom: (transform) => gRef.current?.style.setProperty("--label-unit", `${1 / transform.k}px`),
         onZoomEnd: (transform) => setZoomScale(transform.k),
     });
-    const [showHelp, setShowHelp] = useState(false);
     const [hoveredSurah, setHoveredSurah] = useState<number | null>(null);
-    const { isLeftSidebarOpen } = useVizControl();
 
     const surahs = useMemo(() => {
         const bySurah = new Map<number, { words: number; ayahs: Set<number>; firstTokenId: string; firstRootTokenId: string | null; roots: Map<string, number> }>();
@@ -409,7 +406,7 @@ export default function SurahDistributionGraph({
             </div>
 
             {portalTarget && createPortal(
-                <div className={`viz-left-stack ${!isLeftSidebarOpen ? 'collapsed' : ''}`}>
+                <div className="viz-left-stack">
                     <div className="viz-left-panel viz-zoom-panel">
                         <span className="eyebrow" style={{ fontSize: "0.7em" }}>{ts("zoom")}</span>
                         <div className="viz-zoom-row">
@@ -419,11 +416,8 @@ export default function SurahDistributionGraph({
                         </div>
                     </div>
 
-                    <div className="viz-legend" style={{ marginTop: 'auto' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', justifyContent: 'space-between', width: '100%' }}>
-                            <span className="eyebrow" style={{ fontSize: '0.7em' }}>{ts("legend")}</span>
-                            <HelpIcon onClick={() => setShowHelp(true)} />
-                        </div>
+                    <div className="viz-legend" data-tour-id="viz-legend">
+                        <span className="viz-legend-title">{ts("legend")}</span>
                         {lexicalColorMode === "theme" ? (
                             <>
                                 <LegendDot color="var(--viz-cat-makki)" label={ts("makki")} />
@@ -451,10 +445,7 @@ export default function SurahDistributionGraph({
                 portalTarget
             )}
 
-            <VizExplainerDialog
-                isOpen={showHelp}
-                onClose={() => setShowHelp(false)}
-                content={{
+            <VizHelpNotes content={{
                     title: t("Help.title"),
                     description: t("Help.description"),
                     sections: [
@@ -463,7 +454,6 @@ export default function SurahDistributionGraph({
                         { label: t("Help.highlightsLabel"), text: t("Help.highlightsText") },
                     ]
                 }}
-                theme={theme}
             />
 
             <style jsx global>{`

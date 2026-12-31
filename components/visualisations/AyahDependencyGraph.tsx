@@ -9,7 +9,7 @@ import SurahPicker from "@/components/reader/SurahPicker";
 import SurahReader from "@/components/reader/SurahReader";
 import readerStyles from "@/components/reader/reader.module.css";
 import { useAyahFacts } from "@/components/reader/useAyahFacts";
-import { HelpIcon, VizExplainerDialog } from "@/components/ui/VizExplainerDialog";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 import { FULL_CORPUS_TOKEN_FLOOR } from "@/lib/corpus/corpusExpectations";
 import { posTagKey } from "@/lib/corpus/posLabel";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
@@ -86,7 +86,6 @@ export default function AyahDependencyGraph({
   const { isMobileViewport: isPhone, isRightSidebarOpen } = useVizControl();
   const [wideView, setWideView] = useState<ReaderView>("words");
   const view = isPhone ? "text" : wideView;
-  const [showHelp, setShowHelp] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const [hoveredRoot, setHoveredRoot] = useState<string | null>(null);
   const [textSize, setTextSize] = useState(() => readTextSize(isPhone ? PHONE_TEXT : DESKTOP_TEXT));
@@ -191,41 +190,27 @@ export default function AyahDependencyGraph({
 
   const sidebar = (
     <div className="viz-left-stack ayah-words-controls" dir={locale === "ar" ? "rtl" : "ltr"}>
-      <div className="viz-left-panel ayah-words-panel">
-        <div className="ayah-words-panel-head">
-          <h3>{t("title")}</h3>
-          <HelpIcon onClick={() => setShowHelp(true)} />
-        </div>
-        <p>{view === "text" ? t("Reader.hint") : t("Help.description")}</p>
-      </div>
-
       {lexicalColorMode === "theme" && view === "words" && (
-        <div className="viz-left-panel ayah-words-panel" data-tour-id="viz-legend">
-          <h3>{ts("legend")}</h3>
-          <ul className="ayah-words-legend">
-            {LEGEND_CLASSES.map((pos) => (
-              <li key={pos}>
-                <span className="ayah-word-dot" style={{ background: getNodeColor(pos) }} />
-                {tAll(`PosTag.group.${pos}`)}
-              </li>
-            ))}
-            {highlightRoot && (
-              <li>
-                <span className="ayah-words-outline-key" />
-                {t("outlined", { root: highlightRoot })}
-              </li>
-            )}
-          </ul>
+        <div className="viz-legend" data-tour-id="viz-legend">
+          <span className="viz-legend-title">{ts("legend")}</span>
+          {LEGEND_CLASSES.map((pos) => (
+            <div key={pos} className="viz-legend-item">
+              <div className="viz-legend-dot" style={{ background: getNodeColor(pos) }} />
+              <span>{tAll(`PosTag.group.${pos}`)}</span>
+            </div>
+          ))}
+          {highlightRoot && (
+            <div className="viz-legend-item">
+              <span className="ayah-words-outline-key" />
+              <span>{t("outlined", { root: highlightRoot })}</span>
+            </div>
+          )}
         </div>
       )}
 
-      <VizExplainerDialog
-        isOpen={showHelp}
-        onClose={() => setShowHelp(false)}
-        theme={theme}
-        content={{
+      <VizHelpNotes content={{
           title: t("Help.title"),
-          description: t("Help.description"),
+          description: view === "text" ? t("Reader.hint") : t("Help.description"),
           sections: [
             { label: t("Help.cardLabel"), text: t("Help.cardText") },
             { label: t("Help.stepLabel"), text: t("Help.stepText") },

@@ -75,7 +75,7 @@ function sameState(a: RingState, b: RingState): boolean {
   return a.pinnedRoot === b.pinnedRoot && a.hoverRoot === b.hoverRoot && a.selectedAyah === b.selectedAyah && a.hoverAyah === b.hoverAyah && a.hoverWord === b.hoverWord;
 }
 
-export function drawRing(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, camera: Camera, scene: RingScene, state: RingState, far?: FarPicture | null, lines?: LineImages | null) {
+export function drawRing(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, camera: Camera, scene: RingScene, state: RingState, far?: FarPicture | null, lines?: LineImages | null, landing?: number | null) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.globalAlpha = 1;
@@ -86,8 +86,10 @@ export function drawRing(ctx: CanvasRenderingContext2D, width: number, height: n
     ctx.drawImage(far.canvas, -far.half * scale, -far.half * scale, far.half * 2 * scale, far.half * 2 * scale);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   } else {
-    drawWords(ctx, width, height, ratio, camera, scene, state, !lines);
-    if (lines) drawMovingLines(ctx, width, height, ratio, camera, lines);
+    // In a long flight the words are strokes, giving way to the text as it lands.
+    const written = landing ? landed(camera.k, landing) : undefined;
+    drawWords(ctx, width, height, ratio, camera, scene, state, written === undefined ? !lines : written < 1, written);
+    if (lines) drawMovingLines(ctx, width, height, ratio, camera, lines, written ?? 1);
   }
   drawLabels(ctx, width, height, camera, scene, state);
 }
@@ -155,8 +157,16 @@ const LINE_ABOVE = 1.35;
 const LINE_BELOW = 1.05;
 const LINE_SIDE = 0.4;
 
-function drawMovingLines(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, camera: Camera, lines: LineImages) {
+/** How much of the text shows, 0 to 1, at size `k` of a flight whose reading end is `landing`. */
+function landed(k: number, landing: number): number {
+  return clamp((k / landing - LANDING_FROM) / 0.12, 0, 1);
+}
+/** The share of its reading size at which a flight's text begins to show. */
+const LANDING_FROM = 0.8;
+
+function drawMovingLines(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, camera: Camera, lines: LineImages, alpha = 1) {
   const { scene, state } = lines;
+  ctx.globalAlpha = alpha;
   const { ring } = scene;
   const scale = camera.k / lines.k;
   for (const ayah of ring.ayahs) {
@@ -197,22 +207,29 @@ function drawMovingLines(ctx: CanvasRenderingContext2D, width: number, height: n
       ctx.drawImage(image, -w / 2, -LINE_ABOVE * lines.k * scale, w, h);
     }
   }
+  ctx.globalAlpha = 1;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 
-export function keepLines(kept: LineImages | null, camera: Camera, scene: RingScene, state: RingState, moving: boolean): LineImages | null {
+export function keepLines(kept: LineImages | null, camera: Camera, scene: RingScene, state: RingState, moving: boolean, landing?: number | null): LineImages | null {
   if (!moving || camera.k < TEXT_FROM) return null;
+  if (landing) {
+    // One set of images, at the size the flight ends or began at.
+    if (landed(camera.k, landing) === 0) return null;
+    if (kept && kept.scene === scene && sameState(kept.state, state) && kept.k === landing) return kept;
+    return { images: new Map(), k: landing, scene, state };
+  }
   if (kept && kept.scene === scene && sameState(kept.state, state) && camera.k / kept.k > 0.8 && camera.k / kept.k < 1.25) return kept;
   return { images: new Map(), k: camera.k, scene, state };
 }
 
-function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, camera: Camera, scene: RingScene, state: RingState, withWords = true) {
+function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, camera: Camera, scene: RingScene, state: RingState, withWords = true, written?: number) {
   const { ring } = scene;
   const { k, x: cx, y: cy, turn } = camera;
   const reset = () => ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   reset();
   ctx.lineCap = "butt";
-  const reading = clamp((k - STROKE_UNTIL) / (TEXT_FROM - STROKE_UNTIL), 0, 1);
+  const reading = written ?? clamp((k - STROKE_UNTIL) / (TEXT_FROM - STROKE_UNTIL), 0, 1);
   const root = state.hoverRoot ?? state.pinnedRoot;
 
   /* The ring line and the roots' arcs, inside the hole. */
@@ -301,7 +318,7 @@ function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number,
           if (!list) strokes.set(key, (list = []));
           list.push(x0, y0, x1, y1);
         }
-        if (reading > 0) {
+        if (reading > 0 && written === undefined) {
           texts.push({ word, x: (x0 + x1) / 2, y: (y0 + y1) / 2, angle: left ? angle + Math.PI : angle, look: lookOf(word, isActive, scene, state) });
         }
       }

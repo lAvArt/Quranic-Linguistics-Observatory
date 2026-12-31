@@ -15,22 +15,20 @@ interface FitOptions {
   maxScale?: number;
 }
 
-/** Class name of the fixed left dock — spine (journey rail) + body
- *  (`#viz-sidebar-portal`'s legend/zoom/selection stack) fused into one
- *  glass container (see components/shell/AppShell.tsx, `.viz-dock`). Its
- *  rect is exactly the occluded band whether the body is expanded or
- *  collapsed: a collapsed body contributes zero width inside the dock, so
- *  the dock's own rect simply measures narrower. Preferred over
- *  `FLOATING_PANEL_SELECTOR` below when present with a real box. */
+/** The rail of the site's places (components/shell/AppShell.tsx, `.viz-dock`),
+ *  fixed to the start edge on a desktop. On a phone it is `display: contents`
+ *  and has no box. */
 const DOCK_SELECTOR = ".viz-dock";
 
-/** Class name of the legend/zoom/selection stack itself (see
- *  components/shell/AppShell.tsx, `.viz-sidebar-stack`) — the fallback
- *  occlusion target for contexts with no dock: mobile (`.viz-dock` is
- *  `display: contents` there, so it has no box of its own to measure) and
- *  embeds that render the panel without the rest of the app shell. Single
- *  constant so a future rename only needs updating here. */
-const FLOATING_PANEL_SELECTOR = ".viz-sidebar-stack";
+/** The view's own panel (`.viz-sidebar-stack`) while its options are open: a
+ *  column beside the rail on a desktop, a sheet on a phone, and the whole
+ *  panel in an embed. Closed, it lets the picture through and takes nothing. */
+const FLOATING_PANEL_SELECTOR = '.viz-sidebar-stack[data-open="true"]';
+
+/** The legend strip and the zoom, which a desktop lays along the bottom of the
+ *  view. They count only where they are fixed there: in a phone's sheet they
+ *  are ordinary content. */
+const BOTTOM_STRIP_SELECTORS = [".viz-sidebar-stack .viz-legend", ".viz-sidebar-stack .viz-zoom-panel"];
 
 /** Class name of the right-edge contextual drawer (see
  *  components/shell/ContextDrawer.tsx, `.context-drawer`) — an inline
@@ -48,12 +46,6 @@ const DRAWER_SELECTOR = ".context-drawer";
  *  horizontal band measured from the SVG's own top edge rather than either
  *  inline edge. */
 const STATUS_BAR_SELECTOR = ".status-bar";
-
-/** Class name of the floating graph mode/colour toolbar (see
- *  components/shell/GraphToolbar.tsx, `.graph-toolbar`) — always centred at
- *  the BOTTOM of the canvas, the mirror image of the status pill above.
- *  Hidden entirely below 980px (see TAB_BAR_SELECTOR below). */
-const GRAPH_TOOLBAR_SELECTOR = ".graph-toolbar";
 
 /** The site's tab bar on phones (components/shell/BottomTabBar.tsx), shown
  *  exactly where the graph toolbar is hidden, so the two are combined with
@@ -151,18 +143,19 @@ function getInlineOcclusionInset(svg: Element, vw: number): { start: number; end
   if (svgRect.width <= 0 || svgRect.height <= 0) return { start: 0, end: 0 };
   const pxToUser = vw / svgRect.width;
 
-  const dockOverlap = getElementOverlap(
-    getOccludingElement(DOCK_SELECTOR) ?? getOccludingElement(FLOATING_PANEL_SELECTOR),
-    svgRect
-  );
   // A panel spanning most of the canvas is a phone's overlay sheet, not a side
   // column: fitting beside it squeezed the graph into the sliver next to it
   // (the rings' centre jumped to x≈78 on a 390px screen) and, since the sheet
   // unmounts without a transition, the graph could stay squeezed after it closed.
-  const dockInset =
-    dockOverlap && dockOverlap.overlapX / svgRect.width < 0.6
-      ? sideInsetFromOverlap(dockOverlap, svgRect, pxToUser)
-      : { start: 0, end: 0 };
+  const column = (selector: string) => {
+    const overlap = getElementOverlap(getOccludingElement(selector), svgRect);
+    return overlap && overlap.overlapX / svgRect.width < 0.6 ? sideInsetFromOverlap(overlap, svgRect, pxToUser) : { start: 0, end: 0 };
+  };
+  // The rail and the open options stand on the same side, one beside the
+  // other: the farther inner edge is what the picture has to clear.
+  const rail = column(DOCK_SELECTOR);
+  const options = column(FLOATING_PANEL_SELECTOR);
+  const dockInset = { start: Math.max(rail.start, options.start), end: Math.max(rail.end, options.end) };
 
   const drawerOverlap = getElementOverlap(getOccludingElement(DRAWER_SELECTOR), svgRect);
   const drawerInset =
@@ -176,7 +169,7 @@ function getInlineOcclusionInset(svg: Element, vw: number): { start: number; end
 /**
  * How much of the SVG's own on-screen height is covered by the two
  * edge-docked (top/bottom) occluders — the status/breadcrumb pill and the
- * graph mode/colour toolbar — expressed in the SVG's user-space units and
+ * legend strip with the zoom — expressed in the SVG's user-space units and
  * split into a `top` and `bottom` inset. Unlike the inline pair above,
  * neither of these ever changes which edge it docks to (both are always
  * centred horizontally, one pinned top, one pinned bottom), so there's no
@@ -191,15 +184,20 @@ function getVerticalOcclusionInset(svg: Element, vh: number): { top: number; bot
   const statusOverlap = getElementOverlap(getOccludingElement(STATUS_BAR_SELECTOR), svgRect);
   const top = statusOverlap ? Math.max(0, statusOverlap.rect.bottom - svgRect.top) * pxToUser : 0;
 
-  const toolbarOverlap = getElementOverlap(getOccludingElement(GRAPH_TOOLBAR_SELECTOR), svgRect);
-  const toolbarBottom = toolbarOverlap ? Math.max(0, svgRect.bottom - toolbarOverlap.rect.top) * pxToUser : 0;
+  let stripBottom = 0;
+  for (const selector of BOTTOM_STRIP_SELECTORS) {
+    const el = getOccludingElement(selector);
+    if (!el || getComputedStyle(el).position !== "fixed") continue;
+    const overlap = getElementOverlap(el, svgRect);
+    if (overlap) stripBottom = Math.max(stripBottom, (svgRect.bottom - overlap.rect.top) * pxToUser);
+  }
 
   const tabBarOverlap = getElementOverlap(getOccludingElement(TAB_BAR_SELECTOR), svgRect);
   const tabBarBottom = tabBarOverlap
     ? Math.max(0, svgRect.bottom - tabBarOverlap.rect.top) * pxToUser
     : 0;
 
-  const bottom = Math.max(toolbarBottom, tabBarBottom);
+  const bottom = Math.max(stripBottom, tabBarBottom);
 
   return { top, bottom };
 }
@@ -250,6 +248,27 @@ export function getVisibleArea(el: Element): { x: number; y: number; width: numb
   const h = clampInsetPair(inline.start, inline.end, rect.width * MAX_INLINE_INSET_FRACTION);
   const v = clampInsetPair(vertical.top, vertical.bottom, rect.height * MAX_VERTICAL_INSET_FRACTION);
   return { x: h.a, y: v.a, width: rect.width - h.a - h.b, height: rect.height - v.a - v.b };
+}
+
+/**
+ * Calls back when the shell opens or closes the view's options or the details
+ * (AppShell's `data-dock` / `data-drawer`), now and once the layout has
+ * followed. The options appear without a transition, so nothing else says so.
+ */
+export function watchShellPanels(onChange: () => void): () => void {
+  const shell = document.querySelector(".immersive-dashboard");
+  if (!shell || typeof MutationObserver === "undefined") return () => {};
+  let frame = 0;
+  const observer = new MutationObserver(() => {
+    onChange();
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(onChange);
+  });
+  observer.observe(shell, { attributes: true, attributeFilter: ["data-dock", "data-drawer"] });
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  };
 }
 
 export function getPanelAdjustedWidth(

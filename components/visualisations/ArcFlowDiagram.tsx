@@ -9,8 +9,7 @@ import { getAyah } from "@/lib/corpus/corpusLoader";
 import { getNodeColor, GRADIENT_PALETTES, resolveVisualizationTheme } from "@/lib/schema/visualizationTypes";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
 import { useLocale, useTranslations } from "next-intl";
-import { useVizControl } from "@/lib/hooks/VizControlContext";
-import { VizExplainerDialog, HelpIcon } from "@/components/ui/VizExplainerDialog";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 import type { ExperienceLevel } from "@/lib/schema/experience";
 import { fitGraphToView } from "@/lib/viz/fitToView";
 import { motionSafeDuration, motionSafeStagger, prefersReducedMotion } from "@/lib/viz/motionPrefs";
@@ -109,7 +108,6 @@ export default function ArcFlowDiagram({
   const userInteractedRef = useRef(false);
   const autoFittedRef = useRef(false);
   const [zoomLevel, setZoomLevel] = useState(1);
-  const { isLeftSidebarOpen } = useVizControl();
 
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   // Distinct from `hoveredNode` (a bar/node id): tracks direct hover/focus of
@@ -120,7 +118,6 @@ export default function ArcFlowDiagram({
   const [dimensions, setDimensions] = useState({ width: 1400, height: 900 });
 
   const [isMounted, setIsMounted] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [fullAyahText, setFullAyahText] = useState<string | null>(null);
   const [rootSearchQuery, setRootSearchQuery] = useState("");
   const deferredRootSearch = useDeferredValue(rootSearchQuery);
@@ -786,10 +783,17 @@ export default function ArcFlowDiagram({
     activeGroupBy === "root" ? ts("root") : activeGroupBy === "pos" ? ts("pos") : ts("ayah");
 
   const sidebarCards = (
-    <div className={`viz-left-stack arcflow-sidebar-stack ${!isLeftSidebarOpen ? 'collapsed' : ''}`}>
+    <div className="viz-left-stack arcflow-sidebar-stack">
 
-      <div className="viz-left-panel" style={{ display: "grid", gap: "10px" }} data-testid="arc-flow-control-card">
-        <h2 style={{ margin: 0 }}>{t("title")}</h2>
+      <div className="viz-left-panel viz-zoom-panel">
+        <div className="viz-zoom-row">
+          <button type="button" className="viz-zoom-btn" onClick={handleZoomIn} aria-label={ts("zoomIn")}>+</button>
+          <button type="button" className="viz-zoom-btn" onClick={handleZoomOut} aria-label={ts("zoomOut")}>&minus;</button>
+          <button type="button" className="viz-zoom-reset-btn" onClick={handleResetZoom}>{ts("focus")}</button>
+        </div>
+      </div>
+
+      <div className="viz-left-panel viz-option" style={{ display: "grid", gap: "10px" }} data-testid="arc-flow-control-card">
 
         <div style={{ fontSize: "0.83rem", color: "var(--ink-secondary)" }}>
           {t("groups", { count: nodes.length, linkCount: connections.length })}
@@ -828,27 +832,14 @@ export default function ArcFlowDiagram({
           ) : null}
         </div>
 
-        <div style={{ display: "grid", gap: "8px" }}>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="clear-focus" onClick={handleZoomOut}>
-              -
-            </button>
-            <button type="button" className="clear-focus" onClick={handleZoomIn}>
-              +
-            </button>
-            <button type="button" className="clear-focus" onClick={handleResetZoom}>
-              {ts("focus")}
-            </button>
-          </div>
-          <span style={{ fontSize: "0.74rem", color: "var(--ink-muted)" }}>
-            {t("modeDescription")}
-          </span>
-        </div>
+        <span style={{ fontSize: "0.74rem", color: "var(--ink-muted)" }}>
+          {t("modeDescription")}
+        </span>
       </div>
 
       {/* Root Search - only in root mode */}
       {!isBeginner && activeGroupBy === "root" && (
-        <div className="viz-left-panel" style={{ display: "grid", gap: "8px" }} data-testid="arc-flow-root-search">
+        <div className="viz-left-panel viz-option" style={{ display: "grid", gap: "8px" }} data-testid="arc-flow-root-search">
           <div className="viz-root-search">
             <span className="viz-root-search-label">{t("searchRoot")}</span>
             <input
@@ -900,9 +891,10 @@ export default function ArcFlowDiagram({
         </div>
       )}
 
-      <div className="viz-left-panel" style={{ display: "grid", gap: "8px" }}>
+      {/* What is selected, with the ayah's text. Nothing selected, no card. */}
+      {selectedSummary.length > 0 && <div className="viz-left-panel" style={{ display: "grid", gap: "8px" }}>
         <div className="viz-tooltip-title" style={{ fontSize: "0.92rem" }}>{t("linkedSelection")}</div>
-        {selectedSummary.length > 0 ? (
+        {(
           <div style={{ display: "grid", gap: "6px" }}>
             {selectedSummary.map((item) => (
               <div key={item.label} className="viz-tooltip-row" style={{ borderTop: "none", padding: 0 }}>
@@ -932,18 +924,11 @@ export default function ArcFlowDiagram({
               </div>
             )}
           </div>
-        ) : (
-          <div style={{ fontSize: "0.8rem", color: "var(--ink-muted)" }}>
-            {t("noSelection")}
-          </div>
         )}
-      </div>
+      </div>}
 
-      <div className="viz-legend">
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', justifyContent: 'space-between', width: '100%' }}>
-          <span className="eyebrow" style={{ fontSize: '0.7em' }}>{ts("legend")}</span>
-          <HelpIcon onClick={() => setShowHelp(true)} />
-        </div>
+      <div className="viz-legend" data-tour-id="viz-legend">
+        <span className="viz-legend-title">{ts("legend")}</span>
         <div className="viz-legend-item">
           <div
             className="viz-legend-line"
@@ -991,10 +976,7 @@ export default function ArcFlowDiagram({
     <section className="immersive-viz" data-theme={theme} style={{ width: "100%", height: "100%", position: "relative" }}>
       {portalTarget && createPortal(sidebarCards, portalTarget)}
 
-      <VizExplainerDialog
-        isOpen={showHelp}
-        onClose={() => setShowHelp(false)}
-        content={{
+      <VizHelpNotes content={{
           title: t("Help.title"),
           description: t("Help.description"),
           sections: [
@@ -1004,7 +986,6 @@ export default function ArcFlowDiagram({
             { label: t("Help.tipsLabel"), text: t("Help.tipsText") },
           ]
         }}
-        theme={theme}
       />
 
       <div

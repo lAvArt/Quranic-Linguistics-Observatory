@@ -9,13 +9,12 @@ import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import { registerCanvasExport } from "@/lib/export/canvasExport";
 import { useRestingHover } from "@/lib/hooks/useRestingHover";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
-import { useVizControl } from "@/lib/hooks/VizControlContext";
 import { getNodeColor, resolveVisualizationTheme } from "@/lib/schema/visualizationTypes";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
 import { ayahFocusId } from "@/lib/viz/focusId";
 import { motionSafeDuration, prefersReducedMotion } from "@/lib/viz/motionPrefs";
 import { useVisibleArea } from "@/lib/viz/useVisibleArea";
-import { HelpIcon, VizExplainerDialog } from "@/components/ui/VizExplainerDialog";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 import { dragBy, EDGE_ROOM, keepInView, mix, nearestTurn, zoomAt, type Camera } from "./radialSura/camera";
 import { drawFar, drawRing, keepLines, TEXT_FROM, type FarPicture, type LineImages, type RingScene, type RingState } from "./radialSura/draw";
 import { backgroundWeb, buildRing, hitRing, rootLinks, type RingWord, type RootLink } from "./radialSura/layout";
@@ -56,12 +55,10 @@ export default function RadialSuraMap({
   const t = useTranslations("Visualizations.RadialSura");
   const ts = useTranslations("Visualizations.Shared");
   const locale = useLocale();
-  const { isLeftSidebarOpen } = useVizControl();
   const portalTarget = usePortalTarget("viz-sidebar-portal");
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const area = useVisibleArea(boxRef);
-  const [showHelp, setShowHelp] = useState(false);
   const [selectedAyah, setSelectedAyah] = useState<number | null>(focusAyah);
   const [hover, setHover] = useState(NO_HOVER);
   const [fonts, setFonts] = useState<{ quran: string; ui: string } | null>(null);
@@ -159,6 +156,8 @@ export default function RadialSuraMap({
   const mode = useRef<Mode>("fit");
   const frame = useRef(0);
   const flight = useRef(0);
+  /** The reading-size end of a long flight under way: its text is made once, for that size. */
+  const flightK = useRef<number | null>(null);
   const sceneRef = useRef<RingScene | null>(null);
   const stateRef = useRef<RingState>({ pinnedRoot: null, hoverRoot: null, selectedAyah: null, hoverAyah: null, hoverWord: null });
 
@@ -185,8 +184,9 @@ export default function RadialSuraMap({
       const moving = lastView.current !== null && lastView.current !== camera.current;
       lastView.current = camera.current;
       far.current = drawFar(far.current, ratio, camera.current, sceneRef.current, stateRef.current, moving);
-      lines.current = keepLines(lines.current, camera.current, sceneRef.current, stateRef.current, moving);
-      drawRing(ctx, width, height, ratio, camera.current, sceneRef.current, stateRef.current, far.current, lines.current);
+      const landing = moving ? flightK.current : null;
+      lines.current = keepLines(lines.current, camera.current, sceneRef.current, stateRef.current, moving, landing);
+      drawRing(ctx, width, height, ratio, camera.current, sceneRef.current, stateRef.current, far.current, lines.current, landing);
       if (moving) {
         window.clearTimeout(settled.current);
         settled.current = window.setTimeout(() => paintRef.current(), 90);
@@ -239,15 +239,21 @@ export default function RadialSuraMap({
       const from = camera.current;
       const target = { ...to, turn: from.turn + nearestTurn(to.turn - from.turn) };
       const duration = motionSafeDuration(ms);
+      flightK.current = null;
       if (duration <= 0) {
         camera.current = to;
         paint();
         return;
       }
+      // Between the whole ring and one ayah the words change size many times
+      // over: they fly as strokes, and are written once, near the reading end.
+      const near = Math.max(from.k, to.k);
+      if (near >= TEXT_FROM && near / Math.min(from.k, to.k) > 1.6) flightK.current = near;
       const began = performance.now();
       const tick = (now: number) => {
         const p = Math.min(1, Math.max(0, (now - began) / duration));
         camera.current = p === 1 ? to : mix(from, target, p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+        if (p === 1) flightK.current = null;
         paint();
         if (p < 1) flight.current = requestAnimationFrame(tick);
       };
@@ -390,6 +396,7 @@ export default function RadialSuraMap({
     const zoom = (x: number, y: number, factor: number) => {
       if (!limitsRef.current) return;
       cancelAnimationFrame(flight.current);
+      flightK.current = null;
       camera.current = zoomAt(camera.current, x, y, factor, limitsRef.current);
       mode.current = camera.current.k <= limitsRef.current.fit.k * 1.001 ? "fit" : "free";
       paint();
@@ -404,6 +411,7 @@ export default function RadialSuraMap({
     const onDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
       cancelAnimationFrame(flight.current);
+      flightK.current = null;
       canvas.setPointerCapture(event.pointerId);
       down.set(event.pointerId, place(event));
       travelled = down.size > 1 ? TAP_SLOP + 1 : 0;
@@ -572,7 +580,7 @@ export default function RadialSuraMap({
     <section className="ring-view" data-theme={theme}>
       {portalTarget &&
         createPortal(
-          <div className={`viz-left-stack ${isLeftSidebarOpen ? "" : "collapsed"}`}>
+          <div className="viz-left-stack">
             <div className="viz-left-panel viz-zoom-panel">
               <div className="viz-zoom-row">
                 <button type="button" className="viz-zoom-btn" onClick={zoomIn} aria-label={t("zoomIn")}>+</button>
@@ -601,11 +609,8 @@ export default function RadialSuraMap({
                 </div>
               </div>
             )}
-            <div className="viz-legend" style={{ marginTop: "auto" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                <span className="eyebrow" style={{ fontSize: "0.75rem" }}>{ts("legend")}</span>
-                <HelpIcon onClick={() => setShowHelp(true)} />
-              </div>
+            <div className="viz-legend" data-tour-id="viz-legend">
+              <span className="viz-legend-title">{ts("legend")}</span>
               {legend.map(([color, label]) => (
                 <div key={label} className="viz-legend-item">
                   <div className="viz-legend-dot" style={{ background: color }} />
@@ -616,10 +621,7 @@ export default function RadialSuraMap({
           </div>,
           portalTarget
         )}
-      <VizExplainerDialog
-        isOpen={showHelp}
-        onClose={() => setShowHelp(false)}
-        content={{
+      <VizHelpNotes content={{
           title: t("Help.title"),
           description: t("Help.description"),
           sections: [
