@@ -42,3 +42,10 @@ Migration `009_search_index.sql` adds the parts, topics and root senses to Supab
 `npm run db:search-index` compares the database with the files and writes nothing;
 with `-- --apply` it writes what differs. It deletes nothing, and keeps rows that a
 person has marked as reviewed. The site does not need the database to search.
+
+State of the live project (2026-12-31): migration 009 is applied, and `corpus_parts`,
+`ayah_topics` and `root_senses` are filled (`--only=corpus_parts,ayah_topics,root_senses`).
+`corpus_tokens` still has its old rows: `text` holds page-font codes, and the new columns
+`tag` and `part_codes` are empty, so `search_corpus_parts` finds nothing until
+`--only=corpus_tokens --apply` is run. That overwrites 77,429 rows.
+How to run a migration there: `docs/RIJAL_DATA.md`, "Migration 008".

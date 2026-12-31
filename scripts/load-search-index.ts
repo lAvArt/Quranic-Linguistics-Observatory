@@ -3,6 +3,7 @@
  *
  *   npm run db:search-index              compare only, nothing is written
  *   npm run db:search-index -- --apply   write what differs
+ *   … --only=ayah_topics,root_senses     these tables, the others are left out
  *
  * Reads the files the site itself uses (public/data) and data/root-senses.tsv, so
  * the database and the page cannot disagree. Migration 009 has to be there first.
@@ -26,6 +27,8 @@ const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed");
 const db = createClient(url, key, { auth: { persistSession: false } });
 const apply = process.argv.includes("--apply");
+
+const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length).split(",");
 
 const PAGE = 1000;
 const WRITE = 500;
@@ -141,10 +144,15 @@ async function main() {
 
   console.log(apply ? `Writing to ${new URL(url!).host}` : `Comparing with ${new URL(url!).host}; nothing is written`);
   // In this order: parts belong to words that must exist.
-  await sync({ name: "corpus_tokens", keys: ["id"], rows: rows.tokens, added: ["tag", "part_codes"] });
-  await sync({ name: "corpus_parts", keys: ["token_id", "part"], rows: rows.parts });
-  await sync({ name: "ayah_topics", keys: ["ayah_id"], rows: topicRows(topics), reviewable: true });
-  await sync({ name: "root_senses", keys: ["root"], rows: readSenses(), reviewable: true });
+  const tables: Table[] = [
+    { name: "corpus_tokens", keys: ["id"], rows: rows.tokens, added: ["tag", "part_codes"] },
+    { name: "corpus_parts", keys: ["token_id", "part"], rows: rows.parts },
+    { name: "ayah_topics", keys: ["ayah_id"], rows: topicRows(topics), reviewable: true },
+    { name: "root_senses", keys: ["root"], rows: readSenses(), reviewable: true },
+  ];
+  const unknown = only?.filter((name) => !tables.some((table) => table.name === name));
+  if (unknown?.length) throw new Error(`No such table here: ${unknown.join(", ")}`);
+  for (const table of tables) if (!only || only.includes(table.name)) await sync(table);
 }
 
 main().catch((error) => {
