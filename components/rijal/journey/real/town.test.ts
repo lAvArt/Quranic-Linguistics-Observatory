@@ -23,6 +23,33 @@ describe("the towns as real places", () => {
     expect(poor).toEqual([]);
   }, 180_000);
 
+  it("opens al-Aqsa to the north, on the map and as a real place", () => {
+    for (const year of [96, 616]) {
+      const { plan, built } = layOut({ place: "BAYTMAQDIS_352E317N_S", year, look: "town", dry: () => true }, kit, 0.3, sun), turn = new THREE.Quaternion();
+      // The arcade is at the back of the map's piece and at the front of the modelled one; north is -z.
+      const front = (at: number) => { const v = new THREE.Vector3(0, 0, at).applyQuaternion(turn); return [Math.round(v.x), Math.round(v.z)]; };
+      plan.parts.find((p) => p.piece === "aqsa")!.at.decompose(new THREE.Vector3(), turn, new THREE.Vector3());
+      expect(front(-1)).toEqual([0, -1]);
+      const [item, ...more] = built.where.get("aqsa")!;
+      expect(more).toEqual([]);
+      turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), item.turn);
+      expect(front(1)).toEqual([0, -1]);
+    }
+  }, 60_000);
+
+  it("gives the hall of eleven aisles to Cordoba alone, and Seville, Fez and Marrakesh a plain mosque with its hall to the south", () => {
+    const aisled = new Set<string>();
+    for (const [place, { from }] of Object.entries(CITIES)) for (const year of from) {
+      if (layOut({ place, year, look: "town", dry: () => true }, kit, 0.1, sun).plan.parts.some((p) => p.piece === "aisles")) aisled.add(place);
+    }
+    expect([...aisled]).toEqual(["QURTUBA_047W379N_S"]);
+    for (const [place, year, many] of [["ISHBILIYYA_059W374N_S", 594, 1], ["FAS_050W340N_S", 193, 2], ["FAS_050W340N_S", 462, 2], ["x:مراكش", 595, 1]] as const) {
+      const { plan } = layOut({ place, year, look: "town", dry: () => true }, kit, 0.1, sun), tower = plan.parts.filter((p) => p.piece === "minaret4");
+      const south = plan.parts.filter((p) => p.piece === "mosque").filter((p) => { const turn = new THREE.Quaternion(); p.at.decompose(new THREE.Vector3(), turn, new THREE.Vector3()); return new THREE.Vector3(0, 0, -1).applyQuaternion(turn).z > 0.9; });
+      expect([place, year, south.length, tower.length]).toEqual([place, year, many, many]);
+    }
+  }, 180_000);
+
   it("keeps the hills off the houses of Makka and al-Madina", () => {
     const id = "MAKKA_398E213N_S", steep: string[] = [];
     for (const [place, year] of [[id, 100], [id, 200], ["MADINA_396E244N_S", 100]] as const) {

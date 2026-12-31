@@ -423,7 +423,7 @@ function jerusalem(p: Plan, phase: number) {
   else p.wall([walls[5], walls[6], walls[7]], { high: 0.022, every: 9, open: true });
   p.put("esplanade", hx, hz, [0.5, 0.5, 0.62]);
   if (phase >= 1) p.put("rock", hx - 0.01, hz - 0.037, [0.115, 0.15, 0.115], Math.PI / 8, "#ffffff", 0.018);
-  if (phase >= 2) p.put("aqsa", hx - 0.02, hz + 0.255, [0.13, 0.13, 0.12], Math.PI, "#ffffff");
+  if (phase >= 2) p.put("aqsa", hx - 0.02, hz + 0.255, [0.13, 0.13, 0.12], 0, "#ffffff");
   p.quarters(all(inner(walls), beyond(hx, hz, 0.36, 0.67)), { size: 0.046, streets: [-1.57, 0.05, 1.7], at: [-0.2, 0], green: 0.01, loose: 0.03 });
   p.trees(230, (x, z) => Math.hypot(x, z) > 0.64, 1.05, 0.052, OLIVES, 0.1);
 }
@@ -709,7 +709,7 @@ function seville(p: Plan, phase: number) {
   p.river(river);
   const ring: Spot[] = [[0.18, -0.34], [0.5, -0.4], [0.78, -0.22], [0.86, 0.12], [0.7, 0.44], [0.36, 0.58], [0.04, 0.48], [0.0, 0.2], [0.03, -0.12]], mx = 0.22, mz = 0.26;
   p.wall(ring, { high: 0.056, every: 0.12, gates: [[0.64, -0.31], [0.82, -0.05], [0.53, 0.51], [0.0, 0.2]], tones: ["#f8ecd6"] });
-  if (phase) { p.put("yard", mx, mz - 0.085, [0.21, 0.4, 0.15], 0, "#fbf0dc"); p.put("aisles", mx, mz + 0.055, [0.21, 0.4, 0.15], 0, "#fbf0dc"); p.put("minaret4", mx + 0.125, mz + 0.0, [0.32, 0.37, 0.32], 0, "#f6dfbf"); }
+  if (phase) { p.put("mosque", mx, mz, [0.21, 0.2, 0.26], Math.PI, "#fbf0dc"); p.put("minaret4", mx + 0.125, mz + 0.0, [0.32, 0.37, 0.32], 0, "#f6dfbf"); }
   else p.put("mosque", 0.4, 0.05, [0.16, 0.15, 0.15], 0, "#fbf0dc");
   p.quarters(all(inner(ring), phase ? beyond(mx + 0.02, mz - 0.01, 0.3, 0.36) : clear(0.4, 0.05, 0.12)), { size: 0.046, at: [0.42, 0.1], reach: 0.7, green: 0.06 });
   p.quarters((x, z) => x < lineX(river, z) - 0.08 && Math.hypot(x + 0.36, z - 0.05) < 0.17, { green: 0.12, at: [-0.36, 0.05], reach: 0.3 });
@@ -724,7 +724,7 @@ function fez(p: Plan, phase: number) {
   const west = p.ring(-0.14, -0.06, 0.3, 0.34, 0.05, 22), east = p.ring(0.58, -0.2, 0.3, 0.3, 0.05, 22), inside: Free[] = [inner(west), inner(east)];
   if (phase === 1) { p.wall(west, { high: 0.055, every: 0.12, gates: [west[21], west[8], west[13]], tones: ["#f6e8d0"] }); p.wall(east, { high: 0.055, every: 0.12, gates: [east[10], east[2], east[17]], tones: ["#f6e8d0"] }); }
   else p.wall([[-0.2, -0.42], [0.1, -0.56], [0.55, -0.56], [0.88, -0.36], [0.94, -0.04], [0.72, 0.14], [0.36, 0.26], [0.1, 0.38], [-0.24, 0.36], [-0.48, 0.12], [-0.46, -0.2]], { high: 0.064, every: 0.12, gates: [[0.32, -0.56], [0.9, -0.2], [-0.07, 0.37], [-0.47, 0]], tones: ["#f3e2c6"] });
-  for (const [x, z, k] of [[-0.02, -0.06, 1], [0.5, -0.17, 0.85]]) { p.put("yard", x, z - 0.05 * k, [0.17 * k, 0.32, 0.11 * k], 0, "#ffffff"); p.put("aisles", x, z + 0.055 * k, [0.17 * k, 0.32, 0.11 * k], 0, "#ffffff"); p.put("minaret4", x - 0.06 * k, z - 0.1 * k, [0.16, 0.14 * k, 0.16], 0, "#ffffff"); }
+  for (const [x, z, k] of [[-0.02, -0.06, 1], [0.5, -0.17, 0.85]]) { p.put("mosque", x, z + 0.0135 * k, [0.17 * k, 0.16 * k, 0.193 * k], Math.PI, "#ffffff"); p.put("minaret4", x - 0.06 * k, z - 0.1 * k, [0.16, 0.14 * k, 0.16], 0, "#ffffff"); }
   const grown: Free = (x, z) => Math.hypot((x - 0.22) / 0.66, (z + 0.1) / 0.4) < 1;
   p.quarters(all((x, z) => inside.some((free) => free(x, z)) || (phase === 2 && grown(x, z) && z < 0.2), beyond(-0.02, -0.06, 0.24, 0.28), beyond(0.5, -0.17, 0.22, 0.25)), { size: 0.045, at: [0.2, -0.1], green: 0.02 });
   p.bridge([0.1, -0.17], [0.31, -0.2], "stone", 0.03);
@@ -736,7 +736,7 @@ function marrakesh(p: Plan, phase: number) {
   const ring: Spot[] = [[-0.38, -0.5], [0.1, -0.58], [0.5, -0.4], [0.62, 0.02], [0.44, 0.42], [0.02, 0.56], [-0.4, 0.44], [-0.58, 0.04]], mx = -0.24, mz = 0.14;
   if (phase) p.wall(ring, { high: 0.074, every: 0.075, tower: 0.044, gates: [[-0.14, -0.54], [0.56, -0.19], [0.23, 0.49], [-0.49, 0.24], [-0.48, -0.23]], tones: ["#eec3a6"] });
   else p.wall(box(-0.42, -0.02, -0.14, 0.24), { high: 0.07, every: 0.09, gates: [[-0.14, 0.11]], tones: ["#f6e6d8"] });
-  if (phase === 2) { p.put("yard", mx, mz - 0.075, [0.25, 0.36, 0.14], 0.1, "#fbe6d6"); p.put("aisles", mx, mz + 0.055, [0.25, 0.36, 0.13], 0.1, "#fbe6d6"); p.put("minaret4", mx + 0.145, mz - 0.03, [0.36, 0.42, 0.36], 0.1, "#f6d8c2"); }
+  if (phase === 2) { p.put("mosque", mx, mz, [0.25, 0.2, 0.237], 0.1 + Math.PI, "#fbe6d6"); p.put("minaret4", mx + 0.145, mz - 0.03, [0.36, 0.42, 0.36], 0.1, "#f6d8c2"); }
   p.put("mosque", 0.14, -0.14, [0.17, 0.16, 0.16], 0.1, "#fbe6d6");
   p.quarters(all(phase ? inner(ring) : (x, z) => Math.hypot(x, z) < p.edge(Math.atan2(z, x), 0.42, 0.2) && !within(box(-0.46, -0.06, -0.1, 0.28), x, z), clear(0.14, -0.14, 0.12), phase === 2 ? beyond(mx + 0.02, mz, 0.36, 0.34, -0.1) : clear(0, 0, 0)), { streets: [0.6, 2.2, 3.5, 5], green: 0.06, tall: 0.95 });
   p.trees(820, (x, z) => z < -0.1 && Math.hypot(x, z) > 0.66, 1.08, 0.07, ["palm"], 0.4); p.gardens(120, 0.7, 1.05, 0.06, ["palm", "tree2"]);
