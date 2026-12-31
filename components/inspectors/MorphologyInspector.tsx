@@ -24,6 +24,41 @@ interface MorphologyInspectorProps {
     /** True while the corpus is still streaming — occurrence numbers are
      *  partial, so the card shows a live "still counting" cue. */
     isCorpusLoading?: boolean;
+    /** False while the panel is closed or showing another tab: nothing is
+     *  counted or drawn for a word nobody is reading about. */
+    active?: boolean;
+}
+
+/** How many surahs the list of occurrences opens with. */
+const SURAHS_AT_FIRST = 8;
+
+interface WordGroups {
+    byRoot: Map<string, CorpusToken[]>;
+    /** Words without a root (names, particles), by lemma. */
+    byLemma: Map<string, CorpusToken[]>;
+}
+const groupsOf = new WeakMap<CorpusToken[], WordGroups>();
+
+/**
+ * Every word of the corpus under its root, or under its lemma when it has no
+ * root. Made once per corpus, on the first word looked at: before, each word
+ * hovered or chosen ran through all 77,000 again.
+ */
+function wordGroups(tokens: CorpusToken[]): WordGroups {
+    let groups = groupsOf.get(tokens);
+    if (!groups) {
+        groups = { byRoot: new Map(), byLemma: new Map() };
+        for (const tk of tokens) {
+            const map = tk.root ? groups.byRoot : groups.byLemma;
+            const key = tk.root || tk.lemma;
+            if (!key) continue;
+            const list = map.get(key);
+            if (list) list.push(tk);
+            else map.set(key, [tk]);
+        }
+        groupsOf.set(tokens, groups);
+    }
+    return groups;
 }
 
 /**
@@ -44,6 +79,7 @@ export default function MorphologyInspector({
     onSelectSurah,
     onSelectAyah,
     isCorpusLoading,
+    active = true,
 }: MorphologyInspectorProps) {
     const t = useTranslations("MorphologyInspector");
     const tAny = useTranslations();
@@ -51,9 +87,13 @@ export default function MorphologyInspector({
     const router = useRouter();
     const { trackRoot, removeRoot, isTracked } = useKnowledge();
     const [sortBy, setSortBy] = useState<"occurrence" | "order">("occurrence");
+    // The list of surahs is long (a common root is in all 114, with eight ayah
+    // buttons each): it opens on request, and in full on a second one.
+    const [surahsOpen, setSurahsOpen] = useState(false);
+    const [allSurahs, setAllSurahs] = useState(false);
 
     const rootDistribution = useMemo(() => {
-        if (!token) return null;
+        if (!token || !active) return null;
         // Root-bearing words group by root; root-LESS words (proper nouns like
         // موسى / مريم, and function words) have no root, so they group by lemma
         // instead — same occurrence card, driven by the corpus-wide token set.
@@ -63,9 +103,8 @@ export default function MorphologyInspector({
         const groupKey = byRoot ? token.root : token.lemma;
         if (!groupKey) return null;
 
-        const matchingTokens = byRoot
-            ? allTokens.filter((tk) => tk.root === groupKey)
-            : allTokens.filter((tk) => !tk.root && tk.lemma === groupKey);
+        const groups = wordGroups(allTokens);
+        const matchingTokens = (byRoot ? groups.byRoot : groups.byLemma).get(groupKey) ?? [];
         if (matchingTokens.length === 0) return null;
         const rootStr = groupKey;
 
@@ -146,7 +185,7 @@ export default function MorphologyInspector({
             posBreakdown: Array.from(posBreakdown.entries()).sort((a, b) => b[1] - a[1]),
             surahDistribution,
         };
-    }, [token?.root, token?.lemma, allTokens, sortBy]);
+    }, [token?.root, token?.lemma, allTokens, sortBy, active]);
 
     const tracked = rootDistribution ? isTracked(rootDistribution.root) : false;
     // Proper nouns are tracked by lemma, so the button must not call them roots.
@@ -304,6 +343,8 @@ export default function MorphologyInspector({
             </a>
         </span>
     );
+
+    if (!active) return null;
 
     if (!token) {
         return (
@@ -509,8 +550,18 @@ export default function MorphologyInspector({
             {rootDistribution ? (
                 <div className="mi-surah-dist">
                     <div className="mi-surah-dist-header">
-                        <span className="mi-section-overline">{t("rootDistribution.surahDistribution")}</span>
-                        <select
+                        <button
+                            type="button"
+                            className="mi-surah-toggle"
+                            data-testid="inspector-surahs-toggle"
+                            aria-expanded={surahsOpen}
+                            onClick={() => setSurahsOpen((open) => !open)}
+                        >
+                            <Icon name="chevron" size={16} />
+                            {t("rootDistribution.surahDistribution")}
+                            <span className="mi-surah-toggle-count">{rootDistribution.surahCount}</span>
+                        </button>
+                        {surahsOpen && <select
                             className="mi-sort-select"
                             data-testid="inspector-root-sort"
                             value={sortBy}
@@ -519,11 +570,11 @@ export default function MorphologyInspector({
                         >
                             <option value="occurrence">{t("rootDistribution.sortByOccurrence")}</option>
                             <option value="order">{t("rootDistribution.sortByOrder")}</option>
-                        </select>
+                        </select>}
                     </div>
 
-                    <div className="mi-surah-list">
-                        {rootDistribution.surahDistribution.map((surah) => {
+                    {surahsOpen && <div className="mi-surah-list">
+                        {(allSurahs ? rootDistribution.surahDistribution : rootDistribution.surahDistribution.slice(0, SURAHS_AT_FIRST)).map((surah) => {
                             const maxCount = rootDistribution.surahDistribution[0]?.count || 1;
                             const barWidth = Math.max(6, (surah.count / maxCount) * 100);
                             return (
@@ -583,7 +634,12 @@ export default function MorphologyInspector({
                                 </div>
                             );
                         })}
-                    </div>
+                        {!allSurahs && rootDistribution.surahCount > SURAHS_AT_FIRST && (
+                            <button type="button" className="mi-btn-quiz" data-testid="inspector-surahs-all" onClick={() => setAllSurahs(true)}>
+                                {t("rootDistribution.showAllSurahs", { count: rootDistribution.surahCount })}
+                            </button>
+                        )}
+                    </div>}
                 </div>
             ) : null}
 
@@ -922,6 +978,36 @@ export default function MorphologyInspector({
                     align-items: center;
                     justify-content: space-between;
                     margin-bottom: 10px;
+                }
+                .mi-surah-toggle {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    min-height: 36px;
+                    padding: 0 8px;
+                    border: none;
+                    border-radius: 10px;
+                    background: transparent;
+                    color: var(--ink);
+                    font: 500 14px/1.2 var(--font-sans), sans-serif;
+                    cursor: pointer;
+                }
+                .mi-surah-toggle:hover {
+                    background: color-mix(in srgb, var(--ink) 6%, transparent);
+                }
+                .mi-surah-toggle:focus-visible {
+                    outline: 2px solid var(--accent);
+                    outline-offset: 1px;
+                }
+                .mi-surah-toggle[aria-expanded="false"] :global(.icon) {
+                    transform: rotate(-90deg);
+                }
+                :global([dir="rtl"]) .mi-surah-toggle[aria-expanded="false"] :global(.icon) {
+                    transform: rotate(90deg);
+                }
+                .mi-surah-toggle-count {
+                    color: var(--ink-muted);
+                    font-variant-numeric: tabular-nums;
                 }
                 .mi-section-overline {
                     font-family: var(--font-sans), sans-serif;

@@ -349,7 +349,10 @@
             "searchUnavailableTitle": "Search is temporarily limited",
             "searchUnavailableDescription": "Quick exploration still works, but search-driven jumps may be reduced until the search service is reachable again.",
             "expandPanel": "Show info panel",
-            "collapsePanel": "Hide info panel"
+            "collapsePanel": "Hide info panel",
+            "viewPanel": "View options, legend and zoom",
+            "showOptions": "View options",
+            "hideOptions": "Hide view options"
         },
         "vizSuggestion": {
             "traceRoot": "Want to see the words that come from this root?",
@@ -963,7 +966,8 @@
             "occurrencesOfName": "× occurrences of name",
             "occurrencesOfWord": "× occurrences of word",
             "acrossSurahs": "across {count, plural, one {# surah} other {# surahs}}",
-            "stillCounting": "still counting — corpus loading"
+            "stillCounting": "still counting — corpus loading",
+            "showAllSurahs": "Show all {count} surahs"
         }
     },
     "VizTable": {
@@ -1277,7 +1281,9 @@
                 "widthText": "Each ribbon joins the root to one of its forms. The wider it is, the more words have that form. Click a form to read its first occurrence.",
                 "scopeLabel": "Whole Quran or one surah",
                 "scopeText": "Counts cover the whole Quran at first. Switch to the surah to count only the words found there."
-            }
+            },
+            "scopeOneSurah": "One surah",
+            "chooseSurah": "Surah"
         },
         "RootNetwork": {
             "rootLimit": "Visible roots",
