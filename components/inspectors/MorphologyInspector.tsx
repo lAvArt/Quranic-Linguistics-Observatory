@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import { useKnowledge } from "@/lib/context/KnowledgeContext";
@@ -9,6 +9,10 @@ import { posTagKey } from "@/lib/corpus/posLabel";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import Icon from "@/components/ui/Icon";
 import RootDifferences from "@/components/lexicon/RootDifferences";
+import { useAyahFacts } from "@/components/reader/useAyahFacts";
+import { nameMeaning, pickMeaning, rootMeanings } from "@/lib/corpus/meaning";
+import { loadNameStats } from "@/lib/corpus/nameStatsClient";
+import { ayahIndex, pickExampleAyahs, type ExampleAyah } from "@/lib/viz/exampleAyahs";
 
 interface MorphologyInspectorProps {
     token: CorpusToken | null;
@@ -24,6 +28,43 @@ interface MorphologyInspectorProps {
     /** True while the corpus is still streaming — occurrence numbers are
      *  partial, so the card shows a live "still counting" cue. */
     isCorpusLoading?: boolean;
+    /** False while the panel is closed or showing another tab: nothing is
+     *  counted or drawn for a word nobody is reading about. */
+    active?: boolean;
+    /** What the reader can do next with this word, shown after the ayahs. */
+    nextSteps?: ReactNode;
+}
+
+/** How many surahs the list of occurrences opens with. */
+const SURAHS_AT_FIRST = 8;
+
+interface WordGroups {
+    byRoot: Map<string, CorpusToken[]>;
+    /** Words without a root (names, particles), by lemma. */
+    byLemma: Map<string, CorpusToken[]>;
+}
+const groupsOf = new WeakMap<CorpusToken[], WordGroups>();
+
+/**
+ * Every word of the corpus under its root, or under its lemma when it has no
+ * root. Made once per corpus, on the first word looked at: before, each word
+ * hovered or chosen ran through all 77,000 again.
+ */
+function wordGroups(tokens: CorpusToken[]): WordGroups {
+    let groups = groupsOf.get(tokens);
+    if (!groups) {
+        groups = { byRoot: new Map(), byLemma: new Map() };
+        for (const tk of tokens) {
+            const map = tk.root ? groups.byRoot : groups.byLemma;
+            const key = tk.root || tk.lemma;
+            if (!key) continue;
+            const list = map.get(key);
+            if (list) list.push(tk);
+            else map.set(key, [tk]);
+        }
+        groupsOf.set(tokens, groups);
+    }
+    return groups;
 }
 
 /**
@@ -44,6 +85,8 @@ export default function MorphologyInspector({
     onSelectSurah,
     onSelectAyah,
     isCorpusLoading,
+    active = true,
+    nextSteps,
 }: MorphologyInspectorProps) {
     const t = useTranslations("MorphologyInspector");
     const tAny = useTranslations();
@@ -51,9 +94,36 @@ export default function MorphologyInspector({
     const router = useRouter();
     const { trackRoot, removeRoot, isTracked } = useKnowledge();
     const [sortBy, setSortBy] = useState<"occurrence" | "order">("occurrence");
+    // The list of surahs is long (a common root is in all 114, with eight ayah
+    // buttons each): it opens on request, and in full on a second one.
+    const [surahsOpen, setSurahsOpen] = useState(false);
+    const [allSurahs, setAllSurahs] = useState(false);
+    // Grammar, tracking, quiz, dictionaries and surahs wait behind one button.
+    const [moreOpen, setMoreOpen] = useState(false);
+
+    // ── Meaning ──
+    // Quran.com's gloss of the word as written (English), asked for a chosen
+    // word only, so that moving the pointer over a view asks for nothing.
+    const factsAyah = token && active && mode === "focus" ? token.ayah : null;
+    const ayahWordCount =
+        token && factsAyah !== null ? ayahIndex(allTokens).get(`${token.sura}:${token.ayah}`)?.length ?? 0 : 0;
+    const { glossAt } = useAyahFacts(token?.sura ?? 0, factsAyah, ayahWordCount, locale);
+
+    // A name has no root; its meaning is recorded with the names (English).
+    const nameLemma = active && locale !== "ar" && token && !token.root && token.tag === "PN" ? token.lemma : "";
+    const [named, setNamed] = useState<{ lemma: string; text: string | null } | null>(null);
+    useEffect(() => {
+        if (!nameLemma) return;
+        let current = true;
+        loadNameStats().then(
+            (index) => current && setNamed({ lemma: nameLemma, text: nameMeaning(index, nameLemma) }),
+            () => undefined,
+        );
+        return () => { current = false; };
+    }, [nameLemma]);
 
     const rootDistribution = useMemo(() => {
-        if (!token) return null;
+        if (!token || !active) return null;
         // Root-bearing words group by root; root-LESS words (proper nouns like
         // موسى / مريم, and function words) have no root, so they group by lemma
         // instead — same occurrence card, driven by the corpus-wide token set.
@@ -63,9 +133,8 @@ export default function MorphologyInspector({
         const groupKey = byRoot ? token.root : token.lemma;
         if (!groupKey) return null;
 
-        const matchingTokens = byRoot
-            ? allTokens.filter((tk) => tk.root === groupKey)
-            : allTokens.filter((tk) => !tk.root && tk.lemma === groupKey);
+        const groups = wordGroups(allTokens);
+        const matchingTokens = (byRoot ? groups.byRoot : groups.byLemma).get(groupKey) ?? [];
         if (matchingTokens.length === 0) return null;
         const rootStr = groupKey;
 
@@ -77,12 +146,10 @@ export default function MorphologyInspector({
         const allForms = new Set<string>();
         const allLemmas = new Set<string>();
         const posBreakdown = new Map<string, number>();
-        let gloss = "";
 
         for (const tk of matchingTokens) {
             allForms.add(tk.text);
             if (tk.lemma) allLemmas.add(tk.lemma);
-            if (tk.morphology?.gloss && !gloss) gloss = tk.morphology.gloss;
 
             posBreakdown.set(tk.pos, (posBreakdown.get(tk.pos) || 0) + 1);
 
@@ -140,13 +207,30 @@ export default function MorphologyInspector({
             totalOccurrences: matchingTokens.length,
             surahCount: surahMap.size,
             totalAyahs: surahDistribution.reduce((acc, surah) => acc + surah.ayahCount, 0),
-            gloss,
+            matching: matchingTokens,
             forms: Array.from(allForms).slice(0, 10),
             lemmas: Array.from(allLemmas),
             posBreakdown: Array.from(posBreakdown.entries()).sort((a, b) => b[1] - a[1]),
             surahDistribution,
         };
-    }, [token?.root, token?.lemma, allTokens, sortBy]);
+    }, [token?.root, token?.lemma, allTokens, sortBy, active]);
+
+    // The example ayahs stay put while the reader presses one after another;
+    // a word chosen elsewhere brings its own ayah to the top.
+    const examplesRef = useRef<{ group: CorpusToken[]; list: ExampleAyah[] } | null>(null);
+    let examples: ExampleAyah[] = [];
+    if (rootDistribution && token) {
+        const kept = examplesRef.current;
+        if (
+            kept && kept.group === rootDistribution.matching &&
+            kept.list.some((e) => e.sura === token.sura && e.ayah === token.ayah)
+        ) {
+            examples = kept.list;
+        } else {
+            examples = pickExampleAyahs(rootDistribution.matching, ayahIndex(allTokens), token);
+            examplesRef.current = { group: rootDistribution.matching, list: examples };
+        }
+    }
 
     const tracked = rootDistribution ? isTracked(rootDistribution.root) : false;
     // Proper nouns are tracked by lemma, so the button must not call them roots.
@@ -208,7 +292,7 @@ export default function MorphologyInspector({
     const renderHistogram = (surahDistribution: SurahDistEntry[]) => {
         const capped = surahDistribution.slice(0, 48);
         const maxCount = Math.max(...capped.map((s) => s.count), 1);
-        const svgH = 34;
+        const svgH = 24;
         const barW = 4;
         const gap = 2;
         const totalW = capped.length * (barW + gap) - gap;
@@ -305,6 +389,8 @@ export default function MorphologyInspector({
         </span>
     );
 
+    if (!active) return null;
+
     if (!token) {
         return (
             <div className="mi-empty">
@@ -346,246 +432,303 @@ export default function MorphologyInspector({
 
     const posLabel = tAny(posTagKey(token));
     const lemma = hasNoLemma(token) ? "" : token.lemma;
-    const gloss = token.morphology.gloss;
+    const meaning = pickMeaning(locale, {
+        form: token.morphology.gloss || (mode === "focus" ? glossAt(token.position) : undefined),
+        word: named && named.lemma === nameLemma ? named.text : null,
+        ...rootMeanings(token.root),
+    });
 
     // Hero line = the base word (root, else lemma), with the word as written
     // in the small subtitle (per user: "reverse them for better legibility").
     const heroWord = token.root || lemma || token.text;
     const showSurfaceInSub = Boolean(token.text) && token.text !== heroWord;
 
-    return (
-        <div className="mi-root" aria-live="polite" aria-atomic="true">
+    const timesKey = rootDistribution?.byRoot
+        ? "rootDistribution.timesRoot"
+        : token.tag === "PN"
+            ? "rootDistribution.timesName"
+            : "rootDistribution.timesWord";
 
-            {/* ── Preview note, or a way to let go of the word ── */}
-            <div className="mi-status-row">
-                {mode !== "focus" && <span className="mi-badge">{t("status.preview")}</span>}
-                {mode === "focus" ? (
+    return (
+        <div className="mi-root">
+
+            {mode !== "focus" && (
+                <div className="mi-status-row">
+                    <span className="mi-badge">{t("status.preview")}</span>
+                </div>
+            )}
+
+            {/* ── 1. The word, 2. its meaning ── */}
+            <div className="mi-word-card" aria-live="polite" aria-atomic="true">
+                {mode === "focus" && (
                     <button
                         type="button"
                         onClick={onClearFocus}
                         className="ui-icon-btn mi-close"
                         aria-label={t("clearSelection")}
+                        title={t("clearSelection")}
                         data-testid="inspector-clear-focus"
                     >
                         <Icon name="close" size={18} />
                     </button>
-                ) : null}
-            </div>
-
-            {/* ── 1. SELECTED-WORD CARD ──
-                 When the corpus has no gloss for this form, the subtitle
-                 falls back to data that IS already available (root · POS)
-                 instead of an apology — the apology itself moves into the
-                 data grid below (small, muted, not the hero line). */}
-            <div className="mi-word-card">
-                <div className="mi-arabic-word" lang="ar" dir="rtl">{heroWord}</div>
-                <div className="mi-word-sub">
-                    {showSurfaceInSub && (
-                        <>
-                            <span lang="ar" dir="rtl">{token.text}</span>
-                            {" · "}
-                        </>
-                    )}
-                    {gloss ? gloss : posLabel}
-                </div>
-            </div>
-
-            {/* ── 2. MORPHOLOGY DATA GRID ── */}
-            <div className="mi-data-grid">
-                <span className="mi-grid-label">{t("labels.root")}</span>
-                <span className="mi-grid-value">
-                    {token.root ? (
-                        <>
-                            <span className="mi-root-text" lang="ar" dir="rtl">
-                                {formatRootDotted(token.root)}
-                            </span>
-                            {renderDictBadges(toCitationRoot(token.root))}
-                        </>
-                    ) : (
-                        <span className="mi-faint">{"—"}</span>
-                    )}
-                </span>
-
-                {gloss ? (
-                    <>
-                        <span className="mi-grid-label">{t("labels.gloss")}</span>
-                        <span className="mi-grid-value mi-gloss-value">{gloss}</span>
-                    </>
-                ) : (
-                    <>
-                        <span className="mi-grid-label">{t("labels.gloss")}</span>
-                        <span className="mi-grid-value mi-gloss-value mi-gloss-missing">{t("noGloss")}</span>
-                    </>
                 )}
-
-                <span className="mi-grid-label">{t("labels.lemma")}</span>
-                <span className="mi-grid-value">
-                    {lemma ? (
-                        <>
-                            <span className="mi-lemma-text" lang="ar" dir="rtl">{lemma}</span>
-                            {renderDictBadges(lemma)}
-                        </>
-                    ) : (
-                        <span className="mi-faint">{"—"}</span>
-                    )}
-                </span>
-
-                <span className="mi-grid-label">{t("labels.pos")}</span>
-                <span className="mi-grid-value">
-                    <span className="mi-pos-pill">{posLabel}</span>
-                </span>
+                <div className="mi-arabic-word" lang="ar" dir="rtl">{heroWord}</div>
+                {showSurfaceInSub && <div className="mi-word-sub" lang="ar" dir="rtl">{token.text}</div>}
+                {meaning && (
+                    <p className="mi-meaning" data-testid="inspector-meaning" data-level={meaning.level}>
+                        <span className="mi-meaning-level" data-testid="inspector-meaning-level">
+                            {t(`meaning.${meaning.level}`)}
+                            {meaning.lang !== locale && ` (${t("meaning.inEnglish")})`}
+                        </span>
+                        <span className="mi-meaning-text" lang={meaning.lang} dir={meaning.lang === "ar" ? "rtl" : "ltr"}>
+                            {meaning.text}
+                        </span>
+                    </p>
+                )}
             </div>
 
-            {/* ── 3. OCCURRENCE CARD ── */}
-            {rootDistribution ? (
-                <div className="mi-occurrence-card">
-                    <div className="mi-occurrence-top">
-                        <span className="mi-big-count">{rootDistribution.totalOccurrences.toLocaleString()}</span>
-                        <div className="mi-occurrence-labels">
-                            <span className="mi-occ-line">
-                                {t(rootDistribution.byRoot
-                                    ? "rootDistribution.occurrencesOfRoot"
-                                    : token.tag === "PN"
-                                        ? "rootDistribution.occurrencesOfName"
-                                        : "rootDistribution.occurrencesOfWord")}{" "}
-                                <span className="mi-occ-root" lang="ar" dir="rtl">{rootDistribution.root}</span>
-                            </span>
-                            <span className="mi-occ-sub">
-                                {t("rootDistribution.acrossSurahs", { count: rootDistribution.surahCount })}
-                            </span>
-                            {isCorpusLoading && (
-                                <span className="mi-occ-counting" role="status">
-                                    <span className="mi-occ-counting-dot" aria-hidden="true" />
-                                    {t("rootDistribution.stillCounting")}
-                                </span>
-                            )}
-                        </div>
-                    </div>
+            {/* ── 3. How often ── */}
+            {rootDistribution && (
+                <div className="mi-occurrence" data-testid="inspector-count">
+                    <p className="mi-occ-line">
+                        {t.rich(timesKey, {
+                            count: rootDistribution.totalOccurrences,
+                            surahs: rootDistribution.surahCount,
+                            n: (chunks) => <span className="mi-big-count">{chunks}</span>,
+                        })}
+                    </p>
+                    {isCorpusLoading && (
+                        <span className="mi-occ-counting" role="status">
+                            <span className="mi-occ-counting-dot" aria-hidden="true" />
+                            {t("rootDistribution.stillCounting")}
+                        </span>
+                    )}
                     <div className="mi-histogram">
                         {renderHistogram(rootDistribution.surahDistribution)}
                     </div>
                 </div>
-            ) : null}
+            )}
 
-            {/* ── 4. ACTION BUTTONS ──
-                 Track toggles between the primary (untracked) and a calmer
-                 success-tinted outline (tracked) look; a one-shot CSS pulse
-                 marks the moment the state actually flips (see trackPulse
-                 above). Quiz always routes to a root-focused quiz session. */}
-            {rootDistribution ? (
-                <div className="mi-actions">
-                    <button
-                        type="button"
-                        className={`mi-btn-track ${tracked ? "mi-btn-track-tracked" : ""} ${trackPulse ? "mi-btn-track-pulse" : ""}`}
-                        onClick={handleTrackToggle}
-                        title={tracked ? t(stopTrackKey) : undefined}
-                        aria-label={tracked ? t(stopTrackKey) : undefined}
-                    >
-                        <span className="mi-btn-icon" aria-hidden="true">{tracked ? "✓" : "+"}</span>
-                        {tracked ? t("actions.tracking") : t(trackKey)}
-                    </button>
-                    {/* Quiz is root-only by construction: generateRootQuiz bails
-                        unless the term is in freqData.rootFrequencies, and a
-                        proper noun never is — the button rendered for names but
-                        always landed on "not enough data". Offer it only where
-                        it can deliver. */}
-                    {rootDistribution.byRoot && (
-                        <button
-                            type="button"
-                            className="mi-btn-quiz"
-                            onClick={handleQuizRoot}
-                            aria-label={t("actions.quizRootAria", { root: rootDistribution.root })}
-                        >
-                            {t("actions.quizRoot")}
-                        </button>
-                    )}
-                </div>
-            ) : null}
-
-            {/* ── HOW IT DIFFERS FROM NEAR-SYNONYMS (local only, lib/lexicon) ── */}
-            {mode === "focus" && token.root ? <RootDifferences root={token.root} onRootSelect={onRootSelect} /> : null}
-
-            {/* ── SURAH DISTRIBUTION LIST ── */}
-            {rootDistribution ? (
-                <div className="mi-surah-dist">
-                    <div className="mi-surah-dist-header">
-                        <span className="mi-section-overline">{t("rootDistribution.surahDistribution")}</span>
-                        <select
-                            className="mi-sort-select"
-                            data-testid="inspector-root-sort"
-                            value={sortBy}
-                            onChange={(event) => setSortBy(event.target.value as "occurrence" | "order")}
-                            aria-label={t("rootDistribution.sortAria")}
-                        >
-                            <option value="occurrence">{t("rootDistribution.sortByOccurrence")}</option>
-                            <option value="order">{t("rootDistribution.sortByOrder")}</option>
-                        </select>
-                    </div>
-
-                    <div className="mi-surah-list">
-                        {rootDistribution.surahDistribution.map((surah) => {
-                            const maxCount = rootDistribution.surahDistribution[0]?.count || 1;
-                            const barWidth = Math.max(6, (surah.count / maxCount) * 100);
+            {/* ── 4. Ayahs ── */}
+            {examples.length > 0 && rootDistribution && (
+                <section className="mi-examples" aria-labelledby="mi-examples-title">
+                    <h3 id="mi-examples-title" className="mi-examples-title">{t("examples.title")}</h3>
+                    <ul className="mi-example-list">
+                        {examples.map((example, index) => {
+                            const isActive = token.sura === example.sura && token.ayah === example.ayah;
                             return (
-                                <div key={surah.suraId} className="mi-surah-item">
+                                <li key={`${example.sura}:${example.ayah}`}>
                                     <button
                                         type="button"
-                                        className="mi-surah-btn"
-                                        data-testid={`inspector-root-surah-${surah.suraId}`}
-                                        onClick={() => {
-                                            // Scope to the surah in whatever view is on
-                                            // screen. Forcing "radial-sura" here yanked the
-                                            // user out of the structure map every time they
-                                            // picked a surah from this list — the view is the
-                                            // user's choice, made in the visualization
-                                            // switcher, not a side effect of a list click.
-                                            onSelectSurah?.(surah.suraId);
-                                            onRootSelect?.(rootDistribution.root);
-                                        }}
+                                        className={`mi-example${isActive ? " is-active" : ""}`}
+                                        data-testid={`inspector-example-${index + 1}`}
+                                        aria-current={isActive ? "true" : undefined}
+                                        onClick={() => onSelectAyah?.(example.sura, example.tokenId)}
                                     >
-                                        <span className="mi-surah-name">{surah.suraId}. {surah.name}</span>
-                                        {surah.arabic && <span className="mi-surah-arabic" lang="ar" dir="rtl">{surah.arabic}</span>}
-                                        <div className="mi-bar-track">
-                                            <div className="mi-bar-fill" style={{ width: `${barWidth}%` }} />
-                                        </div>
-                                        <span className="mi-surah-count">{surah.count}</span>
+                                        <span className="mi-example-text" lang="ar" dir="rtl">
+                                            {example.words.map((word) => {
+                                                const sought = rootDistribution.byRoot
+                                                    ? word.root === rootDistribution.root
+                                                    : !word.root && word.lemma === rootDistribution.root;
+                                                return (
+                                                    <span key={word.id}>
+                                                        {sought ? <mark className="mi-mark">{word.text}</mark> : word.text}{" "}
+                                                    </span>
+                                                );
+                                            })}
+                                        </span>
+                                        <span className="mi-example-ref">
+                                            {surahDisplayName(example.sura, locale)} <bdi dir="ltr">{example.sura}:{example.ayah}</bdi>
+                                        </span>
                                     </button>
-                                    <div className="mi-ayah-chips">
-                                        {surah.ayahs.slice(0, 8).map((ayah) => {
-                                            const isActiveAyah =
-                                                token?.sura === surah.suraId && token?.ayah === ayah.ayah;
-                                            return (
-                                                <button
-                                                    type="button"
-                                                    key={ayah.ayah}
-                                                    className={`mi-ayah-chip${isActiveAyah ? " is-active" : ""}`}
-                                                    data-testid={`inspector-ayah-${surah.suraId}-${ayah.ayah}`}
-                                                    aria-pressed={isActiveAyah}
-                                                    disabled={!ayah.tokenId}
-                                                    title={`${surah.suraId}:${ayah.ayah} — ${ayah.forms.join(", ")}`}
-                                                    onClick={() => {
-                                                        if (ayah.tokenId) onSelectAyah?.(surah.suraId, ayah.tokenId);
-                                                    }}
-                                                >
-                                                    {surah.suraId}:{ayah.ayah}
-                                                    {ayah.count > 1 ? (
-                                                        <span className="mi-ayah-x">x{ayah.count}</span>
-                                                    ) : null}
-                                                </button>
-                                            );
-                                        })}
-                                        {surah.ayahs.length > 8 ? (
-                                            <span className="mi-ayah-chip mi-ayah-more">
-                                                +{surah.ayahs.length - 8}
-                                            </span>
-                                        ) : null}
-                                    </div>
-                                </div>
+                                </li>
                             );
                         })}
+                    </ul>
+                </section>
+            )}
+
+            {/* ── 5. Next steps ── */}
+            {nextSteps}
+
+            {/* ── 6. Everything else ── */}
+            <div className="mi-more">
+                <button
+                    type="button"
+                    className="mi-surah-toggle mi-more-toggle"
+                    data-testid="inspector-more-toggle"
+                    aria-expanded={moreOpen}
+                    onClick={() => setMoreOpen((open) => !open)}
+                >
+                    <Icon name="chevron" size={16} />
+                    {t("more")}
+                </button>
+                {moreOpen && (
+                    <div className="mi-more-body">
+                        <div className="mi-data-grid">
+                            <span className="mi-grid-label">{t("labels.root")}</span>
+                            <span className="mi-grid-value">
+                                {token.root ? (
+                                    <>
+                                        <span className="mi-root-text" lang="ar" dir="rtl">
+                                            {formatRootDotted(token.root)}
+                                        </span>
+                                        {renderDictBadges(toCitationRoot(token.root))}
+                                    </>
+                                ) : (
+                                    <span className="mi-faint">{"—"}</span>
+                                )}
+                            </span>
+
+                            <span className="mi-grid-label">{t("labels.lemma")}</span>
+                            <span className="mi-grid-value">
+                                {lemma ? (
+                                    <>
+                                        <span className="mi-lemma-text" lang="ar" dir="rtl">{lemma}</span>
+                                        {renderDictBadges(lemma)}
+                                    </>
+                                ) : (
+                                    <span className="mi-faint">{"—"}</span>
+                                )}
+                            </span>
+
+                            <span className="mi-grid-label">{t("labels.pos")}</span>
+                            <span className="mi-grid-value">
+                                <span className="mi-pos-pill">{posLabel}</span>
+                            </span>
+                        </div>
+
+                        {/* Track toggles to a success-tinted outline; a one-shot
+                            pulse marks the flip. Quiz is for roots only: a name
+                            has no root frequency to make questions from. */}
+                        {rootDistribution && (
+                            <div className="mi-actions">
+                                <button
+                                    type="button"
+                                    className={`mi-btn-track ${tracked ? "mi-btn-track-tracked" : ""} ${trackPulse ? "mi-btn-track-pulse" : ""}`}
+                                    onClick={handleTrackToggle}
+                                    title={tracked ? t(stopTrackKey) : undefined}
+                                    aria-label={tracked ? t(stopTrackKey) : undefined}
+                                >
+                                    <span className="mi-btn-icon" aria-hidden="true">{tracked ? "✓" : "+"}</span>
+                                    {tracked ? t("actions.tracking") : t(trackKey)}
+                                </button>
+                                <p className="mi-hint">{t("actions.trackHint")}</p>
+                                {rootDistribution.byRoot && (
+                                    <button
+                                        type="button"
+                                        className="mi-btn-quiz"
+                                        onClick={handleQuizRoot}
+                                        aria-label={t("actions.quizRootAria", { root: rootDistribution.root })}
+                                    >
+                                        {t("actions.quizRoot")}
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        {/* How it differs from near-synonyms (local only, lib/lexicon) */}
+                        {mode === "focus" && token.root ? <RootDifferences root={token.root} onRootSelect={onRootSelect} /> : null}
+
+                    {/* ── SURAH DISTRIBUTION LIST ── */}
+                    {rootDistribution ? (
+                        <div className="mi-surah-dist">
+                            <div className="mi-surah-dist-header">
+                                <button
+                                    type="button"
+                                    className="mi-surah-toggle"
+                                    data-testid="inspector-surahs-toggle"
+                                    aria-expanded={surahsOpen}
+                                    onClick={() => setSurahsOpen((open) => !open)}
+                                >
+                                    <Icon name="chevron" size={16} />
+                                    {t("rootDistribution.surahDistribution")}
+                                    <span className="mi-surah-toggle-count">{rootDistribution.surahCount}</span>
+                                </button>
+                                {surahsOpen && <select
+                                    className="mi-sort-select"
+                                    data-testid="inspector-root-sort"
+                                    value={sortBy}
+                                    onChange={(event) => setSortBy(event.target.value as "occurrence" | "order")}
+                                    aria-label={t("rootDistribution.sortAria")}
+                                >
+                                    <option value="occurrence">{t("rootDistribution.sortByOccurrence")}</option>
+                                    <option value="order">{t("rootDistribution.sortByOrder")}</option>
+                                </select>}
+                            </div>
+
+                            {surahsOpen && <div className="mi-surah-list">
+                                {(allSurahs ? rootDistribution.surahDistribution : rootDistribution.surahDistribution.slice(0, SURAHS_AT_FIRST)).map((surah) => {
+                                    const maxCount = rootDistribution.surahDistribution[0]?.count || 1;
+                                    const barWidth = Math.max(6, (surah.count / maxCount) * 100);
+                                    return (
+                                        <div key={surah.suraId} className="mi-surah-item">
+                                            <button
+                                                type="button"
+                                                className="mi-surah-btn"
+                                                data-testid={`inspector-root-surah-${surah.suraId}`}
+                                                onClick={() => {
+                                                    // Scope to the surah in whatever view is on
+                                                    // screen. Forcing "radial-sura" here yanked the
+                                                    // user out of the structure map every time they
+                                                    // picked a surah from this list — the view is the
+                                                    // user's choice, made in the visualization
+                                                    // switcher, not a side effect of a list click.
+                                                    onSelectSurah?.(surah.suraId);
+                                                    onRootSelect?.(rootDistribution.root);
+                                                }}
+                                            >
+                                                <span className="mi-surah-name">{surah.suraId}. {surah.name}</span>
+                                                {surah.arabic && <span className="mi-surah-arabic" lang="ar" dir="rtl">{surah.arabic}</span>}
+                                                <div className="mi-bar-track">
+                                                    <div className="mi-bar-fill" style={{ width: `${barWidth}%` }} />
+                                                </div>
+                                                <span className="mi-surah-count">{surah.count}</span>
+                                            </button>
+                                            <div className="mi-ayah-chips">
+                                                {surah.ayahs.slice(0, 8).map((ayah) => {
+                                                    const isActiveAyah =
+                                                        token?.sura === surah.suraId && token?.ayah === ayah.ayah;
+                                                    return (
+                                                        <button
+                                                            type="button"
+                                                            key={ayah.ayah}
+                                                            className={`mi-ayah-chip${isActiveAyah ? " is-active" : ""}`}
+                                                            data-testid={`inspector-ayah-${surah.suraId}-${ayah.ayah}`}
+                                                            aria-pressed={isActiveAyah}
+                                                            disabled={!ayah.tokenId}
+                                                            title={`${surah.suraId}:${ayah.ayah} — ${ayah.forms.join(", ")}`}
+                                                            onClick={() => {
+                                                                if (ayah.tokenId) onSelectAyah?.(surah.suraId, ayah.tokenId);
+                                                            }}
+                                                        >
+                                                            {surah.suraId}:{ayah.ayah}
+                                                            {ayah.count > 1 ? (
+                                                                <span className="mi-ayah-x">x{ayah.count}</span>
+                                                            ) : null}
+                                                        </button>
+                                                    );
+                                                })}
+                                                {surah.ayahs.length > 8 ? (
+                                                    <span className="mi-ayah-chip mi-ayah-more">
+                                                        +{surah.ayahs.length - 8}
+                                                    </span>
+                                                ) : null}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                                {!allSurahs && rootDistribution.surahCount > SURAHS_AT_FIRST && (
+                                    <button type="button" className="mi-btn-quiz" data-testid="inspector-surahs-all" onClick={() => setAllSurahs(true)}>
+                                        {t("rootDistribution.showAllSurahs", { count: rootDistribution.surahCount })}
+                                    </button>
+                                )}
+                            </div>}
+                        </div>
+                    ) : null}
                     </div>
-                </div>
-            ) : null}
+                )}
+            </div>
 
             <style jsx>{`
                 /* ── Root container ──
@@ -617,9 +760,8 @@ export default function MorphologyInspector({
                 /* ── Status row ── */
                 .mi-status-row {
                     display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                    padding-inline-start: 12px;
+                    justify-content: center;
+                    padding-bottom: 4px;
                 }
                 .mi-badge {
                     font-family: var(--font-sans), sans-serif;
@@ -631,7 +773,9 @@ export default function MorphologyInspector({
                     color: var(--ink-muted);
                 }
                 .mi-close {
-                    margin-inline-start: auto;
+                    position: absolute;
+                    top: 0;
+                    inset-inline-end: 4px;
                 }
 
                 /* ── 1. Selected-word card ── */
@@ -639,21 +783,38 @@ export default function MorphologyInspector({
                     display: flex;
                     flex-direction: column;
                     align-items: center;
-                    gap: 8px;
-                    padding: 0 16px 16px;
+                    gap: 4px;
+                    position: relative;
+                    padding: 0 16px 10px;
                     text-align: center;
                 }
                 .mi-arabic-word {
                     font-family: 'Amiri', 'Traditional Arabic', serif;
-                    font-size: 44px;
+                    font-size: 40px;
                     line-height: 1.15;
+                    padding-inline: 32px;
                     color: var(--ink);
                     direction: rtl;
                 }
                 .mi-word-sub {
-                    font-family: var(--font-sans), sans-serif;
-                    font-size: 14px;
+                    font-family: 'Amiri', 'Traditional Arabic', serif;
+                    font-size: 18px;
                     color: var(--ink-muted);
+                }
+                .mi-meaning {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    margin: 4px 0 0;
+                }
+                .mi-meaning-level {
+                    font-size: 12px;
+                    color: var(--ink-muted);
+                }
+                .mi-meaning-text {
+                    font-size: 17px;
+                    line-height: 1.5;
+                    color: var(--ink);
                 }
 
                 /* ── 2. Data grid ── */
@@ -753,66 +914,28 @@ export default function MorphologyInspector({
                     font-weight: 500;
                     white-space: nowrap;
                 }
-                .mi-gloss-value {
-                    font-family: var(--font-sans), sans-serif;
-                    font-size: 14px;
-                    color: var(--ink-secondary);
-                }
-                .mi-gloss-missing {
-                    color: color-mix(in srgb, var(--ink) 40%, transparent);
-                    font-size: 12px;
-                    font-style: italic;
-                }
                 .mi-faint {
                     color: color-mix(in srgb, var(--ink) 35%, transparent);
                 }
 
-                /* ── 3. Occurrence card ── */
-                .mi-occurrence-card {
-                    margin: 0 12px 4px;
-                    background: var(--panel);
-                    border: 1px solid var(--panel-border);
-                    border-radius: 10px;
-                    padding: 16px;
+                /* ── 3. How often ── */
+                .mi-occurrence {
                     display: flex;
                     flex-direction: column;
-                    gap: 12px;
-                }
-                .mi-occurrence-top {
-                    display: flex;
-                    align-items: flex-start;
-                    gap: 12px;
-                }
-                .mi-big-count {
-                    font-family: var(--font-display), Georgia, serif;
-                    font-weight: 300;
-                    font-size: 28px;
-                    line-height: 1;
-                    color: var(--ink);
-                    flex-shrink: 0;
-                }
-                .mi-occurrence-labels {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 4px;
-                    padding-top: 4px;
+                    gap: 6px;
+                    padding: 10px 16px;
+                    border-top: 1px solid var(--panel-border);
                 }
                 .mi-occ-line {
-                    font-family: var(--font-sans), sans-serif;
+                    margin: 0;
                     font-size: 14px;
                     color: var(--ink-muted);
+                    text-align: center;
                 }
-                .mi-occ-root {
-                    font-family: 'Amiri', 'Traditional Arabic', serif;
-                    font-size: 14px;
-                    color: var(--mi-lemma);
-                    direction: rtl;
-                    margin-right: 2px;
-                }
-                .mi-occ-sub {
-                    font-family: var(--font-sans), sans-serif;
-                    font-size: 12px;
-                    color: var(--ink-muted);
+                :global(.mi-root .mi-big-count) {
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: var(--ink);
                 }
                 .mi-occ-counting {
                     display: inline-flex;
@@ -841,6 +964,83 @@ export default function MorphologyInspector({
                     width: 100%;
                 }
 
+                /* ── 4. Ayahs ── */
+                .mi-examples {
+                    padding: 8px 12px;
+                    border-top: 1px solid var(--panel-border);
+                }
+                .mi-examples-title {
+                    margin: 0 0 6px;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--ink);
+                }
+                .mi-example-list {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    margin: 0;
+                    padding: 0;
+                    list-style: none;
+                }
+                .mi-example {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    width: 100%;
+                    min-height: 44px;
+                    padding: 8px 12px;
+                    border: 1px solid var(--line);
+                    border-radius: 10px;
+                    background: color-mix(in srgb, var(--ink) 3%, transparent);
+                    color: var(--ink);
+                    cursor: pointer;
+                    text-align: start;
+                }
+                .mi-example:hover {
+                    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+                }
+                .mi-example:focus-visible {
+                    outline: 2px solid var(--accent);
+                    outline-offset: 1px;
+                }
+                .mi-example.is-active {
+                    border-color: var(--accent);
+                }
+                .mi-example-text {
+                    width: 100%;
+                    font-family: var(--font-arabic), 'Amiri', serif;
+                    font-size: 19px;
+                    line-height: 1.9;
+                    text-align: start;
+                    overflow-wrap: anywhere;
+                }
+                .mi-mark {
+                    background: color-mix(in srgb, var(--accent) 28%, transparent);
+                    color: inherit;
+                    border-radius: 4px;
+                }
+                .mi-example-ref {
+                    font-size: 12px;
+                    color: var(--ink-muted);
+                }
+
+                /* ── 6. More about this word ── */
+                .mi-more {
+                    padding: 8px 0 4px;
+                    border-top: 1px solid var(--panel-border);
+                }
+                .mi-more-toggle {
+                    width: 100%;
+                    min-height: 44px;
+                }
+                .mi-hint {
+                    margin: -4px 0 0;
+                    font-size: 12px;
+                    color: var(--ink-muted);
+                    text-align: center;
+                }
+
                 /* ── 4. Action buttons ── */
                 .mi-actions {
                     display: flex;
@@ -855,9 +1055,9 @@ export default function MorphologyInspector({
                     gap: 8px;
                     height: 44px;
                     border-radius: 10px;
-                    background: var(--accent);
-                    color: var(--accent-ink);
-                    border: none;
+                    background: transparent;
+                    color: var(--ink);
+                    border: 1px solid var(--line);
                     cursor: pointer;
                     font-family: var(--font-sans), sans-serif;
                     font-size: 14px;
@@ -865,11 +1065,8 @@ export default function MorphologyInspector({
                     transition: opacity 0.15s, transform 0.1s;
                 }
                 .mi-btn-track:hover {
-                    opacity: 0.9;
-                    transform: translateY(-1px);
-                }
-                .mi-btn-track:active {
-                    transform: translateY(0);
+                    border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+                    background: color-mix(in srgb, var(--ink) 4%, transparent);
                 }
                 .mi-btn-icon {
                     font-size: 20px;
@@ -923,11 +1120,35 @@ export default function MorphologyInspector({
                     justify-content: space-between;
                     margin-bottom: 10px;
                 }
-                .mi-section-overline {
-                    font-family: var(--font-sans), sans-serif;
-                    font-size: 12px;
-                    font-weight: 600;
-                    color: color-mix(in srgb, var(--ink) 45%, transparent);
+                .mi-surah-toggle {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    min-height: 36px;
+                    padding: 0 8px;
+                    border: none;
+                    border-radius: 10px;
+                    background: transparent;
+                    color: var(--ink);
+                    font: 500 14px/1.2 var(--font-sans), sans-serif;
+                    cursor: pointer;
+                }
+                .mi-surah-toggle:hover {
+                    background: color-mix(in srgb, var(--ink) 6%, transparent);
+                }
+                .mi-surah-toggle:focus-visible {
+                    outline: 2px solid var(--accent);
+                    outline-offset: 1px;
+                }
+                .mi-surah-toggle[aria-expanded="false"] :global(.icon) {
+                    transform: rotate(-90deg);
+                }
+                :global([dir="rtl"]) .mi-surah-toggle[aria-expanded="false"] :global(.icon) {
+                    transform: rotate(90deg);
+                }
+                .mi-surah-toggle-count {
+                    color: var(--ink-muted);
+                    font-variant-numeric: tabular-nums;
                 }
                 .mi-sort-select {
                     background: var(--panel);

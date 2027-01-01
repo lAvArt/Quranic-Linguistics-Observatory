@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -19,6 +19,7 @@ import AppWorkspaceShell from "@/components/ui/AppWorkspaceShell";
 import { trackPerformanceMetric } from "@/lib/analytics/events";
 import { useCorpusSearch } from "@/lib/hooks/useCorpusSearch";
 import { parseSearchQuery } from "@/lib/search/queryParser";
+import { SEARCH_MODES } from "@/lib/search/engine/url";
 import type { SearchMode, SearchResult } from "@/lib/search/engine/types";
 import styles from "@/components/search/search.module.css";
 
@@ -69,6 +70,19 @@ export default function SearchWorkspace() {
     ? parseSearchQuery(typed).freeText
     : result?.kind === "word" && !/\s/.test(typed) ? typed : subject?.lemma ?? "";
 
+  // Only the kinds that find something, and only once something has been typed.
+  // The one in use stays, or a reader could not see it or leave it.
+  const settled = useDeferredValue(typed);
+  const found = useMemo(
+    () => (engine && settled ? engine.kindsWithHits(settled) : []),
+    // A result also arrives when the topics do, and they can add a kind.
+    [engine, settled, result],
+  );
+  const offered = typed && engine
+    ? SEARCH_MODES.filter((name) => name === "all" || name === query.mode || (found as readonly SearchMode[]).includes(name))
+    : [];
+  const kinds = offered.length > 1 || query.mode !== "all" ? offered : [];
+
   const active = countFilters(query.filters);
   const canFilter = Boolean(result && (active || (result.kind !== "verse" && result.total > 1)));
   const canSort = Boolean(result && result.kind !== "verse" && result.kind !== "surah" && (result.kind === "topic" || result.tiers.filter(Boolean).length > 1));
@@ -82,7 +96,13 @@ export default function SearchWorkspace() {
     <AppWorkspaceShell kicker={t("kicker")} title={t("title")} description="" backgroundVariant="search" compact>
       <Suspense fallback={null}><AddressWatcher onChange={search.syncAddress} /></Suspense>
       <div className={styles.layout}>
-        <SearchBox text={query.text} mode={query.mode} engine={engine} onType={search.type} onMode={setMode} onPick={go} />
+        <SearchBox text={query.text} mode={query.mode} kinds={kinds} engine={engine} onType={search.type} onMode={setMode} onPick={go} />
+
+        {!asked && (query.mode === "part" || query.mode === "letter") ? (
+          <button type="button" className={`${styles.textButton} ${styles.backLink}`} data-testid="search-back-all" onClick={() => go({ text: "" })}>
+            {tPage("backToSearch")}
+          </button>
+        ) : null}
 
         {search.failed ? (
           <div className={styles.message} role="alert" data-testid="search-failed">

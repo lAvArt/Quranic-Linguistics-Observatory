@@ -137,6 +137,25 @@
   color: var(--ink-secondary);
 }
 
+/* The one line that says what to press. */
+.lead {
+  flex: none;
+  margin: 0;
+  padding: 0 24px 8px;
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--ink-secondary);
+}
+.foot {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 4px 16px 8px;
+}
+.foot a {
+  text-decoration: none;
+}
+
 /* ── Text ── */
 .scroll {
   flex: 1;
@@ -193,6 +212,14 @@
 /* The theme colours every span; the text keeps one colour of its own. */
 .text p span {
   color: inherit;
+}
+@media (hover: hover) {
+  .byAyah p span[data-ayah]:hover {
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--selection) 9%, transparent);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
 }
 .wordMark {
   position: absolute;

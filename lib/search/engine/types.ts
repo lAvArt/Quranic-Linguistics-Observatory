@@ -139,6 +139,8 @@ export interface MeaningCoverage {
 
 export interface SearchEngine {
   search(query: SearchQuery): SearchResult;
+  /** The kinds of search that find anything for what was typed: what is worth offering beside the results. */
+  kindsWithHits(text: string): SearchMode[];
   page(result: SearchResult, offset: number, limit: number): ResultAyah[];
   suggest(text: string, limit?: number): Suggestion[];
   coverage: MeaningCoverage;

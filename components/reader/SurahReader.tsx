@@ -27,6 +27,10 @@ interface SurahReaderProps {
   /** The ayah the reader came to rest at. */
   onRead: (ayah: number) => void;
   onWord: (token: CorpusToken) => void;
+  /** Where given, a press on the text opens the whole ayah and no word sheet. */
+  onAyah?: (ayah: number) => void;
+  /** The reader came back from an ayah's words by keyboard: put them on it. */
+  focusOnArrival?: boolean;
   onSurahChange?: (surahId: number) => void;
 }
 
@@ -48,6 +52,8 @@ export default function SurahReader({
   onVisibleAyah,
   onRead,
   onWord,
+  onAyah,
+  focusOnArrival,
   onSurahChange,
 }: SurahReaderProps) {
   const t = useTranslations("Visualizations.AyahDependency.Reader");
@@ -99,6 +105,11 @@ export default function SurahReader({
     observer.observe(scrollRef.current!);
     return () => observer.disconnect();
   }, [restore]);
+
+  const arrival = useRef(focusOnArrival ? ayah : null);
+  useEffect(() => {
+    if (arrival.current !== null) textRef.current?.focusAyah(arrival.current);
+  }, []);
 
   const showSheet = isPhone || !detailsOpen;
   const callbacks = useRef({ onVisibleAyah, onRead, wordOpen: false });
@@ -244,6 +255,7 @@ export default function SurahReader({
             arrivedAyah={arrivedAyah}
             tabAyah={visible}
             onWord={openAt}
+            onAyah={onAyah}
           />
           <nav className={styles.ends} aria-label={t("otherSurahs")}>
             {surahLink(surahId - 1, t("prevSurah"))}

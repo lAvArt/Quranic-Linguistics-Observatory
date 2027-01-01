@@ -18,6 +18,8 @@ interface ContextDrawerProps {
   allTokens: CorpusToken[];
   vizMode: VisualizationMode;
   inspectorToken: CorpusToken | null;
+  /** Where the chosen thing can take the reader next; shown under its ayahs. */
+  nextSteps?: React.ReactNode;
   inspectorMode: "hover" | "focus" | "idle";
   selectedSurahId: number;
   /** Bumped by the title row's question mark to request the Explain tab (mirrors the
@@ -45,6 +47,7 @@ export default function ContextDrawer({
   allTokens,
   vizMode,
   inspectorToken,
+  nextSteps,
   inspectorMode,
   selectedSurahId,
   explainRequestId,
@@ -158,6 +161,8 @@ export default function ContextDrawer({
             Empty for modes that don't use it. */}
         <div id="viz-context-portal" className="viz-context-portal" />
         <VizExplainer vizMode={vizMode} />
+        {/* What a view adds about itself (VizHelpNotes). */}
+        <div id="viz-help-portal" className="viz-help-portal" />
         <GlossaryChips vizMode={vizMode} />
       </div>
 
@@ -178,6 +183,8 @@ export default function ContextDrawer({
           onSelectSurah={onSelectSurah}
           onSelectAyah={onSelectAyah}
           isCorpusLoading={isCorpusLoading}
+          active={isOpen && activeTab === "inspect"}
+          nextSteps={nextSteps}
         />
       </div>
 
@@ -189,13 +196,16 @@ export default function ContextDrawer({
         aria-labelledby="drawer-tab-index"
         style={{ display: activeTab === "index" ? undefined : "none" }}
       >
-        <CorpusIndex
-          tokens={allTokens}
-          onSelectSurah={onSelectSurah}
-          onSelectRoot={(root) => onRootSelect(root)}
-          onSelectLemma={onLemmaSelect}
-          selectedSurahId={selectedSurahId}
-        />
+        {/* Three long lists: made when the reader asks for them. */}
+        {isOpen && activeTab === "index" && (
+          <CorpusIndex
+            tokens={allTokens}
+            onSelectSurah={onSelectSurah}
+            onSelectRoot={(root) => onRootSelect(root)}
+            onSelectLemma={onLemmaSelect}
+            selectedSurahId={selectedSurahId}
+          />
+        )}
       </div>
 
       </aside>

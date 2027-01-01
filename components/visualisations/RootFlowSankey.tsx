@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
-import { VizExplainerDialog, HelpIcon } from "@/components/ui/VizExplainerDialog";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 
 import type { CorpusToken, RootWordFlow } from "@/lib/schema/types";
 import type { ExperienceLevel } from "@/lib/schema/experience";
 import { getNodeColor } from "@/lib/schema/visualizationTypes";
-import { surahDisplayName } from "@/lib/data/surahData";
+import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
+import Icon from "@/components/ui/Icon";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { useZoom } from "@/lib/hooks/useZoom";
-import { useVizControl } from "@/lib/hooks/VizControlContext";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
 import { commonestRoots, formsOfRoot } from "@/lib/viz/rootForms";
 import { useVisibleArea } from "@/lib/viz/useVisibleArea";
@@ -23,6 +23,8 @@ interface RootFlowSankeyProps {
   onTokenHover: (tokenId: string | null) => void;
   onTokenFocus: (tokenId: string) => void;
   selectedSurahId?: number;
+  /** The reader picked the surah to narrow the root to. */
+  onSurahChange?: (surahId: number) => void;
   experienceLevel?: ExperienceLevel;
   theme?: "light" | "dark";
   lexicalColorMode?: LexicalColorMode;
@@ -85,6 +87,7 @@ export default function RootFlowSankey({
   lexicalColorMode = "theme",
   highlightRoot,
   onRootSelect,
+  onSurahChange,
 }: RootFlowSankeyProps) {
   const t = useTranslations("Visualizations.RootFlow");
   const ts = useTranslations("Visualizations.Shared");
@@ -94,9 +97,7 @@ export default function RootFlowSankey({
   const wrapperRef = useRef<HTMLElement>(null);
   const portalTarget = usePortalTarget("viz-sidebar-portal");
   const area = useVisibleArea(wrapperRef);
-  const { isLeftSidebarOpen } = useVizControl();
   const [scope, setScope] = useState<Scope>("quran");
-  const [showHelp, setShowHelp] = useState(false);
   const [hoveredLemma, setHoveredLemma] = useState<string | null>(null);
 
   const root = highlightRoot || null;
@@ -221,20 +222,43 @@ export default function RootFlowSankey({
     <div className="root-forms-scope" role="group" aria-label={ts("scope")}>
       {(["quran", "surah"] as const).map((value) => (
         <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)}>
-          {value === "quran" ? t("scopeQuran") : t("scopeSurah", { surah: surahName })}
+          {value === "quran" ? t("scopeQuran") : t("scopeOneSurah")}
         </button>
       ))}
+      {/* Which surah is asked only of a reader who asked for one surah. */}
+      {scope === "surah" && (
+        <label className="surah-picker root-forms-surah">
+          <span className="sr-only">{t("chooseSurah")}</span>
+          <select
+            data-testid="sankey-surah"
+            value={selectedSurahId}
+            onChange={(event) => onSurahChange?.(Number(event.target.value))}
+          >
+            {Object.keys(SURAH_NAMES).map((id) => (
+              <option key={id} value={id}>
+                {id}. {surahDisplayName(Number(id), locale)}
+              </option>
+            ))}
+          </select>
+          <Icon name="chevron" size={16} />
+        </label>
+      )}
     </div>
   );
 
   const sidebar = (
-    <div className={`viz-left-stack ${!isLeftSidebarOpen ? "collapsed" : ""}`}>
-      <div className="viz-left-panel root-forms-card" data-testid="sankey-control-card">
-        <div className="root-forms-card-head">
-          <strong>{t("title")}</strong>
-          <HelpIcon onClick={() => setShowHelp(true)} />
+    <div className="viz-left-stack">
+      {root && (
+        <div className="viz-left-panel viz-zoom-panel">
+          <div className="viz-zoom-row">
+            <button type="button" className="viz-zoom-reset-btn" onClick={resetZoom}>
+              {ts("focus")}
+            </button>
+          </div>
         </div>
-        {experienceLevel !== "beginner" && (
+      )}
+      {experienceLevel !== "beginner" && (
+        <div className="viz-left-panel viz-option root-forms-card" data-testid="sankey-control-card">
           <label className="root-forms-filter" data-testid="sankey-root-filter">
             {t("chooseRoot")}
             <select value={root ?? ""} onChange={(event) => onRootSelect?.(event.target.value || null)}>
@@ -246,16 +270,11 @@ export default function RootFlowSankey({
               ))}
             </select>
           </label>
-        )}
-        {root && (
-          <button type="button" className="viz-zoom-reset-btn" onClick={resetZoom}>
-            {ts("focus")}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
       {lexicalColorMode === "theme" && (
         <div className="viz-legend" data-tour-id="viz-legend">
-          <span className="eyebrow" style={{ fontSize: "0.7em" }}>{ts("legend")}</span>
+          <span className="viz-legend-title">{ts("legend")}</span>
           {(["N", "V", "ADJ"] as const).map((pos) => (
             <div key={pos} className="viz-legend-item">
               <div className="viz-legend-dot" style={{ background: getNodeColor(pos) }} />
@@ -265,11 +284,7 @@ export default function RootFlowSankey({
           <p className="viz-legend-note">{t("widthNote")}</p>
         </div>
       )}
-      <VizExplainerDialog
-        isOpen={showHelp}
-        onClose={() => setShowHelp(false)}
-        theme={theme}
-        content={{
+      <VizHelpNotes content={{
           title: t("Help.title"),
           description: t("Help.description"),
           sections: [
@@ -542,6 +557,9 @@ export default function RootFlowSankey({
           font-size: 0.82rem;
           font-weight: 600;
           cursor: pointer;
+        }
+        .root-forms-surah {
+          margin-inline-start: 4px;
         }
         .root-forms-scope button[aria-pressed="true"] {
           background: color-mix(in srgb, var(--selection) 16%, transparent);

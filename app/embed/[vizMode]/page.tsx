@@ -5,7 +5,6 @@ import EmbedClient from "@/components/embed/EmbedClient";
 const VALID_MODES: Set<string> = new Set<VisualizationMode>([
   "radial-sura",
   "root-network",
-  "arc-flow",
   "dependency-tree",
   "sankey-flow",
   "surah-distribution",

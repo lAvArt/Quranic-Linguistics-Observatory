@@ -462,19 +462,6 @@ test.describe("visual regression — visualization modes (desktop only)", () => 
     await expect(viewport).toHaveScreenshot("viz-corpus-architecture.png", SCREENSHOT_OPTS);
   });
 
-  test("arc flow view", async ({ page }) => {
-    await page.goto("/en");
-    await waitForExploreReady(page);
-
-    await page.getByTestId("viz-switcher-trigger").click();
-    await page.getByRole("button", { name: /show all visualizations/i }).click();
-    await page.getByTestId("viz-option-arc-flow").click();
-    await page.waitForTimeout(2000);
-
-    const viewport = page.locator('[data-tour-id="main-viewport"]');
-    await expect(viewport).toHaveScreenshot("viz-arc-flow.png", SCREENSHOT_OPTS);
-  });
-
   test("dependency tree view", async ({ page }) => {
     await page.goto("/en");
     await waitForExploreReady(page);

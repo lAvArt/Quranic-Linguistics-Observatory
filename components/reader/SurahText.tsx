@@ -30,6 +30,8 @@ interface SurahTextProps {
   /** The one ayah number the Tab key stops at. */
   tabAyah: number;
   onWord: (place: WordPlace | null) => void;
+  /** Where a press means the whole ayah and not one word of it. */
+  onAyah?: (ayah: number) => void;
 }
 
 /** How far beside a word a tap still means it, in pixels. */
@@ -45,7 +47,7 @@ const arabicNumber = new Intl.NumberFormat("ar-EG", { useGrouping: false }).form
  * which the word is worked out. A box drawn behind the text marks the chosen
  * word, so choosing one never sets the paragraph again.
  */
-const SurahText = memo(function SurahText({ ref, ayahs, highlightRoot, fontSize, openWord, arrivedAyah, tabAyah, onWord }: SurahTextProps) {
+const SurahText = memo(function SurahText({ ref, ayahs, highlightRoot, fontSize, openWord, arrivedAyah, tabAyah, onWord, onAyah }: SurahTextProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [mark, setMark] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const byNumber = useRef(new Map<number, ReaderAyah>());
@@ -106,6 +108,14 @@ const SurahText = memo(function SurahText({ ref, ayahs, highlightRoot, fontSize,
   }, [tabAyah, ayahs]);
 
   const handleClick = (event: React.MouseEvent) => {
+    if (onAyah) {
+      const pressed = (event.target as Element).closest<HTMLElement>("[data-ayah-end], [data-ayah]");
+      if (!pressed) return;
+      const { ayahEnd, ayah } = pressed.dataset;
+      // A drag selects text to copy, and opens nothing.
+      if (ayahEnd || window.getSelection()?.isCollapsed !== false) onAyah(Number(ayahEnd ?? ayah));
+      return;
+    }
     const end = (event.target as Element).closest<HTMLElement>("[data-ayah-end]");
     if (end) {
       onWord({ ayah: Number(end.dataset.ayahEnd), position: 1 });
@@ -152,7 +162,7 @@ const SurahText = memo(function SurahText({ ref, ayahs, highlightRoot, fontSize,
 
   return (
     // Keyboard and screen readers use the ayah numbers, which are real buttons.
-    <div ref={rootRef} className={styles.text} dir="rtl" lang="ar" style={{ fontSize }} data-testid="surah-text" onClick={handleClick} onKeyDown={handleKeyDown}>
+    <div ref={rootRef} className={onAyah ? `${styles.text} ${styles.byAyah}` : styles.text} dir="rtl" lang="ar" style={{ fontSize }} data-testid="surah-text" onClick={handleClick} onKeyDown={handleKeyDown}>
       {mark && <span className={styles.wordMark} data-testid="reader-word-mark" style={mark} aria-hidden="true" />}
       <p>
         {ayahs.map((entry) => (

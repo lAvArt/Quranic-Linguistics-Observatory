@@ -60,7 +60,7 @@ import {
 import { prefersReducedMotion } from "@/lib/viz/motionPrefs";
 import { useVizControl } from "@/lib/hooks/VizControlContext";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
-import { getVisibleArea } from "@/lib/viz/fitToView";
+import { getVisibleArea, watchShellPanels } from "@/lib/viz/fitToView";
 import ConcordanceControls, { PRESETS, type Toggles } from "./concordance/ConcordanceControls";
 import ConcordanceDrawer from "./concordance/ConcordanceDrawer";
 
@@ -274,9 +274,10 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
     // transitions are what tell us the visible area moved.
     const onTransition = (e: TransitionEvent) => {
       const t = e.target as Element | null;
-      if (t?.closest?.(".viz-dock, .context-drawer, .graph-toolbar, .status-bar")) measure();
+      if (t?.closest?.(".viz-dock, .viz-sidebar-stack, .context-drawer, .status-bar")) measure();
     };
     document.addEventListener("transitionend", onTransition);
+    const unwatch = watchShellPanels(measure);
     window.addEventListener("resize", measure);
     // Mobile browsers resize the visual viewport (URL bar, keyboard) without
     // always resizing the layout one.
@@ -286,6 +287,7 @@ export default function ConcordanceRings({ theme = "dark", highlightRoot, onRoot
     const later = window.setTimeout(measure, 1600);
     return () => {
       ro.disconnect();
+      unwatch();
       document.removeEventListener("transitionend", onTransition);
       window.removeEventListener("resize", measure);
       window.visualViewport?.removeEventListener("resize", measure);

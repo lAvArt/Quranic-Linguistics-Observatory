@@ -257,6 +257,17 @@ main:has(.layout) {
   color: inherit;
 }
 
+.modeHint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.85rem;
+}
+
+.backLink {
+  justify-self: start;
+}
+
 .chipLink {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }

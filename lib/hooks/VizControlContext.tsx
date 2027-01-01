@@ -32,6 +32,9 @@ const VizControlContext = createContext<VizControlContextType | undefined>(undef
 // or 901–980px gets desktop panel state inside a phone layout.
 const MOBILE_QUERY = "(max-width: 980px)";
 
+/** Whether a desktop reader left the view's options open. */
+export const VIEW_OPTIONS_STORAGE_KEY = "quran-corpus-view-options";
+
 function subscribeMobileQuery(cb: () => void) {
     const mql = window.matchMedia(MOBILE_QUERY);
     mql.addEventListener("change", cb);
@@ -49,9 +52,29 @@ function getMobileServerSnapshot() {
 export function VizControlProvider({ children }: { children: ReactNode }) {
     const isMobileViewport = useSyncExternalStore(subscribeMobileQuery, getMobileSnapshot, getMobileServerSnapshot);
 
-    // Desktop: left sidebar open by default; mobile: closed
+    // The left panel holds the view's options: closed until the reader opens
+    // it, on a desktop as on a phone. A desktop remembers the choice.
     const [activeMobileSurface, setActiveMobileSurface] = useState<MobileSurface>("none");
-    const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(true);
+    const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
+    const [optionsRestored, setOptionsRestored] = useState(false);
+    useEffect(() => {
+        try {
+            if (!window.matchMedia(MOBILE_QUERY).matches && window.localStorage.getItem(VIEW_OPTIONS_STORAGE_KEY) === "open") {
+                setIsLeftSidebarOpen(true);
+            }
+        } catch {
+            // Storage may be unavailable (private mode); the panel then starts closed.
+        }
+        setOptionsRestored(true);
+    }, []);
+    useEffect(() => {
+        if (!optionsRestored || isMobileViewport) return;
+        try {
+            window.localStorage.setItem(VIEW_OPTIONS_STORAGE_KEY, isLeftSidebarOpen ? "open" : "closed");
+        } catch {
+            // Nothing to do: the choice lasts for this visit only.
+        }
+    }, [isLeftSidebarOpen, isMobileViewport, optionsRestored]);
     const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(false);
 
     // Close sidebars when switching to mobile viewport

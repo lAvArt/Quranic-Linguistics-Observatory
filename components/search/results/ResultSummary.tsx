@@ -80,6 +80,7 @@ export default function ResultSummary({ result, first, coverage, onGo, onFilters
             </p>
           </>
         )}
+        {kind === "root" || wholeRoots.length ? <p className={styles.note}>{t("rootNote")}</p> : null}
         {kind === "topic" && query.mode === "all" ? <p className={styles.note}>{t("topicInstead")}</p> : null}
         {kind === "topic" || (kind === "verse" && query.mode === "meaning") ? <p className={styles.note} data-testid="search-topic-note">{t("topicNote")}</p> : null}
         {result.loosened && !missing ? <p className={styles.note} data-testid="search-loosened">{t(`loosened.${result.loosened}`)}</p> : null}
