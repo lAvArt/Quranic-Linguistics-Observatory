@@ -72,12 +72,13 @@ export class Painting {
           vec3 stuff = -log(clamp(flatly / PAPER, 0.03, 1.0));
           float dark = grey(stuff);
           stuff = mix(stuff, vec3(dark) * vec3(0.90, 1.0, 1.16), 0.16);
-          stuff *= mix(1.24, 0.78, tooth) * (0.86 + 0.28 * broad + 0.20 * (mid - 0.5));
+          // The darker the wash, the less of the sheet shows through it: without that a night sea would be all grain.
+          stuff *= 1.0 + ((0.5 - tooth) * 0.30 + (broad - 0.5) * 0.24 + (mid - 0.5) * 0.16) / (1.0 + 1.6 * dark);
           stuff *= 1.0 + 0.55 * smoothstep(0.02, 0.16, slope);
           vec3 paint = stuff * left * wet + rim * (0.10 + dark * 0.35) * vec3(0.75, 1.0, 1.25);
 
           // Charcoal is rubbed over the tooth and catches only its heights.
-          float rub = smoothstep(0.34, 0.66, tooth);
+          float rub = mix(smoothstep(0.34, 0.66, tooth), 0.5, 0.6 * uNight);
           float coal = line * mix(0.30, 1.0, rub) * mix(0.50, 0.62, 1.0 - left * wet);
           coal = max(coal, (1.0 - left * wet) * smoothstep(0.10, 0.75, dark) * mix(0.10, 0.85, rub) * 0.55);
           vec3 sheet = PAPER * (1.0 + (tooth - 0.5) * 0.055 + (broad - 0.5) * 0.03);
