@@ -83,6 +83,8 @@ export interface ExportSource {
 
 export interface ExportFiles {
   graph: ExportGraph;
+  /** People in too few books for the map, but with a life of their own: searched and opened, never drawn. */
+  more?: ExportPerson[];
   places: { id: string; name: string }[];
   /** Titles by book code, when the pipeline has supplied them. */
   sources?: Record<string, ExportSource>;
@@ -135,8 +137,10 @@ export function createExportReader(files: ExportFiles, locale: "ar" | "en" = "ar
 }
 
 /** Builds the index once; the result makes a cheap reader for either language. */
-export function createIndex({ graph, places, sources, review, chunkCount, readChunk }: ExportFiles) {
-  const { people } = graph;
+export function createIndex({ graph, more = [], places, sources, review, chunkCount, readChunk }: ExportFiles) {
+  // The map's own people come first, so a position below `drawn` is somebody on the map.
+  const people = [...graph.people, ...more];
+  const drawn = graph.people.length;
   const positionOf = new Map(people.map((p, i) => [p.id, i]));
   const placeName = new Map(places.map((p) => [p.id, p.name]));
 
@@ -200,13 +204,15 @@ export function createIndex({ graph, places, sources, review, chunkCount, readCh
         studentCount: p.students ?? 0,
         homonymCount: homonyms.get(keys[at])! - 1,
         bookCount: p.books,
+        ...(at >= drawn ? { offMap: true as const } : {}),
       };
     }
 
-    function neighbours(d: ExportDetail | undefined, side: Side, offset: number, limit: number): NeighbourPage {
+    /** People off the map are named only on the page of somebody who is off it too. */
+    function neighbours(d: ExportDetail | undefined, side: Side, reach: number, offset: number, limit: number): NeighbourPage {
       const all = d?.relations?.[side] ?? [];
       const listed = all
-        .filter((r) => positionOf.has(r.id))
+        .filter((r) => (positionOf.get(r.id) ?? reach) < reach)
         .sort((a, b) => Number(a.dates === false) - Number(b.dates === false) || b.books - a.books || compareText(a.id, b.id));
       const items: Neighbour[] = listed.slice(offset, offset + limit).map((r) => ({
         card: card(positionOf.get(r.id)!),
@@ -322,13 +328,13 @@ export function createIndex({ graph, places, sources, review, chunkCount, readCh
           dataset: { id: "books", title: locale === "ar" ? "كتب التراجم والرجال" : "Books of narrators and biographies", version: "1", synthetic: false },
           sources: listed,
           schemes: [],
-          counts: { narrators: people.length, opinions: 0, links: graph.relations.length, chains: 0 },
-          start: people.slice(0, START_SIZE).map((_, at) => card(at)),
+          counts: { narrators: drawn, opinions: 0, links: graph.relations.length, chains: 0, ...(more.length ? { offMap: more.length } : {}) },
+          start: graph.people.slice(0, START_SIZE).map((_, at) => card(at)),
           linkMeasure: "books" as const,
         };
       },
 
-      search(query, limit = 20) {
+      search(query, limit = 20, { onMap = false } = {}) {
         const tokens = [...new Set(nameTokens(query))];
         if (tokens.length === 0) return { total: 0, items: [] };
         let matched: Set<number> | null = null;
@@ -348,8 +354,10 @@ export function createIndex({ graph, places, sources, review, chunkCount, readCh
           if (hits.size === 0) break;
         }
         // The exact name first, then whoever more books mention: people are already in that order.
+        // Those off the map come last, unless the name is exactly theirs.
         const whole = exact.get(nameKey(query));
-        const found = [...matched!].sort((a, b) => Number(whole?.has(b) ?? false) - Number(whole?.has(a) ?? false) || a - b);
+        const allowed = onMap ? [...matched!].filter((at) => at < drawn) : [...matched!];
+        const found = allowed.sort((a, b) => Number(whole?.has(b) ?? false) - Number(whole?.has(a) ?? false) || a - b);
         return { total: found.length, items: found.slice(0, limit).map(card) };
       },
 
@@ -358,8 +366,9 @@ export function createIndex({ graph, places, sources, review, chunkCount, readCh
         if (at === undefined) return null;
         const d = await detail(id);
         const result: EgoResponse = { center: card(at) };
-        if (side !== "students") result.teachers = neighbours(d, "teachers", offset, limit);
-        if (side !== "teachers") result.students = neighbours(d, "students", offset, limit);
+        const reach = at < drawn ? drawn : people.length;
+        if (side !== "students") result.teachers = neighbours(d, "teachers", reach, offset, limit);
+        if (side !== "teachers") result.students = neighbours(d, "students", reach, offset, limit);
         return result;
       },
 
@@ -372,7 +381,7 @@ export function createIndex({ graph, places, sources, review, chunkCount, readCh
       async path(from, to) {
         const a = positionOf.get(from);
         const b = positionOf.get(to);
-        if (a === undefined || b === undefined || a === b) return null;
+        if (a === undefined || b === undefined || a === b || a >= drawn || b >= drawn) return null;
         const budget = { visits: PATH_MAX_VISITS };
         const routes = [walk(a, b, budget), walk(b, a, budget)];
         const found = routes.filter((r): r is ExportRelation[] => Array.isArray(r)).sort((x, y) => x.length - y.length)[0];

@@ -405,8 +405,9 @@ name. A birth year from one book is dropped if two or more of his teachers and s
 and most of them, rule it out. A wrong man of the right time passes both checks.
 
 `export_map.py` (15 s) makes the smaller files for the interface in `export/`: `graph.json`
-with the 57,515 people of two books or more and the 80,891 relations among them that three
-books state, `places.json`, and one of 2,048 files in `detail/` with everything on a person.
+with the 57,500 people of two books or more and the 80,933 relations among them that three
+books state, `more.json` with the 25,875 people of one book whose life was read, `places.json`,
+and 2,048 files in `detail/` with everything on a person of either list.
 Run `export_sources.py` after it, since it empties the folder: `sources.json` names the 94
 books behind the entry ids, from the OpenITI headers and catalogue.
 
@@ -483,9 +484,13 @@ tell enough, and of the people of one book 726 of 927 batches. **Unread: 201 bat
 (`pending_reading.py life`). They are not poor in facts, as was thought before: 14,937 of the
 23,556 people read on 2027-01-01 have three facts or more.
 
-**Not on the map yet.** `export_map.py` takes people of two books or more (57,500, of whom 36,410
-have a life). The other 25,919 lives give names to teachers and students and years to relations,
-but these people cannot be searched or opened.
+**On the map and beside it.** The map draws people of two books or more (57,500, of whom 36,410
+have a life). Since 2027-01-01 the people of one book with a life (25,875; 42 more have no name of
+their own) can be searched and opened too, but are not drawn: one book is thin ground for a link,
+and two in three of them have no teacher or student recorded. People of one book without a life
+are only counted. `books` leaves out the backbone (Tahdhib al-Kamal, Siyar, Taqrib, hadith-kg):
+391 of the 25,875 have 0, and 268 are in two sources or more once it is counted. The page
+therefore says "too few books", not "one book".
 
 2,097 people were read twice, mostly because joining brought two records together after the
 batches were made. Their facts are pooled: a town counts once per relation (settled in Mecca

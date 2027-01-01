@@ -33,10 +33,11 @@ Without the variable, that spec checks only that the feature stays hidden.
 
 ## The pipeline's export
 
-The real data comes from a separate pipeline that reads the books. Its export is `graph.json`, `places.json`, `index.json` and 2,048 detail files, too large for one bundle, so `export` mode reads it directly and nothing below about mapping applies. Copy `export/` and `review-people.tsv` into `data/rijal/local/`, replace all files together, and restart. `export/sources.json` gives the books their names; without it the codes are shown.
+The real data comes from a separate pipeline that reads the books. Its export is `graph.json`, `more.json`, `places.json`, `index.json` and 2,048 detail files, too large for one bundle, so `export` mode reads it directly and nothing below about mapping applies. Copy `export/` and `review-people.tsv` into `data/rijal/local/`, replace all files together, and restart. `export/sources.json` gives the books their names; without it the codes are shown.
 
 - The pipeline joined mentions to people by name. The page says so, and marks the records the pipeline doubts.
 - A link is ordered by the number of books that state it. It is drawn dashed when one book states it and `how` shows the person was matched by name alone (`name`, `fuller`, `usual`, `fame`).
+- `more.json` holds people in too few books for the map, nearly all in one (`offMap` on a card). Search finds them after the people on the map, and each has a page with their record, teachers and students. They are never drawn, never counted among another person's teachers or students, and no path uses them. Without the file the map works as before.
 - A link the years rule out is listed last with a warning, and no path uses it.
 - The pipeline's own ordering of verdicts (`step`) is not read.
 - The licences are not settled. `next.config.ts` keeps this folder out of every build; do not commit, deploy or publish any of it.

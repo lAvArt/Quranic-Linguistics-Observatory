@@ -4,7 +4,7 @@ import type { RijalReader } from "@/lib/rijal/repository";
 
 /**
  * GET /api/rijal/meta
- * GET /api/rijal/search?q=<name>&limit=20
+ * GET /api/rijal/search?q=<name>&limit=20&map=1   (map=1: only people who are on the map)
  * GET /api/rijal/ego?id=<id>&side=both|teachers|students&offset=0&limit=10&scheme=<id>
  * GET /api/rijal/narrator?id=<id>
  * GET /api/rijal/path?from=<id>&to=<id>
@@ -44,7 +44,7 @@ const HANDLERS: Record<string, Handler> = {
     const limit = numberParam(params, "limit", 20, MAX_PAGE);
     if (!query || query.length > MAX_QUERY) return badRequest("q is required, up to 200 characters");
     if (!limit) return badRequest("limit must be a positive number");
-    return reply(await repository.search(query, limit));
+    return reply(await repository.search(query, limit, { onMap: params.get("map") === "1" }));
   },
 
   async ego(repository, params) {

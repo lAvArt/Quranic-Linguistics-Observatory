@@ -9,6 +9,7 @@ import NarratorDetails from "@/components/rijal/NarratorDetails";
 import TravelLink from "@/components/rijal/TravelLink";
 import NarratorList from "@/components/rijal/NarratorList";
 import NarratorMap from "@/components/rijal/NarratorMap";
+import NarratorRecord from "@/components/rijal/NarratorRecord";
 import NarratorSearch from "@/components/rijal/NarratorSearch";
 import NeighbourPager from "@/components/rijal/NeighbourPager";
 import { fetchRijal, RijalError, useNarrow, useRijal } from "@/components/rijal/useRijal";
@@ -59,14 +60,16 @@ export default function RijalExplorer({ dir }: { dir: Dir }) {
   // save the old map under the new centre's key.
   const settled = Boolean(opened[egoKey] ?? ego.data);
   const graph = useMemo(() => (state ? buildGraph(state) : null), [state]);
+  // Somebody the map does not draw: the page is their record, whatever `view` says.
+  const offMap = Boolean(state?.center.offMap);
 
   const [problem, setProblem] = useState(false);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [chosen, setChosen] = useState<{ key: string; panel: Panel } | null>(null);
   const panel: Panel | null = chosen?.key === egoKey ? chosen.panel : state ? { kind: "details", id: state.center.id } : null;
-  const detailsId = panel?.kind === "details" ? panel.id : null;
+  const detailsId = offMap ? state!.center.id : panel?.kind === "details" ? panel.id : null;
   const details = useRijal<NarratorResponse>("narrator", detailsId ? { id: detailsId } : null);
-  const path = useRijal<PathResponse>("path", centerId && withId && centerId !== withId ? { from: centerId, to: withId } : null);
+  const path = useRijal<PathResponse>("path", centerId && withId && centerId !== withId && !offMap ? { from: centerId, to: withId } : null);
 
   const focusCenter = useRef<Id | null>(null);
   const panelRef = useRef<HTMLHeadingElement>(null);
@@ -81,6 +84,21 @@ export default function RijalExplorer({ dir }: { dir: Dir }) {
     focusPath.current = false;
     pathRef.current?.focus();
   }, [withId]);
+
+  // The record and the map are two views, so Back between them mounts a new one,
+  // which cannot tell that the person changed.
+  const shownId = useRef<Id | null>(null);
+  useEffect(() => {
+    shownId.current = state?.center.id ?? null;
+  });
+  useEffect(() => {
+    const onPop = () => {
+      const id = new URLSearchParams(window.location.search).get("n");
+      if (shownId.current && id !== shownId.current) focusCenter.current = id;
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const recenter = useCallback((id: Id) => {
     if (id === new URLSearchParams(window.location.search).get("n")) return;
@@ -150,7 +168,7 @@ export default function RijalExplorer({ dir }: { dir: Dir }) {
     return link && node?.parentId ? { name: graph!.nodes.get(node.parentId)!.card.display, link } : undefined;
   };
 
-  const viewProps = state && graph && {
+  const viewProps = state && graph && !offMap && {
     center: state.center, graph, scheme, focusCenter,
     onRecenter: recenter, onToggle: toggle, onDetails: openDetails, onMore: openPager,
   };
@@ -180,6 +198,7 @@ export default function RijalExplorer({ dir }: { dir: Dir }) {
           <h3>{t("start.dataset")}</h3>
           <p><bdi>{dataset.title}</bdi> · {t("start.version", { version: dataset.version })}</p>
           <p>{t(meta.data.linkMeasure ? "start.countsBooks" : "start.counts", counts)}</p>
+          {counts.offMap ? <p>{t("start.offMap", { count: counts.offMap })}</p> : null}
           {sources.length > 0 && <h3>{t("start.sources")}</h3>}
           <ul>
             {sources.map((s) => (
@@ -207,6 +226,7 @@ export default function RijalExplorer({ dir }: { dir: Dir }) {
             autoFocus
             label={t("path.searchLabel", { name: state.center.display })}
             exclude={state.center.id}
+            onMapOnly
             onSelect={(card) => {
               setConnecting(null);
               writeUrl({ with: card.id }, "push");
@@ -218,7 +238,7 @@ export default function RijalExplorer({ dir }: { dir: Dir }) {
         </section>
       )}
 
-      {state && withId && withId !== centerId && (
+      {state && !offMap && withId && withId !== centerId && (
         <section className="rj-path" aria-live="polite" aria-label={t("path.section")} ref={pathRef} tabIndex={-1}>
           <header>
             {path.data && <h2>{t("path.title", { from: path.data.from.display, to: path.data.to.display })}</h2>}
@@ -228,6 +248,28 @@ export default function RijalExplorer({ dir }: { dir: Dir }) {
             : path.error ? <p>{path.error instanceof RijalError && path.error.status === 404 ? t("notInData") : t("loadFailed")}</p>
             : <p>{t("loading")}</p>}
         </section>
+      )}
+
+      {state && offMap && (
+        <NarratorRecord
+          center={state.center}
+          branches={state.expansions.filter((e) => e.parentId === state.center.id)}
+          paged={panel?.kind === "pager" ? panel.side : null}
+          busy={ego.loading}
+          focusCenter={focusCenter}
+          panelRef={panelRef}
+          onRecenter={recenter}
+          onMore={(side) => openPager(state.center.id, side)}
+          onClose={closePanel}
+        >
+          {details.data ? (
+            <NarratorDetails data={details.data} meta={meta.data} nameless actions={<TravelLink id={state.center.id} />} />
+          ) : details.error ? (
+            <p role="alert">{t("loadFailed")} <button type="button" className="rj-chip" onClick={details.retry}>{t("retry")}</button></p>
+          ) : (
+            <p role="status">{t("loading")}</p>
+          )}
+        </NarratorRecord>
       )}
 
       {viewProps && panel && (
@@ -300,7 +342,7 @@ export default function RijalExplorer({ dir }: { dir: Dir }) {
 
       <p className="rj-sr" aria-live="polite">
         {state && centerId === state.center.id
-          ? t("view.recentred", {
+          ? t(offMap ? "record.opened" : "view.recentred", {
               name: state.center.display,
               teachers: t("card.teachers", { count: state.center.teacherCount }),
               students: t("card.students", { count: state.center.studentCount }),
