@@ -12,6 +12,8 @@ of the checkers is known too.
 Files, .rijal-sources/derived/life/audit/: batches/, answers/, key.jsonl (never shown to a
 reader), flagged.jsonl (all that the checkers objected to, for a last look), final.jsonl
 (that last look, by hand: {id, k, final, why}).
+`--into NAME` uses another folder than audit/, for a later round; `--since m0743` draws only
+from lives read in that batch or after it.
 """
 
 from __future__ import annotations
@@ -117,6 +119,9 @@ def make(o: argparse.Namespace) -> None:
     rng = random.Random(o.seed)
     lives = sorted(rows(D / "map-lives.jsonl"), key=lambda r: r["person"])
     texts: dict[str, list[dict]] = {}
+    if o.since:
+        new = {r["id"] for f in (D / "life" / "batches").glob(o.since[0] + "*.jsonl") if f.stem >= o.since for r in rows(f)}
+        lives = [r for r in lives if new & set(r["from"])]
     for f in sorted((D / "life" / "batches").glob("*.jsonl")):
         for r in rows(f):
             texts.setdefault(r["id"], []).extend(r["texts"])
@@ -246,7 +251,10 @@ if __name__ == "__main__":
     p.add_argument("--controls", type=int, default=24)
     p.add_argument("--seed", type=int, default=2712)
     p.add_argument("--batch", type=int, default=90000)
+    p.add_argument("--into", default="audit")
+    p.add_argument("--since")
     o = p.parse_args()
+    A = D / "life" / o.into
     if o.do == "make":
         make(o)
     elif o.do == "check":

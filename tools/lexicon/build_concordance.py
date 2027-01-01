@@ -7,6 +7,9 @@ Rows      The headword is looked for in the cited verse: same spelling, then sam
           consonants, then same root. Where the word stands more than once, the
           fragment decides. A row whose citation does not hold its words takes the
           one verse that does, when only one does (`fixed`).
+          Where the page's heading does not name the root, the word spelt most like the
+          headword is taken (`near`). `seen_twice`: a second reader saw the same print, so
+          what is wrong there is the book's.
 Headwords The scan's vowel marks are not reliable, so a headword takes the vowels
           of the corpus words its rows point at (`vowels`: how many rows agree, of those that show them).
           The transcription stays in `printed`.
@@ -30,11 +33,12 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
+from difflib import SequenceMatcher
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from check_concordance_refs import skeleton, verdict  # noqa: E402
+from check_concordance_refs import fit, skeleton, verdict  # noqa: E402
 from corpus_ref import MORPHOLOGY, buckwalter_to_arabic, fold  # noqa: E402
 from ingest_fable_ocr import ROWS  # noqa: E402
 
@@ -116,6 +120,27 @@ def match(head: str, roots: set[str], ws: list[dict]) -> tuple[list[dict], str]:
     return [], ""
 
 
+def near_spelling(head: str, ws: list[dict], least: float) -> list[dict]:
+    """Last resort, for a heading whose root the page does not name: the word written most
+    like it, without article, alif and hamza, ة as ت. Only when one word is clearly ahead."""
+    def norm(text: str) -> str:
+        text = re.sub("ىٰ(?=.)", "ا", text).replace("ة", "ت")
+        return re.sub("[ىئٱ]", lambda m: "ي" if m[0] == "ى" else "", loose(re.sub("^[اٱ]ل", "", bare(text))))
+    heads = [norm(h) for h in re.split("[،/.]", head) if len(norm(h)) > 1]
+    score = sorted(((max(SequenceMatcher(None, h, norm(p)).ratio() for h in heads for p in parts(w) if norm(p)), -w["w"], w)
+                    for w in ws if heads and any(norm(p) for p in parts(w))), key=lambda t: t[:2], reverse=True)
+    if not score or score[0][0] < least:
+        return []
+    others = [x for x in score[1:] if bare(x[2]["noart"]) != bare(score[0][2]["noart"])]
+    return [score[0][2]] if not others or score[0][0] - others[0][0] >= 0.1 else []
+
+
+def second_look() -> dict[tuple[int, int], dict]:
+    """What a fresh reader saw on the scan (second_look_concordance.py); may not be there."""
+    f = OUT / "concordance-look" / "second-look.jsonl"
+    return {(r["page"], r["i"]): r for r in map(json.loads, f.open(encoding="utf-8")) if not r["control"]} if f.exists() else {}
+
+
 def plain(form: str) -> str:
     """A word as it stands alone: without the doubling a word before it causes."""
     form = re.sub("^([ء-ي])ّ", r"\1", form)
@@ -154,6 +179,7 @@ def main() -> None:
     rows, how_n, taken = [], Counter(), defaultdict(Counter)
     marks: dict[tuple[int, int], Counter] = defaultdict(Counter)
     group, last = 0, None
+    seen = second_look()
     for line in ROWS.open(encoding="utf-8"):
         r = json.loads(line)
         if r.get("head") or (r["root"], r["headword"]) != last:
@@ -161,7 +187,11 @@ def main() -> None:
                 group += 1
             last = (r["root"], r["headword"])
         v, fits = verdict(r)
-        fixed = False
+        fixed, look = False, seen.get((r["page"], r["i"]))
+        if look and v != "right" and not look["same_ref"] and look["second"][3].startswith(("=", r["surah"][:3])):
+            again = {**r, "ayah": look["second"][1], "surah_no": look["second"][4]}  # misread the first time
+            if verdict(again)[0] == "right":
+                r, v, fits = again, "right", []
         try:
             key = (int(r["surah_no"]), int(r["ayah"]))
         except ValueError:
@@ -172,6 +202,16 @@ def main() -> None:
             key, fixed = tuple(fits[0]), True
         ws = corpus.get(key, [])
         hits, how = match(r["headword"] or "", {root_key(x) for x in re.split("[—–-]", r["root"] or "") if x.strip()}, ws)
+        if not hits and key:
+            # A row can quote two verses; the one beside counts where it holds the row's words.
+            held = {k: max(map(lambda s: fit(s, k), filter(None, map(skeleton, re.split("[.•۰٠]", r["fragment"])))), default=0)
+                    for k in ((key[0], key[1] + 1), (key[0], key[1] - 1))}
+            beside = [k for k in sorted(held, key=held.get, reverse=True) if held[k] >= 0.45]
+            for k, least in [(key, 0.95), *((k, 0.95) for k in beside), (key, 0.85)]:
+                hits = near_spelling(r["headword"] or "", corpus.get(k, []), least)
+                if hits:
+                    key, ws, how = k, corpus[k], "near"
+                    break
         w = nearest(hits, ws, r["fragment"], taken[(group, key)]) if hits else None
         if w:
             taken[(group, key)][w["w"]] += 1
@@ -179,7 +219,8 @@ def main() -> None:
         rows.append({"page": r["page"], "i": r["i"], "group": group, "root": r["root"], "printed": r["headword"],
                      "fragment": r["fragment"], "verse": list(key) if key in corpus else None, "word": w and w["w"],
                      "form": w and w["form"], "how": how or None, **({"fixed": True} if fixed else {}),
-                     **({"doubt": v} if v != "right" and not fixed else {}), "_w": w})
+                     **({"doubt": v} if v != "right" and not fixed else {}),
+                     **({"seen_twice": True} if look and look["same_ref"] else {}), "_w": w})
 
     heads = defaultdict(list)
     for r in rows:
