@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   // The two corpus lookups read this file from disk (lib/corpus/corpusServer.ts).
   outputFileTracingIncludes: {
     "/api/corpus/*": ["./public/data/corpus.*.json"],
+    // The invented test journeys (lib/rijal/access.ts). Without these a preview has the page but none of its data.
+    "/api/rijal/journey/*": ["./tests/fixtures/rijal/journeys/*.json"],
+    "/*/rijal/journey": ["./tests/fixtures/rijal/journeys/*.json"],
   },
   // Narrator data and book text without a settled licence sit here on some machines. A build must never carry it.
   outputFileTracingExcludes: {
