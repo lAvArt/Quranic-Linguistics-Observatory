@@ -295,13 +295,13 @@ function misr(p: Plan, phase: number) {
   p.soil = "#efe5d1"; p.tones = BUFF; p.homes = MISR; p.kinds = PALMS;
   p.river(nile);
   const late = phase === 3, fustat: Free = (x, z) => x > 0.1 && x < 0.62 - 0.1 * Math.sin(z * 5) && z > (phase >= 1 ? 0.24 : 0.12) && z < 0.93;
-  p.put("mosque", 0.29, 0.52, [0.2, 0.19, 0.2], 0.1, "#fffaf0");
-  p.quarters(all(fustat, clear(0.29, 0.52, 0.135), (x, z) => !late || (z > 0.34 && Math.hypot(x - 0.24, z - 0.5) < 0.3)), { size: 0.05, tall: late ? 0.95 : 1.35, green: late ? 0.16 : 0.04, loose: late ? 0.2 : 0.03, reach: 1 , at: [0.35, 0.5] });
+  p.put("mosque", 0.31, 0.52, [0.2, 0.19, 0.2], 0.1, "#fffaf0");
+  p.quarters(all(fustat, clear(0.31, 0.52, 0.14), (x, z) => !late || (z > 0.34 && Math.hypot(x - 0.24, z - 0.5) < 0.3)), { size: 0.05, tall: late ? 0.95 : 1.35, green: late ? 0.16 : 0.04, loose: late ? 0.2 : 0.03, reach: 1 , at: [0.35, 0.5] });
   if (phase >= 1) { p.put("mosque", 0.5, 0.13, [0.23, 0.17, 0.23], 0.45, "#f6dfc2"); p.quarters((x, z) => Math.hypot(x - 0.5, z - 0.13) > 0.16 && Math.hypot(x - 0.45, z - 0.13) < 0.27 && z > -0.02, { green: 0.12, loose: 0.12, reach: 0.5, at: [0.45, 0.1] }); }
   if (phase >= 2) {
     const ring = box(0.36, -0.62, 0.8, -0.1);
     p.wall(ring, { high: 0.068, every: 0.11, tower: 0.042, gates: [[0.55, -0.1], [0.55, -0.62], [0.68, -0.62], [0.36, -0.38], [0.8, -0.3]], tones: [late ? "#ffffff" : "#f6e6cb"] });
-    p.put("mosque", 0.67, -0.25, [0.15, 0.15, 0.15], 0.15, "#ffffff");
+    p.put("mosque", 0.67, -0.225, [0.15, 0.15, 0.15], 0.15, "#ffffff");
     if (late) p.quarters(all(inner(ring), clear(0.67, -0.25, 0.1)), { size: 0.044, tall: 1.2, streets: [Math.PI / 2, -Math.PI / 2], at: [0.55, -0.36], reach: 0.6, green: 0.02 });
     else {
       // At first a palace city: two great palaces and the open ground between them.
@@ -419,10 +419,11 @@ function aleppo(p: Plan, phase: number) {
 function jerusalem(p: Plan, phase: number) {
   p.soil = "#f4f0e6"; p.tones = LIME; p.homes = [["house4", 8], ["house1", 3], ["house6", 2]]; p.kinds = OLIVES;
   const walls: Spot[] = [[-0.5, -0.36], [-0.05, -0.46], [0.42, -0.42], [0.43, 0.36], [0.1, 0.4], [-0.12, 0.5], [-0.48, 0.42], [-0.56, 0.05]], hx = 0.26, hz = 0.06;
-  if (phase < 3) p.wall(walls, { high: 0.062, every: 0.15, tower: 0.042, gates: [[-0.53, -0.12], [-0.05, -0.46], [-0.12, 0.5], [0.42, -0.26]] });
+  if (phase < 4) p.wall(walls, { high: 0.062, every: 0.15, tower: 0.042, gates: [[-0.53, -0.12], [-0.05, -0.46], [-0.12, 0.5], [0.42, -0.26]] });
   else p.wall([walls[5], walls[6], walls[7]], { high: 0.022, every: 9, open: true });
   p.put("esplanade", hx, hz, [0.5, 0.5, 0.62]);
-  if (phase >= 1) p.put("rock", hx - 0.01, hz - 0.037, [0.115, 0.15, 0.115], Math.PI / 8, "#ffffff", 0.018);
+  // The gilded dome fell in 407; the next writer to see it, in 438, tells of lead.
+  if (phase >= 1) p.put(phase >= 3 ? "rock-lead" : "rock", hx - 0.01, hz - 0.037, [0.115, 0.15, 0.115], Math.PI / 8, "#ffffff", 0.018);
   if (phase >= 2) p.put("aqsa", hx - 0.02, hz + 0.255, [0.13, 0.13, 0.12], 0, "#ffffff");
   p.quarters(all(inner(walls), beyond(hx, hz, 0.36, 0.67)), { size: 0.046, streets: [-1.57, 0.05, 1.7], at: [-0.2, 0], green: 0.01, loose: 0.03 });
   p.trees(230, (x, z) => Math.hypot(x, z) > 0.64, 1.05, 0.052, OLIVES, 0.1);
@@ -466,7 +467,7 @@ function mosul(p: Plan, phase: number) {
   // The bank is the string of the bow.
   const bow: Spot[] = [[0.2, 0.62], [0.05, 0.86], [-0.24, 0.92], [-0.54, 0.8], [-0.74, 0.52], [-0.78, 0.16], [-0.66, -0.12], [-0.52, -0.28]], bank: Spot[] = [[-0.44, -0.21], [-0.26, -0.06], [-0.1, 0.09], [0.02, 0.24], [0.13, 0.45]], ring = [...bow, ...bank];
   p.wall(phase === 2 ? ring : bow, { high: 0.062, every: 0.11, open: phase !== 2, gates: [[-0.24, 0.92], [-0.66, 0.65], [-0.77, 0.25]], tones: ["#f8f4ea"] });
-  p.put("tell", -0.04, 0.31, [0.3, 0.13, 0.26], -0.8); if (phase) p.put("mosque", -0.04, 0.31, [0.17, 0.16, 0.15], -0.8, "#ffffff", 0.036);
+  p.put("tell", -0.04, 0.31, [0.3, 0.13, 0.26], -0.8); if (phase) p.put("mosque", -0.07, 0.34, [0.16, 0.16, 0.14], -0.8, "#ffffff", 0.036);
   p.wall(box(-0.58, -0.12, -0.4, 0.05), { high: phase === 2 ? 0.1 : 0.07, every: 0.085, tower: 0.046, gates: [[-0.4, -0.03]], tones: ["#f3eee2"] });
   if (phase === 2) { p.put("mosque", -0.36, 0.42, [0.19, 0.17, 0.17], -0.2, "#ffffff"); p.put("minaretr", -0.47, 0.32, [0.27, 0.23, 0.27]); }
   p.quarters(all(inner(ring), clear(-0.04, 0.31, 0.19), beyond(-0.49, -0.035, 0.24, 0.23), (x, z) => phase !== 2 || (Math.hypot(x + 0.36, z - 0.42) > 0.14 && Math.hypot(x + 0.47, z - 0.32) > 0.05)), { size: 0.046, at: [-0.3, 0.35], streets: [1.5, 2.6, 3.6], green: 0.03 });
@@ -480,7 +481,7 @@ function harran(p: Plan, phase: number) {
   if (!phase) { p.quarters((x, z) => Math.hypot(x, z - 0.02) > 0.24 && Math.hypot(x, z) < p.edge(Math.atan2(z, x), 0.44, 0.15), { green: 0.02 }); return; }
   const ring = p.ring(0, 0, 0.7, 0.52, 0.02, 32);
   p.wall(ring, { high: 0.066, every: 0.11, tower: 0.044, gates: [ring[0], ring[5], ring[11], ring[16], ring[21], ring[27]], tones: ["#fbf3e2"] });
-  p.put("towered", 0.16, -0.28, [0.26, 0.42, 0.26], 0, "#ffffff"); p.put("minaret4", 0.16, -0.39, [0.23, 0.24, 0.23], 0, "#fff6e6");
+  p.put("mosque", 0.16, -0.28, [0.26, 0.2, 0.2], Math.PI, "#ffffff"); p.put("minaret4", 0.16, -0.39, [0.23, 0.24, 0.23], 0, "#fff6e6");
   p.wall(box(0.42, 0.14, 0.62, 0.32), { high: 0.11, every: 0.09, tower: 0.055, gates: [[0.42, 0.24]], tones: ["#fbf3e2"] }); p.put("hall", 0.52, 0.23, [0.12, 0.2, 0.12], 0.1, "#fbf3e2");
   p.quarters(all(inner(ring), clear(0, 0.02, 0.24), beyond(0.16, -0.28, 0.32, 0.27), beyond(0.52, 0.23, 0.26, 0.24)), { size: 0.048, streets: [0, 1.2, 2.4, 3.3, 4.4], green: 0, tall: 0.85, loose: 0.08 });
   p.gardens(16, 0.8, 1.05, 0.05, OLIVES);
@@ -493,7 +494,7 @@ function wasit(p: Plan, phase: number) {
   const east: Free = (x, z) => x > lineX(river, z) + 0.07 && Math.hypot(x + 0.42, z + 0.02) < p.edge(Math.atan2(z, x + 0.42), 0.52, 0.12), west: Free = (x, z) => x < lineX(river, z) - 0.07 && Math.hypot(x + 0.66, z) < p.edge(Math.atan2(z, x + 0.66), 0.42, 0.1);
   if (phase === 0) p.quarters((x, z) => east(x, z) && Math.hypot(x + 0.35, z) < 0.24, { green: 0.15 });
   else {
-    p.put("palace", -0.83, 0.04, [0.15, 0.17, 0.15], 0.1, "#fbf3e4"); p.put("mosque", -0.83, -0.15, [0.17, 0.16, 0.17], 0.1, "#fbf3e4");
+    p.put("palace", -0.83, 0.04, [0.15, 0.17, 0.15], 0.1, "#fbf3e4"); p.put("mosque", -0.85, -0.17, [0.17, 0.16, 0.17], 0.1, "#fbf3e4");
     p.quarters(all(west, clear(-0.83, 0.04, 0.115), clear(-0.83, -0.15, 0.125)), { green: 0.04, at: [-0.7, 0] });
     if (phase === 1) { p.put("mosque", -0.27, -0.03, [0.2, 0.18, 0.2], 0.1, "#fbf3e4"); p.quarters(all(east, clear(-0.27, -0.03, 0.145)), { green: 0.05, at: [-0.4, 0] }); p.bridge([-0.7, 0.02], [-0.44, -0.04], "boats"); }
     else p.quarters(all(east, (x, z) => Math.sin(x * 14) * Math.sin(z * 12) > 0.45), { green: 0.5, at: [-0.4, 0] });
@@ -528,7 +529,7 @@ function rayy(p: Plan, phase: number) {
   p.wall(p.ring(0.02, -0.55, 0.165, 0.11, 0.02, 14), { high: 0.06, every: 0.075, tower: 0.044, y: 0.122, tones: ["#efdcbf"] }); p.put("hall", 0.02, -0.55, [0.12, 0.13, 0.09], 0, "#f5e6cd", 0.122);
   const inside: Spot[] = [[-0.28, -0.34], [0.3, -0.34], [0.34, 0.06], [-0.3, 0.08]], outer = p.ring(0.02, 0.18, 0.72, 0.52, 0.06);
   p.stream([[-0.75, -0.95], [-0.62, -0.5], [-0.52, 0], [-0.42, 0.4], [-0.45, 0.95]], 0.02); p.stream([[0.7, -0.95], [0.56, -0.5], [0.5, 0], [0.44, 0.45], [0.5, 1]], 0.02);
-  if (phase) { p.stream([[-0.34, -0.36], [-0.37, 0.13], [0.0, 0.14], [0.4, 0.12], [0.37, -0.36]], 0.014, false); p.put("mosque", 0.02, -0.18, [0.23, 0.19, 0.21], 0, "#f8ead3"); }
+  if (phase) { p.stream([[-0.34, -0.36], [-0.37, 0.13], [0.0, 0.14], [0.4, 0.12], [0.37, -0.36]], 0.014, false); p.put("mosque", 0.02, -0.165, [0.22, 0.19, 0.2], 0, "#f8ead3"); }
   p.wall(inside, { high: 0.06, every: 0.11, gates: [[0.02, 0.07], [-0.29, -0.13], [0.32, -0.14]], tones: ["#efdcbf"] });
   p.quarters(all(inner(inside), phase ? beyond(0.02, -0.18, 0.29, 0.27) : clear(0, 0, 0)), { size: 0.046, green: 0.02, streets: [1.57], at: [0.02, -0.14] });
   p.quarters(all((x, z) => within(outer, x, z) && z > -0.36, (x, z) => !within(box(-0.37, -0.5, 0.41, 0.14), x, z)), { streets: [0.2, 1.2, 1.9, 2.9], green: 0.12, at: [0.02, 0.1] });
@@ -566,7 +567,7 @@ function marw(p: Plan, phase: number) {
   if (late) {
     p.wall(west, { high: 0.072, every: 0.1, tower: 0.044, gates: [[-0.38, -0.4], [-0.38, 0.4], [-0.72, 0], [-0.04, 0.06]], tones: ["#f6e4c3"] });
     if (phase >= 3) p.put("tomb", -0.27, 0, [0.15, 0.19, 0.15], 0, "#ffffff");
-    p.put("mosque", -0.27, phase >= 3 ? 0.16 : 0.04, [0.2, 0.18, 0.18], Math.PI, gone ? "#ecdcc0" : "#f9ebd2");
+    p.put("mosque", -0.27, phase >= 3 ? 0.205 : 0.04, [0.2, 0.18, 0.18], Math.PI, gone ? "#ecdcc0" : "#f9ebd2");
     const mid = phase >= 3 ? 0.09 : 0.04;
     p.quarters(all(inner(west), beyond(-0.27, mid, 0.25, phase >= 3 ? 0.36 : 0.24), (x, z) => !gone || Math.sin(x * 12) * Math.sin(z * 10) > 0.5), { straight: true, streets: [0, Math.PI / 2, Math.PI, -Math.PI / 2], at: [-0.42, 0], green: 0.05, loose: gone ? 0.4 : 0.03 });
   }
@@ -663,7 +664,7 @@ function alexandria(p: Plan, phase: number) {
   const ring: Spot[] = [at(-0.62, 0.1), at(0.5, 0.1), at(0.5, 0.44), at(-0.62, 0.46)];
   p.wall(ring, { high: 0.055, every: 0.12, gates: [at(0.5, 0.27), at(-0.62, 0.28), at(-0.05, 0.45), at(-0.05, 0.1)] });
   p.quarters(all(inner(ring), (x, z) => { const [u, v] = back(x, z); return Math.abs(v - 0.27) > 0.026 && Math.hypot(u + 0.2, v - 0.19) > 0.11 && Math.hypot(u - 0.22, v - 0.37) > 0.09; }), { straight: true, turn: way, at: at(0, 0.27), size: 0.046, green: 0.02 });
-  p.put("mosque", ...at(-0.2, 0.19), [0.15, 0.15, 0.13], way, "#ffffff"); p.put("mosque", ...at(0.22, 0.37), [0.12, 0.14, 0.12], way, "#ffffff");
+  p.put("mosque", ...at(-0.2, 0.19), [0.135, 0.15, 0.12], way, "#ffffff"); p.put("mosque", ...at(0.22, 0.37), [0.11, 0.14, 0.11], way, "#ffffff");
   // The island, the way out to it, and the lighthouse at its end.
   p.put("tellstone", ...at(-0.07, -0.275), [0.66, 0.045, 0.13], way, "#ece6d6"); p.put("tellstone", ...at(-0.24, -0.255), [0.2, 0.045, 0.15], way + 0.4, "#ece6d6");
   for (let i = 0; i < 6; i++) p.put("wallbridge", ...at(-0.1, 0.05 - i * 0.047), [0.05, 0.03, 0.07], way + Math.PI / 2);
@@ -675,10 +676,10 @@ function alexandria(p: Plan, phase: number) {
 
 function kairouan(p: Plan, phase: number) {
   p.soil = "#f3ead6"; p.tones = LIME; p.homes = [["house1", 5], ["house6", 5], ["house3", 4], ["house4", 2]]; p.kinds = OLIVES;
-  const ring = p.ring(-0.02, 0.1, 0.5, 0.58, 0.05), mx = 0.2, mz = -0.2;
+  const ring = p.ring(-0.02, 0.1, 0.5, 0.58, 0.05), mx = 0.15, mz = -0.13;
   p.wall(ring, { high: 0.055, every: 0.12, gates: [2, 8, 15, 20].map((i) => ring[i]), tones: ["#f8ecd4"] });
   if (phase) { p.put("mosque", mx, mz, [0.23, 0.23, 0.36], 0.2, "#fff8ec"); p.put("minaret3", mx - 0.035, mz - 0.19, [0.24, 0.27, 0.24], 0.2, "#fff4e0"); } else p.put("enclosure", mx, mz, [0.2, 0.17, 0.24], 0.2, "#f3e2c4");
-  p.quarters(all(inner(ring), beyond(mx, mz - 0.01, 0.3, 0.46, 0.2)), { at: [-0.02, 0.1], streets: [0.5, 1.8, 3.3, 4.6], green: 0.01 });
+  p.quarters(all(inner(ring), beyond(mx, mz - 0.01, 0.3, 0.46, 1.2)), { at: [-0.02, 0.1], streets: [0.5, 1.8, 3.3, 4.6], green: 0.01 });
   if (phase === 2) for (const [x, z, r] of [[-0.3, -0.74, 0.115], [-0.13, -0.86, 0.04]]) p.stream([[x, z]], r, false);
   p.trees(140, (x, z) => Math.hypot(x, z - 0.1) > 0.68 && (phase < 2 || Math.hypot(x + 0.28, z + 0.76) > 0.2), 1.05, 0.05, OLIVES, 0);
 }
@@ -828,7 +829,7 @@ export const CITIES: Record<string, { from: number[]; plan: (p: Plan, phase: num
   FUSTAT_312E300N_S: { from: [1, 265, 358, 572], plan: misr }, QAHIRA_312E300N_S: { from: [1, 265, 358, 572], plan: misr }, "region:مصر": { from: [1, 265, 358, 572], plan: misr },
   MAKKA_398E213N_S: { from: [1, 26, 169], plan: makka }, MADINA_396E244N_S: { from: [1, 29, 91, 678], plan: madina },
   BASRA_477E304N_S: { from: [17], plan: basra }, KUFA_443E320N_S: { from: [17, 580], plan: kufa }, NAYSABUR_587E361N_S: { from: [1, 287], plan: nishapur }, ISBAHAN_516E326N_S: { from: [1, 372, 481], plan: isfahan },
-  HALAB_371E361N_S: { from: [1, 487, 610], plan: aleppo }, BAYTMAQDIS_352E317N_S: { from: [1, 72, 96, 616], plan: jerusalem }, HIMS_367E347N_S: { from: [1], plan: homs }, HAMA_367E351N_S: { from: [1], plan: hama },
+  HALAB_371E361N_S: { from: [1, 487, 610], plan: aleppo }, BAYTMAQDIS_352E317N_S: { from: [1, 72, 96, 407, 616], plan: jerusalem }, HIMS_367E347N_S: { from: [1], plan: homs }, HAMA_367E351N_S: { from: [1], plan: hama },
   MAWSIL_431E363N_S: { from: [1, 132, 568], plan: mosul }, HARRAN_390E368N_S: { from: [1, 132], plan: harran }, WASIT_463E321N_S: { from: [1, 84, 650], plan: wasit }, SAMARRA_438E342N_S: { from: [1, 221, 237, 279], plan: samarra },
   RAYY_515E356N_S: { from: [1, 158], plan: rayy }, HAMADHAN_485E347N_S: { from: [1], plan: hamadan }, MARW_621E376N_S: { from: [1, 132, 485, 552, 617], plan: marw }, HARA_621E343N_S: { from: [1], plan: herat }, BALKH_668E367N_S: { from: [1, 550], plan: balkh },
   BUKHARA_644E398N_S: { from: [1, 521], plan: bukhara }, SAMARQAND_670E396N_S: { from: [1, 617, 771], plan: samarkand }, JURJAN_549E373N_R: { from: [1], plan: jurjan },
@@ -839,8 +840,52 @@ export const CITIES: Record<string, { from: number[]; plan: (p: Plan, phase: num
 /** Which form a city has in a year: a town drawn for one is right for every year of it. */
 export const phaseOf = (place: string, year: number) => Math.max(0, (CITIES[place]?.from.filter((from) => from <= year).length ?? 1) - 1);
 
+/** Mosques whose direction was settled by what is told of them, or that stand to the south as asked for: the plan's own turn is right. */
+const SETTLED = /^(MAKKA|MADINA|ISHBILIYYA|FAS_|x:مراكش)/;
+/** The way to Makka from the middle of a province, for places whose own is not known. In degrees from the north, to the east. */
+const FROM: Record<Family, number> = { sham: 165, iraq: 205, khurasan: 235, misr: 136, gharb: 100, yaman: 330 };
+/** The way to Makka from a place, by the shortest line over the globe, in radians from the north, to the east. */
+export function wayToMakka(place: string, family: Family = "khurasan"): number {
+  const RAD = Math.PI / 180, at = /_(\d{3})([EW])(\d{3})([NS])(_|$)/.exec(place === "region:مصر" ? "FUSTAT_312E300N_S" : place);
+  if (!at) return FROM[family] * RAD;
+  const lat = (Number(at[3]) / 10) * (at[4] === "S" ? -1 : 1) * RAD, east = (39.826 - (Number(at[1]) / 10) * (at[2] === "W" ? -1 : 1)) * RAD, makka = 21.4225 * RAD;
+  return Math.atan2(Math.sin(east), Math.cos(lat) * Math.tan(makka) - Math.sin(lat) * Math.cos(east));
+}
+
+/** Where the hall of prayer is in each piece, as a bearing while the piece is not turned. An enclosure has none: its gate is away from Makka. */
+const HALL: Record<string, number> = { mosque: 0, towered: Math.PI / 2, porches: Math.PI, enclosure: -Math.PI / 2 };
+/** Of a piece beside a mosque, the part of its box that must be free of houses, to each side. */
+const BESIDE: Record<string, [number, number]> = { hall: [0.48, 0.33], spiral: [0.34, 0.34] };
+/** Turns the mosques of a town towards Makka, and with them their towers, and the governor's house where it stood against the hall (Basra, Kufa).
+ *  Those whose direction is settled keep to the south. Houses and trees that would then stand in them are taken away. */
+function faceMakka(p: Plan, place: string, way: number) {
+  const spot = new THREE.Vector3(), quat = new THREE.Quaternion(), size = new THREE.Vector3(), turn = new THREE.Euler(), settled = SETTLED.test(place), gone = new Set<Plan["parts"][number]>();
+  const vacate = (at: THREE.Matrix4, fw: number, fd: number, trees: boolean) => {
+    at.decompose(spot, quat, size); turn.setFromQuaternion(quat, "YXZ");
+    const { x, z } = spot, w = size.x * fw + 0.03, d = size.z * fd + 0.03, c = Math.cos(turn.y), s = Math.sin(turn.y), on = (px: number, pz: number) => Math.abs((px - x) * c - (pz - z) * s) < w && Math.abs((px - x) * s + (pz - z) * c) < d;
+    for (const one of p.parts) if ((trees ? /^(house|tree|palm|porch$)/ : /^house/).test(one.piece) && on(one.at.elements[12], one.at.elements[14])) gone.add(one);
+  };
+  for (const part of p.parts) {
+    const own = HALL[part.piece];
+    if (own === undefined || (part.piece === "enclosure" && !/^QAYRAWAN/.test(place))) continue;
+    part.at.decompose(spot, quat, size); turn.setFromQuaternion(quat, "YXZ");
+    // The plans were drawn with the hall to the south. The common mosque has it at the other end of the piece, so some of them stand the wrong way round.
+    const { x, z } = spot, w = size.x, d = size.z, was = part.piece === "mosque" && Math.cos(turn.y) > 0 ? turn.y + Math.PI : turn.y, now = settled ? was : own - way, by = now - was, c = Math.cos(by), s = Math.sin(by);
+    part.at.compose(spot, quat.setFromAxisAngle(UP, now), size);
+    if (settled && was === turn.y) continue;
+    for (const one of p.parts) if (/^(minaret|spiral)/.test(one.piece) || (one.piece === "hall" && /^(BASRA|KUFA)/.test(place))) {
+      const e = one.at.elements; if (Math.abs(e[12] - x) > w * 0.8 || Math.abs(e[14] - z) > d * 0.8) continue;
+      one.at.premultiply(new THREE.Matrix4().makeRotationY(by).setPosition(x - x * c - z * s, 0, z + x * s - z * c));
+      vacate(one.at, ...(BESIDE[one.piece] ?? [0.14, 0.14]), false);
+    }
+    vacate(part.at, part.piece === "towered" ? 0.53 : 0.5, part.piece === "towered" || part.piece === "enclosure" ? 0.35 : 0.5, true);
+  }
+  if (gone.size) p.parts.splice(0, p.parts.length, ...p.parts.filter((one) => !gone.has(one)));
+}
+
 export function planOf(hills: Hills | undefined, roll: () => number, place: string, year: number, size: "town" | "open" | "village", province: string): Plan {
   const p = new Plan(roll, place, hills), city = CITIES[place];
   if (city) city.plan(p, phaseOf(place, year)); else town(p, FAMILIES[province] ?? "khurasan", size);
+  faceMakka(p, place, wayToMakka(place, FAMILIES[province]));
   return p;
 }
