@@ -11,17 +11,17 @@ import { type Herd, type Item, packed, type Part } from "./shape";
  */
 
 /** Bushes of a metre, of two and of more than three metres. The first of each list are green, the last half dry. */
-const SMALL = ["dome1", "dome3", "low1", "dome1", "dome3", "low1", "dry1"], MIDDLE = ["dome2", "open1", "dome2", "open1", "dry2"], LARGE = ["open2", "open3"], LOW = ["low1", "dome3", "dry1", "scrub1", "scrub2"];
-const TREES = ["acacia", "olive", "orchard", "tamarisk", "palm"], REEDS = ["reed1", "reed2", "reed3"], GRASS = ["grass1", "grass2", "grass3"], LUMPS = ["rock1", "rock2", "rock3", "rock4", "stone1", "stone2", "stone3", "stone4", "log", "branch1", "branch2"];
+const SMALL = ["dome1", "dome3", "low1", "dome1", "brush1", "low1", "dry1"], MIDDLE = ["dome2", "pillow1", "dome2", "open1", "pillow1", "dry2"], LARGE = ["open2", "pillow2", "open3"], LOW = ["low1", "mat1", "dome3", "gold1", "scrub1", "mat1", "scrub2"];
+const TREES = ["acacia", "olive", "orchard", "tamarisk", "palm", "sidr"], REEDS = ["reed1", "reed2", "reed3"], GRASS = ["grass1", "grass2", "grass3", "straw1"], LUMPS = ["rock1", "rock2", "rock3", "rock4", "stone1", "stone2", "stone3", "stone4", "log", "branch1", "branch2"];
 /** Those that were grown from a trunk or a root, with twigs: scripts/rijal/real/grow.mjs. They share one picture. */
-const GROWN = /^(hero|dome|low|open|dry|olive|orchard|tamarisk|acacia)/;
+const GROWN = /^(hero|dome|low|open|dry|pillow|mat|brush|gold|straw|olive|orchard|tamarisk|acacia|sidr)/;
 /** How large each is at size 1, to its rim. */
-const WIDE: Record<string, number> = { dome1: 1.3, dome2: 2.2, dome3: 1.2, low1: 2, open1: 2.1, open2: 3.3, open3: 3.6, dry1: 1.4, dry2: 1.8, acacia: 7.6, olive: 5.2, orchard: 5.1, tamarisk: 4.9, hero: 6, reed1: 0.5, reed2: 0.5, reed3: 0.5, palm: 7, scrub1: 0.8, scrub2: 0.65, rock1: 1.6, rock2: 1.2, rock3: 1.6, rock4: 0.8, log: 1.8, branch1: 0.75, branch2: 0.75 };
+const WIDE: Record<string, number> = { dome1: 1.3, dome2: 2.2, dome3: 1.2, low1: 2, open1: 2.1, open2: 3.3, open3: 3.6, dry1: 1.4, dry2: 1.8, pillow1: 1.9, pillow2: 3, mat1: 2.8, brush1: 1.3, gold1: 1.2, straw1: 0.5, sidr: 5.4, acacia: 7.6, olive: 5.2, orchard: 5.1, tamarisk: 4.9, hero: 6, reed1: 0.5, reed2: 0.5, reed3: 0.5, palm: 7, scrub1: 0.8, scrub2: 0.65, rock1: 1.6, rock2: 1.2, rock3: 1.6, rock4: 0.8, log: 1.8, branch1: 0.75, branch2: 0.75 };
 const LEAVES: Record<string, string> = { scrub1: "scrub", scrub2: "scrub", grass1: "grass", grass2: "grass", grass3: "grass", reed1: "grass", reed2: "grass", reed3: "grass" };
 /** The colour the leaves of each lean to, and how much of their own they keep. */
-const TINT: Record<string, [number, number, number, number]> = { hero: [0.9, 0.94, 0.8, 0.85], palm: [0.82, 0.86, 0.74, 0.8], scrub: [1.15, 1.04, 0.66, 0.45], grass: [1, 1, 1, 1], reed: [0.36, 0.52, 0.28, 1], dry: [1.08, 1, 0.86, 1] };
+const TINT: Record<string, [number, number, number, number]> = { hero: [0.9, 0.94, 0.8, 0.85], palm: [0.82, 0.86, 0.74, 0.8], scrub: [1.15, 1.04, 0.66, 0.45], grass: [1, 1, 1, 1], reed: [0.36, 0.52, 0.28, 1], dry: [1.3, 1.06, 0.66, 1], gold: [1.7, 1.18, 0.5, 1], straw: [1.75, 1.3, 0.6, 1] };
 /** The greens of what was grown: fresh, grey, yellow, deep, and burnt by the sun. */
-const GREENS: [number, number, number, number][] = [[0.98, 1.0, 0.84, 0.85], [1.12, 1.08, 1.05, 0.6], [1.3, 1.14, 0.72, 0.85], [0.78, 0.86, 0.76, 0.85], [1.36, 1.1, 0.8, 0.75]];
+const GREENS: [number, number, number, number][] = [[0.94, 1.04, 0.84, 0.9], [1.08, 1.06, 1.1, 0.55], [1.18, 1.12, 0.78, 0.85], [0.74, 0.85, 0.8, 0.9], [1.2, 1.04, 0.86, 0.7]];
 const leafOf = (kind: string) => (GROWN.test(kind) ? "twigs" : LEAVES[kind] ?? kind), wideOf = (kind: string) => WIDE[kind] ?? 0.3;
 
 export interface Stage { x: number; z: number; way: number }

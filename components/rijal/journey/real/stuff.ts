@@ -238,10 +238,10 @@ export function leafStuff(light: Light, map: THREE.Texture | null, above: Above,
     const across: N = attribute("across", "vec3"), side = normalize(at.turned(varying(across))), up = normalize(at.turned(varying(vec3(feel.z, float(1).sub(feel.z.mul(feel.z)).sub(feel.w.mul(feel.w)).max(0).sqrt(), feel.w)))), face = side.cross(up), t: N = texture(tilts).rgb.sub(0.5).mul(2);
     way = normalize(out3.mul(0.95).add(side.mul(t.x).add(up.mul(t.y)).mul(1.15)).add(face.mul(t.z).mul(dot(face, out3).sign()).mul(0.3))).toVar();
   }
-  const leaf: N = map ? texture(map).bias(tilts ? -1.6 : -0.9).toVar() : vec4(mix(vec3(0.44, 0.33, 0.17), vec3(0.62, 0.5, 0.29), luck), 1), spread: N = tsl.uv().mul(map ? (map.image as { width: number }).width : 1), small: N = max(dot(dFdx(spread), dFdx(spread)), dot(dFdy(spread), dFdy(spread))).log2().mul(0.5).clamp(0, 5);
+  const leaf: N = map ? texture(map).bias(tilts ? -1.6 : -0.9).toVar() : vec4(mix(vec3(0.44, 0.33, 0.17), vec3(0.62, 0.5, 0.29), luck), 1), spread: N = tsl.uv().mul(map ? vec2((map.image as { width: number }).width, (map.image as { height: number }).height) : 1), small: N = max(dot(dFdx(spread), dFdx(spread)), dot(dFdy(spread), dFdy(spread))).log2().mul(0.5).clamp(0, 5);
   stuff.positionNode = at.position;
   stuff.colorNode = Fn(() => {
-    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.085).clamp(0.22, 1.9).mul(vec3(0.84, 0.69, 0.7)) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
+    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.085).clamp(0.22, 1.9).mul(vec3(0.66, 0.62, 1)) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
     const out = own.mul(at.tint.rgb).mul(vec3(hue.add(1), hue.mul(0.4).add(1), hue.negate().mul(0.5).add(1))).mul(tilts ? shade.mul(shade).mul(0.75).add(0.25) : shade.mul(0.55).add(0.45));
     // Small pictures of leaves lose their edges to the gaps: the smaller the picture is on the screen, the more of the edge is kept.
     return vec4(out, map ? leaf.a.mul(small.mul(tilts ? 0.05 : 0.2).add(1)) : 1);
@@ -260,7 +260,9 @@ export function solidStuff(light: Light, map: THREE.Texture, normals: THREE.Text
   stuff.positionNode = at.position;
   const own = at.own, a = abs(varying(normalGeometry)), uv: N = by === "uv" ? tsl.uv() : select(a.x.greaterThan(a.z), own.zy, own.xy).div(vec2(span, span * 1.6));
   const up = way.y.saturate(), soil: N = light.soil, dust = by === "uv" ? smoothstep(0.35, 0, positionWorld.y.sub(at.foot)).mul(0.6).add(pow(up, 3).mul(0.28)) : smoothstep(0.3, 0, positionWorld.y.sub(at.foot)).mul(0.5);
-  stuff.colorNode = vec4(mix(vec3(...base).mul(softer(texture(map, uv).rgb.div(vec3(...mean)))).mul(at.tint.rgb), soil.mul(0.9), dust), 1);
+  // The sun bleaches bark until it is as pale as the sand behind it; from afar a trunk is told by its dark side, so there it is darker, and no dust hides its foot.
+  const off: N = by === "place" ? smoothstep(30, 130, positionWorld.sub(cameraPosition).length()) : float(0), dark = by === "place" ? off.mul(-0.24).add(0.7) : float(1);
+  stuff.colorNode = vec4(mix(vec3(...base).mul(dark).mul(softer(texture(map, uv).rgb.div(vec3(...mean)))).mul(at.tint.rgb), soil.mul(0.9), dust.mul(off.mul(-0.8).add(1))), 1);
   if (by === "place") { const t = texture(normals, uv).rg.sub(0.5).mul(1.6); stuff.normalNode = worldNormal(normalize(way.add(vec3(t.x, t.y.mul(0.5), t.x.negate())))).normalize(); }
   else {
     const t = texture(normals).rg.sub(0.5).mul(2), n = normalize(at.turned(varying(normalGeometry)));
