@@ -6,6 +6,7 @@ import {
   chooseView,
   corpusReady,
   expectParams,
+  openOptions,
   param,
   skipWelcome,
 } from "./shell-helpers";
@@ -40,6 +41,7 @@ async function openDrawerTab(page: Page, tab: "explain" | "inspect" | "index") {
 }
 
 async function showAdvancedControls(page: Page) {
+  await openOptions(page);
   await page.getByTestId("display-settings-trigger").click();
   await page.getByTestId("display-experience-toggle").click();
   await expect(page.getByTestId("display-experience-toggle")).toHaveAttribute("aria-checked", "true");
@@ -145,6 +147,7 @@ test.describe("app shell smoke", () => {
     await page.goto(OBSERVATORY);
     await corpusReady(page);
     await chooseView(page, "root-network");
+    await openOptions(page);
     await expect(page.getByTestId("root-network-root-limit-control")).toBeVisible({ timeout: 60000 });
   });
 
@@ -152,6 +155,7 @@ test.describe("app shell smoke", () => {
     test.setTimeout(90000);
     await selectPraise(page);
     await chooseView(page, "collocation-network");
+    await openOptions(page);
 
     await expect(page.getByTestId("collocation-target-control")).toBeVisible({ timeout: 60000 });
     await expect(page.getByTestId("collocation-target-input")).not.toHaveValue("");
@@ -179,6 +183,7 @@ test.describe("app shell smoke", () => {
     // and ate the click; their keys reached its ring keys, which ate spaces.
     const chosen = page.locator(".cr-chosen .cr-root");
     await expect(chosen).toHaveText(["خلق", "سمو", "ارض"], { timeout: 60000 });
+    await openOptions(page);
 
     await page.getByRole("button", { name: "Remove خلق" }).click();
     await expect(chosen).toHaveText(["سمو", "ارض"]);
@@ -200,27 +205,14 @@ test.describe("app shell smoke", () => {
     await expect(page.locator(".cr-drawer-head")).toBeVisible();
   });
 
-  test("arc flow hides grouping controls for beginners and reveals them for advanced users", async ({ page }) => {
-    test.setTimeout(90000);
-    // Not in the picker, but its links must keep working.
-    await page.goto("/en?viz=arc-flow&surah=1");
-
-    await expect(page.getByTestId("arc-flow-control-card")).toBeVisible({ timeout: 60000 });
-    await expect(page.getByTestId("arc-flow-group-controls")).toHaveCount(0);
-    await expect(page.getByTestId("arc-flow-root-search")).toHaveCount(0);
-
-    await showAdvancedControls(page);
-    await expect(page.getByTestId("arc-flow-group-controls")).toBeVisible({ timeout: 60000 });
-    await expect(page.getByTestId("arc-flow-root-search")).toBeVisible({ timeout: 60000 });
-  });
-
   test("sankey flow hides root filtering for beginners and reveals it for advanced users", async ({ page }) => {
     test.setTimeout(90000);
     await page.goto(OBSERVATORY);
     await corpusReady(page);
     await chooseView(page, "sankey-flow");
+    await openOptions(page);
 
-    await expect(page.getByTestId("sankey-control-card")).toBeVisible({ timeout: 60000 });
+    await expect(page.getByTestId("view-tools")).toBeVisible({ timeout: 60000 });
     await expect(page.getByTestId("sankey-root-filter")).toHaveCount(0);
 
     await showAdvancedControls(page);
@@ -232,6 +224,7 @@ test.describe("app shell smoke", () => {
     await selectPraise(page);
     const inspect = await openDrawerTab(page, "inspect");
 
+    await inspect.getByTestId("inspector-more-toggle").click();
     await inspect.getByRole("button", { name: en.MorphologyInspector.actions.trackRoot }).click();
     await expect.poll(() => savedRoots(page)).toContain(HAMD);
     await inspect.getByRole("button", { name: en.MorphologyInspector.actions.stopTracking }).click();
@@ -273,6 +266,9 @@ test.describe("app shell smoke", () => {
     await selectPraise(page);
     const view = param(page, "viz");
     const inspect = await openDrawerTab(page, "inspect");
+    // The list of surahs is folded until asked for.
+    await inspect.getByTestId("inspector-more-toggle").click();
+    await inspect.getByTestId("inspector-surahs-toggle").click();
     const sort = inspect.getByTestId("inspector-root-sort");
     await sort.selectOption("order");
     await expect(sort).toHaveValue("order");
@@ -308,7 +304,8 @@ test.describe("auth and study access", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const banner = page.getByTestId("study-guest-banner");
     await expect(banner).toContainText(study.guestBannerTitle);
-    await expect(metric(page, study.statsTotal)).toHaveText("0");
+    // Nothing to count yet, so no numbers are shown.
+    await expect(page.locator(".study-metric")).toHaveCount(0);
     await banner.getByRole("button", { name: /sign in/i }).click();
     await expect(page).toHaveURL(/\/en\/auth\/login$/, { timeout: 60_000 });
   });
@@ -338,8 +335,8 @@ test.describe("auth and study access", () => {
     await expect(metric(page, study.statsTotal)).toHaveText("2");
     await expect(metric(page, study.statsLearned)).toHaveText("1");
     await expect(page.locator(".study-root-pill")).toHaveCount(2);
-    const resume = page.locator(".study-panel-block").filter({ hasText: study.resumeExploration });
-    await expect(resume).toContainText("root-network");
+    const resume = page.locator(".study-panel-block").filter({ hasText: study.lastView });
+    await expect(resume).toContainText(en.VizCatalog["root-network"].name);
     await expect(resume).toContainText(HAMD);
   });
 
@@ -354,7 +351,7 @@ test.describe("auth and study access", () => {
 
     await page.goto("/en/study");
     await page.getByRole("button", { name: study.resumeInExplore }).click();
-    await expect(page).toHaveURL(/\/en\?viz=radial-sura/, { timeout: 60_000 });
+    await expect(page).toHaveURL(/\/en\?viz=root-network&surah=1&root=/, { timeout: 60_000 });
 
     await page.goto("/en/study");
     await studyTab(page, study.dataAndAccount).click();

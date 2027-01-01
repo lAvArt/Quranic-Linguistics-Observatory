@@ -22,7 +22,7 @@
  * blank, because the count is its decorative starfield, not one node of the
  * graph. Do not re-admit a mode on a mark count alone.
  *
- *   radial-sura, sankey-flow, arc-flow, concordance-rings -> in
+ *   radial-sura, sankey-flow, concordance-rings -> in
  *   dependency-tree       a list of words, not a picture: nothing to index
  *   collocation-network   was a blank starfield; it draws now that its embed
  *                         loads the whole corpus, but has no capture yet
@@ -70,12 +70,6 @@ export const VIZ_GALLERY: readonly VizGalleryEntry[] = [
         // The view draws one root; without one it lists roots to choose from.
         embedQuery: `root=${encodeURIComponent("علم")}`,
         liveQuery: `viz=sankey-flow&root=${encodeURIComponent("علم")}`,
-    },
-    {
-        mode: "arc-flow",
-        titleKey: "ArcFlow",
-        embedQuery: "surah=2",
-        liveQuery: "viz=arc-flow&surah=2",
     },
     {
         // Draws from its own offline file, not the corpus API, so it captures

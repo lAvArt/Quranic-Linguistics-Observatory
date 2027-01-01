@@ -12,6 +12,9 @@ export interface VizCatalogEntry {
   /** Offered in the picker. The rest keep their links, embeds and stored
    *  state, and appear as the current item while open. */
   listed: boolean;
+  /** The picture can be coloured by word type, frequency or root. Where it
+   *  cannot, the switch is not offered. */
+  colours: boolean;
 }
 
 /**
@@ -19,17 +22,24 @@ export interface VizCatalogEntry {
  * picker reads this list, and its wording is `VizCatalog.<mode>.name` / `.question`.
  */
 export const VIZ_CATALOG = [
-  { mode: "corpus-architecture", group: "quran", needs: "none", listed: true },
-  { mode: "surah-distribution", group: "quran", needs: "none", listed: true },
-  { mode: "radial-sura", group: "surah", needs: "surah", listed: true },
-  { mode: "dependency-tree", group: "surah", needs: "ayah", listed: true },
-  { mode: "root-network", group: "surah", needs: "surah", listed: true },
-  { mode: "sankey-flow", group: "root", needs: "root", listed: true },
-  { mode: "collocation-network", group: "root", needs: "root", listed: true },
-  { mode: "concordance-rings", group: "root", needs: "root", listed: true },
-  { mode: "arc-flow", group: "surah", needs: "surah", listed: false },
-  { mode: "knowledge-graph", group: "root", needs: "none", listed: false },
+  { mode: "corpus-architecture", group: "quran", needs: "none", listed: true, colours: true },
+  { mode: "surah-distribution", group: "quran", needs: "none", listed: true, colours: true },
+  { mode: "radial-sura", group: "surah", needs: "surah", listed: true, colours: true },
+  { mode: "dependency-tree", group: "surah", needs: "ayah", listed: true, colours: true },
+  { mode: "root-network", group: "surah", needs: "surah", listed: true, colours: true },
+  { mode: "sankey-flow", group: "root", needs: "root", listed: true, colours: true },
+  { mode: "collocation-network", group: "root", needs: "root", listed: true, colours: false },
+  { mode: "concordance-rings", group: "root", needs: "root", listed: true, colours: false },
+  { mode: "knowledge-graph", group: "root", needs: "none", listed: false, colours: false },
 ] as const satisfies readonly VizCatalogEntry[];
+
+/**
+ * Views that were taken out. A link or stored state that still names one
+ * opens the view that took its place, with the same surah and root.
+ */
+export const RETIRED_VIEWS: Readonly<Record<string, VisualizationMode>> = {
+  "arc-flow": "root-network",
+};
 
 export type CatalogVizMode = (typeof VIZ_CATALOG)[number]["mode"];
 

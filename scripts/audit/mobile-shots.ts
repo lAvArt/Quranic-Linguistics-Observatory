@@ -168,7 +168,6 @@ const scenes: Scene[] = [
   { name: "root-network", route: "/en?viz=root-network&surah=2" },
   { name: "collocation", route: `/en?viz=collocation-network&root=${encodeURIComponent("علم")}` },
   { name: "distribution", route: "/en?viz=surah-distribution" },
-  { name: "arc-flow", route: "/en?viz=arc-flow&surah=2" },
   { name: "sankey", route: "/en?viz=sankey-flow&surah=2" },
   { name: "dependency", route: "/en?viz=dependency-tree&surah=1" },
   { name: "architecture", route: "/en?viz=corpus-architecture" },

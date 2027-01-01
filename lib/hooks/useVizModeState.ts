@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { trackModeSwitched } from "@/lib/analytics/events";
-import { VIZ_CATALOG, vizCatalogEntry } from "@/lib/config/vizCatalog";
+import { RETIRED_VIEWS, VIZ_CATALOG, vizCatalogEntry } from "@/lib/config/vizCatalog";
 import type { ExperienceLevel } from "@/lib/schema/experience";
 import type { VisualizationMode } from "@/lib/schema/visualizationTypes";
 
@@ -15,6 +15,12 @@ export const ALL_VIZ_MODES: VisualizationMode[] = VIZ_CATALOG.map((entry) => ent
 
 export function isRenderableVizMode(value: unknown): value is VisualizationMode {
   return ALL_VIZ_MODES.includes(value as VisualizationMode);
+}
+
+/** The view a link or stored state names: itself, the view that replaced it, or none. */
+export function renderableVizMode(value: unknown): VisualizationMode | null {
+  if (isRenderableVizMode(value)) return value;
+  return typeof value === "string" && Object.hasOwn(RETIRED_VIEWS, value) ? RETIRED_VIEWS[value] : null;
 }
 
 export interface VizModeState {

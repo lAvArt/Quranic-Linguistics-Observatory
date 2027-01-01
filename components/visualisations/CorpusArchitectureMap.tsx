@@ -38,8 +38,7 @@ import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import { ayahFocusId } from "@/lib/viz/focusId";
 import { getAyah } from "@/lib/corpus/corpusLoader";
 import { findRootIndex, loadConcordance, rootKey, type ConcordancePayload } from "@/lib/corpus/concordanceClient";
-import { VizExplainerDialog, HelpIcon } from "@/components/ui/VizExplainerDialog";
-import { useVizControl } from "@/lib/hooks/VizControlContext";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { useRestingHover } from "@/lib/hooks/useRestingHover";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
@@ -132,7 +131,6 @@ export default function CorpusArchitectureMap({
   const gloss = (text: string | null | undefined) => (isArabicLocale ? null : text || null);
   const reduceMotion = prefersReducedMotion();
   const portalTarget = usePortalTarget("viz-sidebar-portal");
-  const { isLeftSidebarOpen } = useVizControl();
 
   /* ── data ── */
   const [payload, setPayload] = useState<ConcordancePayload | null>(null);
@@ -156,7 +154,6 @@ export default function CorpusArchitectureMap({
   const [focusedSurahId, setFocusedSurahId] = useState<number | null>(null);
   const [internalSelectedRoot, setInternalSelectedRoot] = useState<string | null>(null);
   const [selectedRootInfo, setSelectedRootInfo] = useState<{ root: string; count: number; surahId: number | null } | null>(null);
-  const [showHelp, setShowHelp] = useState(false);
 
   // Adopting the shared surah as a drill target is right when this map is the
   // thing being navigated, and wrong the moment a root is selected: arriving
@@ -848,7 +845,7 @@ export default function CorpusArchitectureMap({
     <section className="immersive-viz viz-fullwidth structure-map" data-theme={theme}>
       {portalTarget &&
         createPortal(
-          <div className={`viz-left-stack ${!isLeftSidebarOpen ? "collapsed" : ""}`}>
+          <div className="viz-left-stack">
             <div className="viz-left-panel viz-zoom-panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span className="eyebrow" style={{ fontSize: "0.7em" }}>
@@ -862,8 +859,7 @@ export default function CorpusArchitectureMap({
               </div>
             </div>
 
-            <div className="viz-left-panel">
-              <strong style={{ fontSize: "0.95em" }}>{t("title")}</strong>
+            <div className={mode === "occurrence" ? "viz-left-panel" : "viz-left-panel viz-option"}>
               <div className="sm-panel-note">
                 {!model ? (
                   t("loading")
@@ -917,7 +913,7 @@ export default function CorpusArchitectureMap({
             <AnimatePresence>
               {!occurrenceMode && selectedRootInfo && (
                 <motion.div
-                  className="viz-left-panel"
+                  className="viz-left-panel viz-option"
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
@@ -943,7 +939,7 @@ export default function CorpusArchitectureMap({
               )}
             </AnimatePresence>
 
-            <div className="viz-left-panel">
+            <div className="viz-left-panel viz-option">
               <div className="viz-root-search">
                 <span className="viz-root-search-label">{t("searchRoot")}</span>
                 <input
@@ -993,13 +989,8 @@ export default function CorpusArchitectureMap({
               </div>
             </div>
 
-            <div className="viz-legend" style={{ marginTop: "auto" }}>
-              <div style={{ display: "flex", alignItems: "center", marginBottom: "8px", justifyContent: "space-between" }}>
-                <span className="eyebrow" style={{ fontSize: "0.7em" }}>
-                  {ts("legend")}
-                </span>
-                <HelpIcon onClick={() => setShowHelp(true)} />
-              </div>
+            <div className="viz-legend" data-tour-id="viz-legend">
+              <span className="viz-legend-title">{ts("legend")}</span>
               <div className="viz-legend-item sm-legend-row">
                 <span className="sm-legend-arc" style={{ background: "var(--viz-cat-makki)" }} />
                 <span>{ts("makki")}</span>
@@ -1030,10 +1021,7 @@ export default function CorpusArchitectureMap({
           portalTarget,
         )}
 
-      <VizExplainerDialog
-        isOpen={showHelp}
-        onClose={() => setShowHelp(false)}
-        content={{
+      <VizHelpNotes content={{
           title: t("Help.title"),
           description: t("Help.description"),
           sections: [

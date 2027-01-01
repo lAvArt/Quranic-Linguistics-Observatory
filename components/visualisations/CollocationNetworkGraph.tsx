@@ -19,7 +19,7 @@ import {
     type CollocationTermKind,
     type RootFrequencyData,
 } from "@/lib/search/collocation";
-import { HelpIcon, VizExplainerDialog } from "@/components/ui/VizExplainerDialog";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 import { prefersReducedMotion } from "@/lib/viz/motionPrefs";
 import { useVisibleArea } from "@/lib/viz/useVisibleArea";
 import { MARK_LEAVE, MARK_REST, useRestingHover } from "@/lib/hooks/useRestingHover";
@@ -137,7 +137,6 @@ export default function CollocationNetworkGraph({
     const [filterPos, setFilterPos] = useState<PartOfSpeech | "">("");
     const [pairKind, setPairKind] = useState<CollocationTermKind>("lemma");
     const [pairValue, setPairValue] = useState<string>("");
-    const [showHelp, setShowHelp] = useState(false);
     const isBeginner = experienceLevel === "beginner";
     const reduceMotion = prefersReducedMotion();
     const controlRow: CSSProperties = { padding: "7px 8px", borderRadius: 8, background: "var(--bg-1)", border: "1px solid var(--line)" };
@@ -397,10 +396,7 @@ export default function CollocationNetworkGraph({
             style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden" }}
             onKeyDown={handleKeyDown}
         >
-            <VizExplainerDialog
-                isOpen={showHelp}
-                onClose={() => setShowHelp(false)}
-                content={{
+            <VizHelpNotes content={{
                     title: t("Help.title"),
                     description: t("Help.description"),
                     sections: [
@@ -409,7 +405,6 @@ export default function CollocationNetworkGraph({
                         { label: t("Help.windowLabel"), text: t("Help.windowText") },
                     ],
                 }}
-                theme={theme}
             />
 
             <div ref={containerRef} className="viz-container" style={{ width: "100%", height: "100%", position: "absolute", top: 0, left: 0 }}>
@@ -558,16 +553,13 @@ export default function CollocationNetworkGraph({
             {portalTarget && createPortal(
                 <div className="viz-left-stack">
                     <div className="viz-left-panel viz-zoom-panel">
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span className="eyebrow" style={{ fontSize: "0.7em" }}>{ts("zoom")}</span>
-                        </div>
                         <div className="viz-zoom-row">
                             <button type="button" className="viz-zoom-reset-btn" onClick={resetZoom}>
                                 {ts("focus")}
                             </button>
                         </div>
                     </div>
-                    <div className="viz-left-panel">
+                    <div className={active ? "viz-left-panel" : "viz-left-panel viz-option"}>
                         {targetTerm ? (
                             <>
                                 <div className="viz-tooltip-title arabic-text">{active?.label ?? targetTerm.value}</div>
@@ -605,7 +597,7 @@ export default function CollocationNetworkGraph({
                         )}
                     </div>
 
-                    <div className="viz-left-panel">
+                    <div className="viz-left-panel viz-option">
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                             <div style={{ fontSize: "0.75rem", color: "var(--ink-secondary)", letterSpacing: "0.03em" }}>
                                 {t("proximityControls")}
@@ -768,11 +760,8 @@ export default function CollocationNetworkGraph({
                         </div>
                     </div>
 
-                    <div className="viz-legend">
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                            <span style={{ fontSize: "0.75rem", color: "var(--ink-secondary)", letterSpacing: "0.03em" }}>{t("legendTitle")}</span>
-                            <HelpIcon onClick={() => setShowHelp(true)} />
-                        </div>
+                    <div className="viz-legend" data-tour-id="viz-legend">
+                        <span className="viz-legend-title">{t("legendTitle")}</span>
                         {kindsShown.map((pos) => (
                             <div key={pos} className="viz-legend-item">
                                 <div className="viz-legend-dot" style={{ background: getNodeColor(pos), width: 12, height: 12 }} />

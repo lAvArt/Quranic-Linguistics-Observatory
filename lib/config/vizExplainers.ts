@@ -139,26 +139,6 @@ export const VIZ_EXPLAINERS: Record<VisualizationMode, VizExplainer> = {
     ],
   },
 
-  // Tokens coloured by getNodeColor(pos); arcs use the theme accent gradient.
-  "arc-flow": {
-    summaryKey: "arc-flow.summary",
-    legend: [
-      { color: CATEGORY_COLORS.noun, shape: "circle", labelKey: "arc-flow.legend.token" },
-      { color: "var(--accent)", shape: "arc", labelKey: "arc-flow.legend.arc" },
-    ],
-    hintKeys: [
-      "arc-flow.hint.hover",
-      "arc-flow.hint.click",
-    ],
-    purposeKey: "arc-flow.purpose",
-    claimKey: "arc-flow.claim",
-    howToReadKeys: [
-      "arc-flow.hint.hover",
-      "arc-flow.hint.click",
-      "arc-flow.hint.pan",
-    ],
-  },
-
   // Root nodes use the theme accent; lemma nodes use getNodeColor(pos).
   "root-network": {
     summaryKey: "root-network.summary",

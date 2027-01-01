@@ -89,7 +89,8 @@ export default function ConcordanceControls(p: Props) {
   const chosen = p.roots.map((r) => r.bare).join(" ");
 
   return (
-    <div className="cr-panel">
+    <div className="viz-left-stack">
+    <div className="cr-panel viz-option">
       <section className="cr-card">
         <h3>{t("rootsLabel")}</h3>
         <ul className="cr-chosen">
@@ -229,6 +230,17 @@ export default function ConcordanceControls(p: Props) {
           {p.aligned ? t("resetRotation") : t("alignFirstMeeting")}
         </button>
       </section>
+    </div>
+      {/* Which colour is which root, on show while the options are shut. */}
+      <div className="viz-legend" data-tour-id="viz-legend">
+        <span className="viz-legend-title">{t("rootsLabel")}</span>
+        {p.roots.map((r, i) => (
+          <div key={r.bare} className="viz-legend-item">
+            <div className="viz-legend-dot" style={{ background: `var(--viz-root-${i + 1})` }} />
+            <span dir="rtl" lang="ar">{r.bare}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

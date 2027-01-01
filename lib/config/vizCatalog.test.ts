@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import en from "@/messages/en.json";
 import ar from "@/messages/ar.json";
 import { MISSIONS } from "@/lib/config/missions";
-import { VIZ_CATALOG, VIZ_GROUPS, listedViews, vizCatalogEntry } from "@/lib/config/vizCatalog";
+import { RETIRED_VIEWS, VIZ_CATALOG, VIZ_GROUPS, listedViews, vizCatalogEntry } from "@/lib/config/vizCatalog";
 import { VIZ_EXPLAINERS } from "@/lib/config/vizExplainers";
-import { ALL_VIZ_MODES } from "@/lib/hooks/useVizModeState";
+import { ALL_VIZ_MODES, renderableVizMode } from "@/lib/hooks/useVizModeState";
 
 describe("viz catalog", () => {
   it("holds every renderable mode exactly once", () => {
@@ -16,8 +16,19 @@ describe("viz catalog", () => {
     expect(modes.filter((mode) => !VIZ_EXPLAINERS[mode])).toEqual([]);
   });
 
-  it("lists eight views and keeps two reachable by link only", () => {
-    expect(VIZ_CATALOG.filter((entry) => !entry.listed).map((entry) => entry.mode)).toEqual(["arc-flow", "knowledge-graph"]);
+  it("sends a retired view's links to the view that took its place", () => {
+    expect(renderableVizMode("arc-flow")).toBe("root-network");
+    expect(renderableVizMode("radial-sura")).toBe("radial-sura");
+    expect(renderableVizMode("no-such-view")).toBeNull();
+    expect(renderableVizMode("constructor")).toBeNull();
+    for (const [old, now] of Object.entries(RETIRED_VIEWS)) {
+      expect(VIZ_CATALOG.map((entry) => entry.mode as string)).not.toContain(old);
+      expect(VIZ_CATALOG.map((entry) => entry.mode as string)).toContain(now);
+    }
+  });
+
+  it("lists eight views and keeps one reachable by link only", () => {
+    expect(VIZ_CATALOG.filter((entry) => !entry.listed).map((entry) => entry.mode)).toEqual(["knowledge-graph"]);
     expect(VIZ_GROUPS.flatMap((group) => listedViews(group))).toHaveLength(8);
   });
 

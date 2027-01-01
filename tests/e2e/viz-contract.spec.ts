@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import ar from "../../messages/ar.json";
 import en from "../../messages/en.json";
 import { VIZ_CATALOG } from "../../lib/config/vizCatalog";
-import { chooseView, corpusReady, expectParams, param, skipWelcome } from "./shell-helpers";
+import { chooseView, corpusReady, expectParams, openOptions, param, skipWelcome } from "./shell-helpers";
 
 /**
  * What the observatory promises whichever view is open: a link opens what it
@@ -122,7 +122,10 @@ test("hovering and stepping through ayahs leave the history alone", async ({ pag
   await page.mouse.move(700, 450, { steps: 10 });
   await page.waitForTimeout(500);
 
-  // The occurrence list in the details panel steps from ayah to ayah.
+  // The occurrence list in the details panel steps from ayah to ayah. The reader opens none by itself.
+  await page.locator(".drawer-edge-handle").click();
+  await page.getByTestId("inspector-more-toggle").click();
+  await page.getByTestId("inspector-surahs-toggle").click();
   const ayahs = page.locator(".mi-root button").filter({ hasText: /^\d+/ });
   const seen = new Set<string | null>([param(page, "ayah")]);
   for (const at of [0, 1, 2]) {
@@ -151,11 +154,13 @@ test("Escape lets go of the ayah, then the root, then nothing", async ({ page })
 
   // So is an open popover's.
   await page.getByTestId("viz-switcher-trigger").first().click();
-  await expect(page.locator(".ui-viz-switcher-option.active")).toBeFocused();
+  // The picker opens on its suggestions, the first of them in hand.
+  await expect(page.locator(".ui-viz-switcher-option").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator(".ui-viz-switcher-dropdown")).toHaveCount(0);
   await expect(page.getByTestId("viz-switcher-trigger").first()).toBeFocused();
   await expect(page.getByTestId("selection-chip-ayah")).toBeVisible();
+  await openOptions(page);
   await page.getByTestId("display-settings-trigger").click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".display-settings-panel")).toHaveCount(0);
@@ -174,11 +179,17 @@ test("the picker shows all eight views as questions, and the arrows move through
   await skipWelcome(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en?viz=radial-sura&surah=2");
+  await corpusReady(page);
   // The tightest case: both side panels open.
   await page.locator(".drawer-edge-handle").click();
   await page.getByTestId("viz-switcher-trigger").first().click();
   const picker = page.getByRole("dialog", { name: en.VisualizationSwitcher.title });
+  // Three suggestions and the way to the rest; never the view one is in.
+  await expect(picker.locator(".ui-viz-switcher-option")).toHaveCount(4);
+  await expect(page.getByTestId("viz-option-radial-sura")).toHaveCount(0);
+  await page.getByTestId("viz-all-views").click();
   await expect(picker.locator(".ui-viz-switcher-option")).toHaveCount(8);
+  await expect(page.getByTestId("viz-option-radial-sura")).toBeFocused();
   for (const mode of LISTED) {
     const option = page.getByTestId(`viz-option-${mode}`);
     await expect(option).toContainText(en.VizCatalog[mode].question);
@@ -195,10 +206,11 @@ test("the picker shows all eight views as questions, and the arrows move through
 
 test("a view that is not listed still opens by link and shows as current", async ({ page }) => {
   await skipWelcome(page);
-  await page.goto("/en?viz=arc-flow&surah=2");
+  await page.goto("/en?viz=knowledge-graph");
   await page.getByTestId("viz-switcher-trigger").first().click();
+  await page.getByTestId("viz-all-views").click();
   await expect(page.locator(".ui-viz-switcher-option")).toHaveCount(9);
-  await expect(page.getByTestId("viz-option-arc-flow")).toHaveAttribute("aria-current", "true");
+  await expect(page.getByTestId("viz-option-knowledge-graph")).toHaveAttribute("aria-current", "true");
 });
 
 test("a link with an impossible surah falls back, and a word brings its surah", async ({ page }) => {
@@ -214,6 +226,7 @@ test("a mission starts clean", async ({ page }) => {
   // No welcome behind a link, so it is opened again from the settings.
   await page.goto(`/en?viz=radial-sura&surah=2&ayah=255&root=${ALM}`);
   await corpusReady(page);
+  await openOptions(page);
   await page.getByTestId("display-settings-trigger").click();
   await page.locator(".display-settings-panel").getByRole("button", { name: en.DisplaySettings.actions.replayExperience }).click();
   const welcome = page.getByRole("dialog", { name: en.FirstRunMission.title });
@@ -228,7 +241,7 @@ test("a mission starts clean", async ({ page }) => {
 
   // Its card may cover neither the bar at the bottom nor, as one of its steps is
   // to change the view, the picker at the top.
-  for (const [width, height, bar] of [[1440, 900, ".graph-toolbar-inner"], [390, 844, ".bottom-tab-bar"]] as const) {
+  for (const [width, height, bar] of [[1440, 900, ".site-footer"], [390, 844, ".bottom-tab-bar"]] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(500);
     const gaps = await page.evaluate((selector) => {
@@ -274,7 +287,7 @@ for (const locale of ["ar", "en"]) {
 
 for (const locale of ["ar", "en"]) {
   for (const drawer of ["closed", "open"]) {
-    test(`the toolbar sits clear of both panels (${locale}, drawer ${drawer})`, async ({ page }) => {
+    test(`the legend and the zoom buttons sit clear of the rail and the details panel (${locale}, drawer ${drawer})`, async ({ page }) => {
       await skipWelcome(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`/${locale}?viz=radial-sura&surah=2`);
@@ -286,10 +299,14 @@ for (const locale of ["ar", "en"]) {
 
       const overlaps = await page.evaluate(() => {
         const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-        const bar = box(".graph-toolbar-inner");
-        return [".viz-dock", ".context-drawer", ".drawer-edge-handle", ".dock-left-handle"].map((selector) => {
-          const panel = box(selector);
-          return [selector, Math.max(0, Math.min(bar.right, panel.right) - Math.max(bar.left, panel.left))];
+        return [".viz-sidebar-stack .viz-legend", ".viz-sidebar-stack .viz-zoom-panel"].flatMap((foot) => {
+          const bar = box(foot);
+          return [".viz-dock", ".context-drawer", ".drawer-edge-handle"].map((selector) => {
+            const panel = box(selector);
+            const across = Math.max(0, Math.min(bar.right, panel.right) - Math.max(bar.left, panel.left));
+            const down = Math.max(0, Math.min(bar.bottom, panel.bottom) - Math.max(bar.top, panel.top));
+            return [`${foot} / ${selector}`, across * down];
+          });
         });
       });
       expect(overlaps).toEqual(overlaps.map(([selector]) => [selector, 0]));

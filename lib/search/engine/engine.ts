@@ -29,6 +29,7 @@ import type {
   SearchFilters,
   SearchQuery,
   SearchResult,
+  SearchMode,
   Suggestion,
   Tier,
 } from "@/lib/search/engine/types";
@@ -1189,6 +1190,14 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     return out.slice(0, limit);
   }
 
+  function kindsWithHits(text: string): SearchMode[] {
+    return (Object.keys(KINDS) as (keyof typeof KINDS)[]).filter((mode) => {
+      const { hits, parsed } = answer({ text, mode, filters: {} });
+      // A verse number or a root:… field is the same search in every mode, and is none of these.
+      return hits.start.length > 0 && parsed.main !== null && KINDS[mode].includes(parsed.main.kind);
+    });
+  }
+
   function useParts(file: PartsFile) {
     parts = prepareParts(file);
     last = null;
@@ -1199,8 +1208,18 @@ export async function prepareEngine(file: CorpusFile, meta: EngineMeta, options:
     last = null;
   }
 
-  return { search, page, suggest, coverage, useParts, useTopics, letterCounts };
+  return { search, kindsWithHits, page, suggest, coverage, useParts, useTopics, letterCounts };
 }
+
+/** Each kind of search a reader can switch to, and the parsed kinds that are really that kind. */
+const KINDS = {
+  word: ["word", "latin"],
+  root: ["root"],
+  name: ["name"],
+  meaning: ["meaning"],
+  phrase: ["phrase"],
+  letter: ["letter"],
+} satisfies Partial<Record<SearchMode, string[]>>;
 
 function lowerBound(sorted: Int32Array, value: number): number {
   let low = 0;

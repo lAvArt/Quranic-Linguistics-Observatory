@@ -416,7 +416,7 @@ export default function RootNetworkGraph({
           </div>
 
           {isFocusEntry && highlightRoot ? (
-            <div className="viz-left-panel" data-testid="root-network-focus-card">
+            <div className="viz-left-panel viz-option" data-testid="root-network-focus-card">
               <div className="viz-tooltip-title">{t("focusEntryTitle")}</div>
               <div className="viz-tooltip-subtitle arabic-text">{highlightRoot}</div>
               <p style={{ margin: '6px 0 10px', fontSize: '0.72rem', color: 'var(--ink-muted)', lineHeight: 1.45 }}>
@@ -433,7 +433,7 @@ export default function RootNetworkGraph({
             </div>
           ) : (
             <div
-              className="viz-left-panel root-limit-control"
+              className="viz-left-panel viz-option root-limit-control"
               data-testid="root-network-root-limit-control"
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -469,6 +469,7 @@ export default function RootNetworkGraph({
           )}
 
           <div className="viz-legend" data-tour-id="viz-legend">
+            <span className="viz-legend-title">{ts("legend")}</span>
             {lexicalColorMode === "theme" ? (
               (["N", "V", "ADJ"] as const).map((pos) => (
                 <LegendDot key={pos} color={getNodeColor(pos)} label={ts(pos === "N" ? "noun" : pos === "V" ? "verb" : "adjective")} />

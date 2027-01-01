@@ -826,6 +826,7 @@ export default function KnowledgeGraphViz({
                             preview. */}
                         {showLegend && (
                             <div className="viz-legend" data-tour-id="viz-legend">
+                                <span className="viz-legend-title">{ts("legend")}</span>
                                 <div className="viz-legend-item">
                                     <div
                                         className="viz-legend-dot"
