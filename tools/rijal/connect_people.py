@@ -158,7 +158,8 @@ def could_judge(critic: dict, p: dict) -> bool:
 def right_century(rel: dict, at: dict[str, dict]) -> tuple[set[str], set[str]]:
     """A book that writes "سنة أربع عشرة" for 114 puts a man a hundred years too early, and
     another, filled up wrongly, a hundred too late. If he could have met hardly any of his
-    teachers and students, the century in which he could is his; if none fits, he has no year."""
+    teachers and students, the century in which he could is his; if none fits, he has no year.
+    The same if he could have met none of four teachers or more."""
     near = defaultdict(list)
     for (t, s), e in rel.items():
         near[t].append((s, True))
@@ -166,11 +167,15 @@ def right_century(rel: dict, at: dict[str, dict]) -> tuple[set[str], set[str]]:
 
     def count(p: str, died: list[int]) -> Counter:
         return Counter(could_meet(died, at[o]["died"]) if teaches else could_meet(at[o]["died"], died) for o, teaches in near[p])
+
+    def too_late(p: str) -> bool:
+        teachers = [at[o]["died"] for o, teaches in near[p] if not teaches and at[o]["died"]]
+        return len(teachers) > 3 and not any(could_meet(x, at[p]["died"]) for x in teachers)
     odd = []
     for p in near:
         if at[p]["died"]:
             c = count(p, at[p]["died"])
-            if c[False] >= max(2, c[True]) or c[False] and not c[True] and at[p]["died"][1] < 100:
+            if too_late(p) or c[False] >= max(2, c[True]) or c[False] and not c[True] and at[p]["died"][1] < 100:
                 odd.append((c[False], p))
     moved, dropped = set(), set()
     for _, p in sorted(odd, reverse=True):
@@ -178,7 +183,7 @@ def right_century(rel: dict, at: dict[str, dict]) -> tuple[set[str], set[str]]:
         if d[1] < 60 and len({e[0].split("-")[0] for e in at[p]["entries"]} & {"isaba", "usd", "istiab", "abunuaym_sahaba"}) > 1:
             continue  # a Companion who died early: men born later quote him all the same
         c = count(p, d)  # again: a neighbour may have been put right
-        if not c[False] or c[False] < c[True]:
+        if not c[False] or c[False] < c[True] and not too_late(p):
             continue
         tries = [[y + k for y in d] for k in (100, -100) if d[0] + k > 0]
         fits = [(n[True] - n[False], x) for x in tries if (n := count(p, x))[True] >= max(1, 4 * n[False])]

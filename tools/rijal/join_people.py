@@ -764,7 +764,7 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
             i = root[i]
         return i
     against: dict[int, set[int]] = defaultdict(set)
-    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely", "dates", "died", "line", "spelt", "life") or r["v"] == "different")]
+    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely", "dates", "died", "line", "spelt", "life", "piece") or r["v"] == "different")]
     n = Counter()
     sure = [(v, at[a], at[b]) for v, a, b in checked() if a in at and b in at]
     certain = {(min(a, b), max(a, b)) for v, a, b in sure if v == "same" and a != b}
@@ -796,6 +796,10 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
         for e in y.ids if len(y.ids) <= len(x.ids) else x.ids:
             if how.get(e) == "joined":
                 how[e] = "read"
+        if x.female != y.female:
+            # only after a check by hand: the heading of one is wrong, so the better known one decides
+            well, odd = sorted((x, y), key=lambda p: (not p.person, -len(p.books)))
+            odd.female, odd.chain, odd.chains = well.female, well.chain, set(well.chains)
         x.take(y, min(x.low, y.low))
         root[j] = i
         against[i] |= against[j]
