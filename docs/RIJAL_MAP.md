@@ -183,8 +183,12 @@ The land in `public/rijal/world` holds no narrator data. `scripts/rijal/make-wor
 
 The map is a painted paper map. A dive leaves it: the paper town washes out as before, and through the wash comes the same town as a real place in low sun (`components/rijal/journey/real`). It is on a canvas of its own over the map, and the map rests while it is covered. Nothing of it is downloaded before the first dive.
 
-- **What stands where** comes from the same plan as on the paper (`planOf` in `cityplans.ts`), at 200 m to a unit. The land, the plants and the wear of the walls are atmosphere. The note that the streets are only a pattern holds for both. The Kaaba is the plain one of the paper town. No people, no figures.
+- **What stands where** comes from the same plan as on the paper (`planOf` in `cityplans.ts`), at 200 m to a unit. The land, the plants and the wear of the walls are atmosphere. The note that the streets are only a pattern holds for both. The Kaaba is the plain one of the paper town: a black cloth with a band, black in full sun too. No people, no figures.
 - **Nothing stands in water** (`water.ts`, `water.test.ts`). The rivers of the plan are led in bends round whatever is built, narrower where walls are near, and on over the land; if a wall and the water still meet, the water gives way. The buildings stay where the plan has them. A city whose plan has a river takes no other water from the painted map.
+- **Rock in the sea** (`isle.ts`). The island of the lighthouse of Alexandria and the rock of Tyre are part of the land in the real view, so the map's flat rocks (`tellstone`) are left out there. A town's `Isle` says how far each place is from its shore, what is level (under walls, houses and where people walk) and what is bare. The causeway has the measures of Ibn al-Shaykh, 600 cubits long or more, 20 wide and 3 over the sea, under water at high tide, with the lighthouse at the far end of the island ([translated in AramcoWorld, 2015](https://www.aramcoworld.com/articles/2015/travelers-of-alandalus-part-iii-ibn-alshaykh-and-the-lighthouse-of-alexandria)); it is drawn shorter, like the town. The outlines of both rocks are ours.
+- **Bridges of boats** go from bank to bank on hulls 5.4 m apart, with a landing at each end (`boats` in `built.ts`). That such a bridge stood is recorded; the form of its boats is assumed.
+- **Nothing floats.** Things rest on the land as it is drawn (`surface` in `ground.ts`), not on the exact formula (`height`), which differs from it between the corners of the sheet. Use `surface` for whatever is put down. `town.test.ts` holds every town to it.
+- **Plants stand in groups.** Trees have growth at their foot (`skirt` in `growth.ts`), stones lie in outcrops on darker ground. Every kind needs a shape for far and for near, and every tree needs wood at all its levels, or the town does not load; `plants.test.ts` checks it.
 - **The land** is given in `LANDS` in `town.ts`: how green, how many dunes, the colour of the soil, and whether rocky hills stand about the town. Makka has such hills, an open valley and almost no plants, and nothing is put down near the Kaaba. Al-Madina has the hills and its palms. Houses in hills stand on level places cut for them (`terrace` in `ground.ts`); those that touch share one.
 - **Houses are only a pattern**, so they differ in height, clay, roof goods, yards and court trees. The great buildings of the record are not changed.
 - **Great buildings** (mosques, palaces, domes, towers) have models of their own, made from what `cities.json` states of each in that period; see the table below. Where the record is silent they stay plain, and nothing later is added. Which model stands where, and from which year, is in `kinds` in `built.ts`.
@@ -206,7 +210,8 @@ The map is a painted paper map. A dive leaves it: the paper town washes out as b
 | `eye.ts` | Where one looks from, and how one moves |
 | `land.ts` | Measures and noise |
 | `water.ts` | Rivers, streams and coast: how far each place is from the shore |
-| `ground.ts` | Height of the land, hills, dunes, roads, what each spot sees of the sky |
+| `isle.ts` | The rocks of Alexandria and Tyre: shore, level places, bare places |
+| `ground.ts` | Height of the land, the land as drawn, hills, dunes, roads, what each spot sees of the sky |
 | `growth.ts` | Groves, reeds, bushes, stones, dead wood, and the foreground where one stands |
 | `built.ts` | Houses and walls, yards, what stands on the roofs. Pieces not modelled anew are taken from the map's kit (`kit.gz.bin`) |
 | `stuff.ts` | Sand, walls, leaves, stone, water, sky, as shaders |
@@ -233,7 +238,7 @@ What the models of the great buildings add to the paper ones, and on what ground
 
 **Which way the mosques face.** `faceMakka` in `cityplans.ts` turns every mosque of the plans towards Makka by the shortest line over the globe, from the place's own coordinates, or from the middle of its province where they are not known. Its towers turn with it, and houses it would then stand on are left out. This is today's reckoning: how each mosque was really laid out is mostly not recorded, and many old ones differ from it. These keep the direction they had: Makka, al-Madina, Jerusalem, Damascus and Cordoba, as recorded, and Seville, Fez and Marrakesh, whose halls are to the south.
 
-The citadel, tomb, bridges and wheels are still those of the paper map.
+The citadel, tomb, stone bridges and wheels are still those of the paper map.
 
 The files in `public/rijal/real` are made by `scripts/rijal/real`; sources, terms and how to make them again are in `public/rijal/real/CREDITS.md`.
 
