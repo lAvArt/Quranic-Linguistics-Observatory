@@ -292,7 +292,7 @@ pillow("dry2", 29, { wide: 1.8, high: 1.1, lumps: 6, half: 0.22, kinds: [["feath
 pillow("pillow1", 41, { wide: 1.9, high: 0.74, lumps: 4, ring: 0.44, lump: 0.56, flat: 0.86, half: 0.19, kinds: olive, many: [460, 170, 64] });
 pillow("pillow2", 42, { wide: 3, high: 1.05, lumps: 8, ring: 0.64, lump: 0.42, flat: 0.8, half: 0.25, kinds: [["olive", 0.72], ["feather", 0.28]], many: [760, 250, 92], stems: 16, wood: 1200 });
 pillow("mat1", 43, { wide: 2.8, high: 0.24, lumps: 12, ring: 0.76, lump: 0.3, flat: 0.95, half: 0.135, kinds: [["salt", 0.6], ["olive", 0.4]], many: [620, 200, 76], out: 1, rise: 0.45, wood: 700 });
-pillow("brush1", 44, { wide: 1.3, high: 1.5, lumps: 4, ring: 0.42, lump: 0.5, flat: 0.72, half: 0.27, kinds: feather, many: [440, 150, 58], out: 0.3, rise: 1.1, loose: 0.35, wood: 900 });
+pillow("brush1", 44, { wide: 1.5, high: 0.95, lumps: 5, ring: 0.42, lump: 0.5, flat: 0.72, half: 0.27, kinds: feather, many: [440, 150, 58], out: 0.3, rise: 1.1, loose: 0.35, wood: 900 });
 pillow("gold1", 45, { wide: 1.2, high: 0.62, half: 0.19, kinds: [["straw", 0.55], ["dry", 0.45]], many: [360, 110, 46], out: 0.6, rise: 0.8, inner: 0.1, pads: 0.15, root: 0.05 });
 pillow("straw1", 46, { wide: 0.5, high: 0.3, lumps: 2, half: 0.2, kinds: [["straw", 1]], many: [60, 22, 8], out: 0.5, rise: 0.9, inner: 0, pads: 0, stems: 1, wood: 40, root: 0.03, size: 0.75 });
 // Open bushes with bare stems.

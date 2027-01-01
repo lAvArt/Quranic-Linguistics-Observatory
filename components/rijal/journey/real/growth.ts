@@ -19,12 +19,12 @@ const TREES = ["acacia", "olive", "orchard", "tamarisk", "palm", "sidr"], REEDS 
 /** Those that were grown from a trunk or a root, with twigs: scripts/rijal/real/grow.mjs. They share one picture. */
 const GROWN = /^(hero|dome|low|open|dry|pillow|mat|brush|gold|straw|olive|orchard|tamarisk|acacia|sidr)/;
 /** How large each is at size 1, to its rim. */
-const WIDE: Record<string, number> = { dome1: 1.3, dome2: 2.2, dome3: 1.2, low1: 2, open1: 2.1, open2: 3.3, open3: 3.6, dry1: 1.4, dry2: 1.8, pillow1: 1.9, pillow2: 3, mat1: 2.8, brush1: 1.3, gold1: 1.2, straw1: 0.5, sidr: 5.4, acacia: 7.6, olive: 5.2, orchard: 5.1, tamarisk: 4.9, hero: 6, reed1: 0.5, reed2: 0.5, reed3: 0.5, palm: 7, scrub1: 0.8, scrub2: 0.65, rock1: 1.6, rock2: 1.2, rock3: 1.6, rock4: 0.8, log: 1.8, branch1: 0.75, branch2: 0.75 };
+const WIDE: Record<string, number> = { dome1: 1.3, dome2: 2.2, dome3: 1.2, low1: 2, open1: 2.1, open2: 3.3, open3: 3.6, dry1: 1.4, dry2: 1.8, pillow1: 1.9, pillow2: 3, mat1: 2.8, brush1: 1.5, gold1: 1.2, straw1: 0.5, sidr: 5.4, acacia: 7.6, olive: 5.2, orchard: 5.1, tamarisk: 4.9, hero: 6, reed1: 0.5, reed2: 0.5, reed3: 0.5, palm: 7, scrub1: 0.8, scrub2: 0.65, rock1: 1.6, rock2: 1.2, rock3: 1.6, rock4: 0.8, log: 1.8, branch1: 0.75, branch2: 0.75 };
 const LEAVES: Record<string, string> = { scrub1: "scrub", scrub2: "scrub", grass1: "grass", grass2: "grass", grass3: "grass", reed1: "grass", reed2: "grass", reed3: "grass" };
 /** The colour the leaves of each lean to, and how much of their own they keep. */
-const TINT: Record<string, [number, number, number, number]> = { hero: [0.9, 0.94, 0.8, 0.85], palm: [0.82, 0.86, 0.74, 0.8], scrub: [1.15, 1.04, 0.66, 0.45], grass: [1, 1, 1, 1], reed: [0.36, 0.52, 0.28, 1], dry: [1.3, 1.06, 0.66, 1], gold: [1.7, 1.18, 0.5, 1], straw: [1.75, 1.3, 0.6, 1] };
+const TINT: Record<string, [number, number, number, number]> = { hero: [0.9, 0.94, 0.8, 0.85], palm: [0.82, 0.86, 0.74, 0.8], scrub: [1.15, 1.04, 0.66, 0.45], grass: [1, 1, 1, 1], reed: [0.36, 0.52, 0.28, 1], dry: [1.3, 1.06, 0.66, 1], gold: [1.5, 1.17, 0.64, 0.85], straw: [1.6, 1.28, 0.72, 0.85] };
 /** The greens of what was grown: fresh, grey, yellow, deep, and burnt by the sun. */
-const GREENS: [number, number, number, number][] = [[0.94, 1.04, 0.84, 0.9], [1.08, 1.06, 1.1, 0.55], [1.18, 1.12, 0.78, 0.85], [0.74, 0.85, 0.8, 0.9], [1.2, 1.04, 0.86, 0.7]];
+const GREENS: [number, number, number, number][] = [[0.94, 1.04, 0.84, 0.9], [1.1, 1.08, 1.02, 0.6], [1.18, 1.12, 0.78, 0.85], [0.74, 0.85, 0.8, 0.9], [1.2, 1.04, 0.86, 0.7]];
 const leafOf = (kind: string) => (GROWN.test(kind) ? "twigs" : LEAVES[kind] ?? kind), wideOf = (kind: string) => WIDE[kind] ?? 0.3;
 
 /** What a thing touches the ground with at size 1: half its length to each side, in metres. */
@@ -61,7 +61,7 @@ export class Growth {
         if (best < 0.12 && roll() < 0.75) continue;
       }
       if (!this.put(kind, x, z, part.piece === "tree3" ? [size * 0.85, size * 1.2, size * 0.85] : size, 0.85)) continue;
-      if (roll() < 0.6) this.put(this.any(SMALL), x + (roll() - 0.5) * 5, z + (roll() - 0.5) * 5, 0.7 + roll() * 0.5, 0.4);
+      this.skirt(x, z, wideOf(kind) * size);
     }
     // The groves themselves, from the tall to the low.
     const step = 3.4 / Math.sqrt(Math.max(0.4, much)), n = Math.floor((REACH * 1.02) / step);
@@ -125,7 +125,7 @@ export class Growth {
     }
     // Rock comes up in few places and is strewn about them.
     const bony = (x: number, z: number) => 0.06 + ground.stony(x, z) * 0.9 + ground.rock(x, z) * 0.7 + this.wash(x, z) * 0.2 + smooth(0.12, 0.4, this.of(this.steep, x, z)) * 0.25;
-    for (let i = 0, n = Math.round(52 * much + 8); i < n; i++) { const at = pick(5, 50, bony); if (at && lone(...at, 1)) this.outcrop(...at, roll() ** 1.8); }
+    for (let i = 0, n = Math.round(74 * much + 8); i < n; i++) { const at = pick(5, 50, bony); if (at && lone(...at, 1)) this.outcrop(...at, roll() ** 1.8); }
     for (let i = 0; i < 700 * much; i++) { const x = (roll() * 2 - 1) * REACH, z = (roll() * 2 - 1) * REACH; if (roll() < Math.max(ground.stony(x, z), ground.rock(x, z) * 0.6) * 0.5) this.rubble(x, z, 2 + roll() * 3, 4 + roll() * 9, 0.9); }
     // Dry grass in drifts: in the washes, on stony ground and along the roads, where nobody treads.
     for (let i = 0; i < 620 * much; i++) {
@@ -138,6 +138,12 @@ export class Growth {
     }
     // What the last flood left in the washes.
     for (let i = 0; i < 260 * much; i++) { const [x, z] = any(40); if (roll() > this.wash(x, z)) continue; if (roll() < 0.3) this.put(roll() < 0.3 ? "log" : this.any(["branch1", "branch2"]), x, z, 0.7 + roll() * 0.5, 0.4, undefined, 0.05); this.rubble(x, z, 2.5, 5 + roll() * 8, 1); if (roll() < 0.35 * green + 0.1) this.put(this.any(LOW), x + this.spread() * 2, z + this.spread() * 2, 0.6 + roll() * 0.6, 0.45, undefined, 0.04); }
+  }
+  /** What grows in the shade of a tree, close about its foot. */
+  private skirt(x: number, z: number, wide: number) {
+    const { roll } = this, at = (near: number, far: number) => { const a = roll() * 6.2832, d = wide * (near + roll() * far); return [x + Math.cos(a) * d, z + Math.sin(a) * d] as const; };
+    for (let k = 0, n = 1 + roll() * 4; k < n; k++) this.put(roll() < 0.5 ? this.any(SMALL) : this.any(LOW), ...at(0.1, 0.3), 0.55 + roll() * 0.6, 0.35, undefined, 0.04);
+    for (let k = 0, n = roll() * 7; k < n; k++) this.put(this.any(GRASS), ...at(0.05, 0.4), 0.6 + roll() * 0.7, 0);
   }
   /** Bushes that grew from one another: the oldest in the middle, the young ones about it, longer down the wind than across. */
   private group(x: number, z: number, r: number, big: number) {
@@ -156,6 +162,8 @@ export class Growth {
     const { roll } = this, [fx, fz] = this.falls(x, z), turn = roll() * 6.2832, n = 1 + Math.floor(big * 3.4 + roll());
     for (let i = 0; i < n; i++) { const d = i ? 1.1 + roll() * 1.8 : 0, a = turn + (i % 2) * Math.PI + this.spread() * 0.6, s = (0.55 + big * 0.95) * (i ? 0.45 + roll() * 0.5 : 1); this.put(this.any(["rock1", "rock2", "rock3"]), x + Math.cos(a) * d * (0.6 + big), z + Math.sin(a) * d * (0.6 + big), [s * (0.9 + roll() * 0.3), s * (0.6 + roll() * 0.35), s * (0.9 + roll() * 0.3)], i ? 0.25 : 0.5, turn + this.spread() * 0.5, s * (0.2 + roll() * 0.16)); }
     for (let i = 0, m = 3 + big * 8; i < m; i++) { const a = roll() * 6.2832, d = (0.9 + roll() ** 1.6 * 4) * (0.7 + big), s = 0.25 + roll() ** 2 * 0.55; this.put(this.any(["rock4", "rock4", "rock2", "rock3"]), x + Math.cos(a) * d + fx * d * 3, z + Math.sin(a) * d + fz * d * 3, [s, s * (0.6 + roll() * 0.4), s], 0.12, undefined, s * 0.15); }
+    for (let i = 0, m = 5 + big * 14; i < m; i++) { const s = 1.5 + roll() ** 2 * 2.6; this.put(this.any(["stone1", "stone2", "stone3", "stone4"]), x + fx * 3 + this.spread() * (1.8 + big * 2.6), z + fz * 3 + this.spread() * (1.8 + big * 2.6), [s, s * (0.7 + roll() * 0.4), s], 0, undefined, s * 0.035); }
+    this.ground.shed(x, z, 1.6 + big * 3.2);
     this.rubble(x + fx * 4, z + fz * 4, 1.6 + big * 2.4, 12 + big * 26, 1.3);
     // In their shade something grows.
     if (this.green >= 0.05) for (let i = 0; i < 1 + big * 4; i++) { const a = roll() * 6.2832, d = 1.2 + big * 1.6 + roll() * 0.8; this.put(roll() < 0.5 ? this.any(SMALL) : this.any(LOW), x + Math.cos(a) * d, z + Math.sin(a) * d, 0.5 + roll() * 0.5, 0.3, undefined, 0.04); }
@@ -245,8 +253,8 @@ export class Growth {
     const inside = this.ground.town(x, z) > 0.1, put = (...one: Parameters<Growth["put"]>) => (inside && wideOf(one[0]) > 0.4 ? false : this.put(...one));
     // Nothing large may stand at one's feet, and no tree in the middle of the view.
     const free = (px: number, pz: number, r: number, more = 0) => { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz), ahead = dx * Math.cos(way) + dz * Math.sin(way), side = Math.abs(dz * Math.cos(way) - dx * Math.sin(way)); return d > r && !(ahead > 0 && ahead < 70 && side < 3 + more + Math.min(ahead, 34) * 0.16); };
-    for (const [kind, list] of this.where) if (TREES.includes(kind) || /^(rock|log|open|dome2|dry2)/.test(kind)) this.where.set(kind, list.filter((one) => free(one.x, one.z, TREES.includes(kind) ? 10 : 13, TREES.includes(kind) ? 2.6 : 0)));
-    for (const [kind, list] of this.where) if (/^(dome|low|dry|scrub|branch)/.test(kind)) this.where.set(kind, list.filter((one) => { const dx = one.x - x, dz = one.z - z, ahead = dx * Math.cos(way) + dz * Math.sin(way); return Math.hypot(dx, dz) > 4 && (ahead < 0 || ahead > 13 || Math.abs(dz * Math.cos(way) - dx * Math.sin(way)) > 1.5 + ahead * 0.45); }));
+    for (const [kind, list] of this.where) if (TREES.includes(kind) || /^(rock|log|open|pillow|dome2|dry2)/.test(kind)) this.where.set(kind, list.filter((one) => free(one.x, one.z, TREES.includes(kind) ? 10 : 13, TREES.includes(kind) ? 2.6 : 0)));
+    for (const [kind, list] of this.where) if (/^(dome|low|dry|mat|brush|gold|scrub|branch)/.test(kind)) this.where.set(kind, list.filter((one) => { const dx = one.x - x, dz = one.z - z, ahead = dx * Math.cos(way) + dz * Math.sin(way); return Math.hypot(dx, dz) > 4 && (ahead < 0 || ahead > 13 || Math.abs(dz * Math.cos(way) - dx * Math.sin(way)) > 1.5 + ahead * 0.45); }));
     this.bulks.splice(0, this.bulks.length, ...this.bulks.filter((b) => free(b.x, b.z, 10)));
     if (this.green >= 0.05) put("hero", ...at(6.4, -4.9), [1.55, 1.45, 1.55], 0, way + 2.2);
     put("log", ...at(5.4, 1.5), [0.82, 0.62, 0.8], 0, -way + 1.3, 0.1);
@@ -272,7 +280,7 @@ export class Growth {
       if (!items.length) continue;
       if (LUMPS.includes(kind)) {
         const small = kind.startsWith("stone"), stuff = `lump/${small ? "stones" : kind.startsWith("branch") ? "branch" : kind}`, far: Part[] = [[`${kind}.1`, stuff]];
-        out.push({ items: packed(items), steps: near ? [{ until: small ? 9 : 30, parts: [[`${kind}.0`, stuff]], most: small ? 400 : 60 }, { until: 1e9, parts: far }] : [{ until: 1e9, parts: far }], shade: small ? null : far, radius: wideOf(kind), gone: small ? 130 : 420 });
+        out.push({ items: packed(items), steps: near ? [{ until: small ? 9 : 30, parts: [[`${kind}.0`, stuff]], most: small ? 400 : 60 }, { until: 1e9, parts: far }] : [{ until: 1e9, parts: far }], shade: small ? null : far, radius: wideOf(kind), gone: small ? 210 : 420 });
         continue;
       }
       const name = leafOf(kind), tree = TREES.includes(kind), grass = name === "grass", grown = name === "twigs", leaf = `leaf/${grown ? name : grass ? "" : `leaf-${name}`}`, bole = kind === "palm" ? "trunk" : "bark";
@@ -280,7 +288,7 @@ export class Growth {
       if (kind === "hero") { if (near) out.push({ items: packed(items), steps: [{ until: 1e9, parts: [["hero.leaves", leaf], ["hero.wood", bole]] }], shade: null, radius: 6 }); continue; }
       const steps: Herd["steps"] = [{ until: tree ? 150 : grown ? 80 : 48, parts: parts(1), most: tree ? 260 : 420 }, { until: 1e9, parts: parts(2) }];
       if (near) steps.unshift({ until: tree ? 62 : grass ? 9 : grown ? 44 : 15, parts: parts(0), most: tree ? (kind === "palm" ? 24 : 60) : grass ? 500 : grown ? 130 : 30 });
-      out.push({ items: packed(items), steps, shade: grass ? null : parts(tree ? 1 : 2), radius: wideOf(kind), gone: grass ? (kind.startsWith("reed") ? 520 : 120) : tree || grown ? 1700 : 640 });
+      out.push({ items: packed(items), steps, shade: grass ? null : tree ? [...parts(1).filter(([shape]) => shape.endsWith("leaves")), ...parts(2).filter(([shape]) => shape.endsWith("wood"))] : parts(2), radius: wideOf(kind), gone: grass ? (kind.startsWith("reed") ? 520 : 120) : tree || grown ? 1700 : 640 });
     }
     return out;
   }

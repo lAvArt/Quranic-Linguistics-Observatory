@@ -206,7 +206,7 @@ export class Place {
     const { light, sheets, above } = this, [kind, of] = name.split("/"), pair = (key: string) => Promise.all([sheets.one(key), sheets.one(`${key}-n`, false)]);
     let made: THREE.Material;
     if (kind === "leaf") { const [map, tilts] = of === "twigs" ? await pair(of) : [of ? await sheets.one(of) : null, null]; made = leafStuff(light, map, above, tilts); }
-    else { const key = kind === "lump" ? of : kind, [map, normals] = await pair(key); made = kind === "lump" ? solidStuff(light, map, normals, sheets.means[of], LUMP[of] ?? [0.42, 0.29, 0.195], above, "uv") : solidStuff(light, map, normals, sheets.means[key], key === "bark" ? [0.2, 0.145, 0.1] : [0.27, 0.2, 0.135], above, "place", key === "bark" ? 0.55 : 0.8); }
+    else { const key = kind === "lump" ? of : kind, [map, normals] = await pair(key); made = kind === "lump" ? solidStuff(light, map, normals, sheets.means[of], LUMP[of] ?? [0.33, 0.24, 0.175], above, "uv") : solidStuff(light, map, normals, sheets.means[key], key === "bark" ? [0.2, 0.145, 0.1] : [0.27, 0.2, 0.135], above, "place", key === "bark" ? 0.55 : 0.8); }
     // The side that the sun sees throws the shadow: then it begins at the foot of the thing.
     if (kind !== "leaf") made.shadowSide = THREE.FrontSide;
     if (this.stuffs.has(name)) made.dispose(); else this.stuffs.set(name, made);

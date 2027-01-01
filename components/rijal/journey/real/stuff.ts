@@ -126,7 +126,7 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
     out.mulAssign(mix(vec3(1), vec3(0.76, 0.735, 0.72), smoothstep(0.35, 0.8, stones.add(mid.g.sub(0.5).mul(0.6))).mul(path.oneMinus()).mul(town.oneMinus())));
     out.mulAssign(smoothstep(0.04, 0.2, path).mul(smoothstep(0.42, 0.22, path)).mul(-0.16).add(1));
     // Under plants the ground is dark with leaves, by water it is wet.
-    out.assign(mix(out, vec3(0.13, 0.095, 0.05).mul(paint), litter.mul(0.46)));
+    out.assign(mix(out, vec3(0.13, 0.095, 0.05).mul(paint), litter.mul(0.6)));
     const damp = smoothstep(-9, -1.5, shore.add(fine.g.sub(0.5).mul(6)).add(mid.r.sub(0.5).mul(5))), wet = smoothstep(-2.4, -0.3, shore.add(fine.r.sub(0.5).mul(1.6))).toVar();
     out.assign(mix(out, out.mul(vec3(0.6, 0.57, 0.5)), damp));
     out.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.58), wet));
@@ -243,7 +243,7 @@ export function leafStuff(light: Light, map: THREE.Texture | null, above: Above,
   const leaf: N = map ? texture(map).bias(tilts ? -1.6 : -0.9).toVar() : vec4(mix(vec3(0.44, 0.33, 0.17), vec3(0.62, 0.5, 0.29), luck), 1), spread: N = tsl.uv().mul(map ? vec2((map.image as { width: number }).width, (map.image as { height: number }).height) : 1), small: N = max(dot(dFdx(spread), dFdx(spread)), dot(dFdy(spread), dFdy(spread))).log2().mul(0.5).clamp(0, 5);
   stuff.positionNode = at.position;
   stuff.colorNode = Fn(() => {
-    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.085).clamp(0.22, 1.9).mul(vec3(0.66, 0.62, 1)) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
+    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.085).clamp(0.22, 1.9).mul(vec3(0.68, 0.635, 0.86)) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
     const out = own.mul(at.tint.rgb).mul(vec3(hue.add(1), hue.mul(0.4).add(1), hue.negate().mul(0.5).add(1))).mul(tilts ? shade.mul(shade).mul(0.75).add(0.25) : shade.mul(0.55).add(0.45));
     // Small pictures of leaves lose their edges to the gaps: the smaller the picture is on the screen, the more of the edge is kept.
     return vec4(out, map ? leaf.a.mul(small.mul(tilts ? 0.05 : 0.2).add(1)) : 1);

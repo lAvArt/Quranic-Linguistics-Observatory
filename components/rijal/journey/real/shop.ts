@@ -80,7 +80,7 @@ export class Shop {
     const packs = Promise.all([this.pack("growth"), near ? this.pack("near") : null]), { growth } = await this.laid!, [far, close] = await packs, from = (shape: string) => (far.has(shape) ? far : close!);
     // The ground at one's feet has dents by now, and what lies there lies in them.
     if (near) growth.rest();
-    return this.load(growth.herds((shape) => from(shape).full(shape), near), (shape) => { const tufts = blades(shape); return tufts ? tuft(...tufts) : from(shape).get(shape); });
+    return this.load(growth.herds((shape) => from(shape)?.full(shape) ?? false, near), (shape) => { const tufts = blades(shape); return tufts ? tuft(...tufts) : from(shape).get(shape); });
   }
   /** The ground at the feet of whoever stands there. */
   async bed(): Promise<Shape> { const { ground, stage } = await this.laid!; return ground.patch(stage.x + Math.cos(stage.way) * 10, stage.z + Math.sin(stage.way) * 10, 16, 560); }
