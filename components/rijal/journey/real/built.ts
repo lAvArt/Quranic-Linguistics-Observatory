@@ -10,6 +10,8 @@ import { FOOT } from "./water";
 
 /** What the kit's colours are made of: wood, dark, and all else a wall with its own tone. */
 const WOOD = new THREE.Color("#a5805f"), DARK = new THREE.Color("#3a2a20"), WALL = new THREE.Color("#f4eee4"), STONY = /rock|esplanade|citadel|pharos|aqsa|umayyad|tomb|porch|bridge/;
+/** How much of a bridge one boat carries, in metres. */
+const BAY = 5.4;
 
 export function fromKit(kit: Kit, piece: string): Shape | null {
   const from = kit.get(piece);
@@ -29,10 +31,13 @@ export function fromKit(kit: Kit, piece: string): Shape | null {
 export const whitened = (shape: Shape): Shape => ({ ...shape, rows: { ...shape.rows, paint: [new Float32Array((shape.rows.position[0].length / 3) * 3).fill(1), 3] } });
 
 /** Great buildings that were modelled from what is recorded of them, each in a file of its own. */
+/** What stands in the water: scripts/rijal/real/sea.mjs. */
+export const SEA = /^(boats\d|landing|causeway)$/;
 const GREAT = new Set(["mosque", "mosque-first", "enclosure", "temple", "umayyad", "hall", "palace", "dome-green", "dome-plain", "esplanade", "rock", "rock-lead", "aqsa", "aisles", "yard", "towered", "spiral", "minaret3", "minaret4", "minaretr", "pharos", "porch", "porch-marble", "mosque-stone"]);
 /** The plan has one piece for things that were not alike in every town. Which of them stood here is in cities.json. */
 function kinds(piece: string, place: string, year: number): string[] {
   switch (piece) {
+    case "wallbridge": return [/^ISKANDARIYYA/.test(place) ? "causeway" : piece];
     case "enclosure": return [/^MADINA/.test(place) ? "mosque-first" : /^(DIMASHQ|ISKANDARIYYA)/.test(place) ? "temple" : piece];
     case "porch": return [/^MAKKA/.test(place) && year >= 169 ? "porch-marble" : /^MADINA/.test(place) ? "mosque-stone" : piece];
     // A green dome is told of in Baghdad and in Wasit, a dome in Marw and over the chamber in al-Madina; of other palaces no dome is.
@@ -76,13 +81,14 @@ export class Built {
   constructor(plan: Plan, ground: Ground, place = "", year = 0) {
     const spot = new THREE.Vector3(), quat = new THREE.Quaternion(), size = new THREE.Vector3(), turn = new THREE.Euler(), tint = new THREE.Color();
     plan.parts.forEach((part, i) => {
-      if (/^(tree\d|palm)$/.test(part.piece)) return;
+      // The rock before Alexandria is part of the land here.
+      if (/^(tree\d|palm)$/.test(part.piece) || (ground.reef && part.piece === "tellstone")) return;
       part.at.decompose(spot, quat, size); turn.setFromQuaternion(quat, "YXZ"); tint.set(part.tint);
       let sy = size.y * METRES;
       const x = spot.x * METRES, z = spot.z * METRES, [w, d] = FOOT[part.piece] ?? [0.46, 0.46], sx = size.x * METRES, sz = size.z * METRES * (part.piece === "wall" ? 0.55 : 1), lift = spot.y - plan.lie(spot.x, spot.z);
       // Boats and wheels are at the water, the piers of a bridge in it, and what stands on a rock in the sea keeps its height.
-      const at = /boats/.test(part.piece) ? ground.level - 0.1 : /wheel/.test(part.piece) ? ground.level - 0.7 : /bridge/.test(part.piece) ? ground.level - 1.6 : lift > 0.001 || /tell/.test(part.piece) ? Math.max(-0.4, ground.surface(x, z)) : null;
-      const y = at !== null ? at + (/bridge|boats|wheel/.test(part.piece) ? 0 : lift * METRES) : lowest(ground, x, z, sx * w, sz * d, turn.y) - 0.12 + lift * METRES;
+      const at = /boats/.test(part.piece) ? ground.level - 0.1 : /wheel/.test(part.piece) ? ground.level - 0.7 : /bridge/.test(part.piece) ? ground.level - 1.6 : (lift > 0.001 && ground.onReef(x, z) < 0) || /tell/.test(part.piece) ? Math.max(-0.4, ground.surface(x, z)) : null;
+      const y = at !== null ? at + (/bridge|boats|wheel/.test(part.piece) ? 0 : lift * METRES) : lowest(ground, x, z, sx * w, sz * d, turn.y) - 0.12 + (ground.onReef(x, z) < 0 ? lift * METRES : 0);
       const luck = hash(i * 7 + 3, Math.round(x * 13 + z)), house = /^house/.test(part.piece);
       // The houses are only a pattern: some are low, some high, each quarter in its own way, and no two of one clay.
       const tall = house ? 0.82 + 0.3 * hash(i + 11, 5) + 0.34 * Math.max(0, layered(x / 46 + 3, z / 46, 2) - 0.36) * (part.piece === "house4" ? 0.4 : 1.4) : 1;
@@ -90,7 +96,8 @@ export class Built {
       const item: Item = { x, y, z, turn: turn.y, size: [sx, sy, sz], luck: /^(wall|tower|gate)$/.test(part.piece) ? 0.1 + luck * 0.5 : luck, tint: [tint.r, tint.g, tint.b, 1] };
       for (const kind of kinds(part.piece, place, year)) {
         // This one was modelled in metres, with its hall to the south.
-        if (kind === "mosque-first") this.add(kind, { ...item, turn: 0, size: [(sz * 0.68) / 22, 1, (sx * 1.02) / 26] });
+        if (kind === "causeway") this.add(kind, { ...item, y: ground.level });
+        else if (kind === "mosque-first") this.add(kind, { ...item, turn: 0, size: [(sz * 0.68) / 22, 1, (sx * 1.02) / 26] });
         // The map has a portico for each side of it; here it is one building.
         else if (kind === "mosque-stone") { if (!this.where.has(kind)) this.add(kind, { ...item, x: 0, z: 0, turn: 0, size: [1, 1, 1] }); }
         // On the map al-Aqsa opens at the back of its piece; this one was modelled with its arcade in front.
@@ -102,8 +109,23 @@ export class Built {
       if (!/tell/.test(part.piece)) this.bulks.push({ x, z, w: sx * w, d: sz * d, turn: turn.y, top: high * sy, great: GREAT.has(part.piece) && !/porch/.test(part.piece) });
       if (house) { this.roofs.push([x, y + sy * 0.8, z]); this.furnish(part.piece, i, { x, y, z, turn: turn.y, size: [sx, sy, sz], luck, tint: [tint.r, tint.g, tint.b, 1] }); }
     });
+    this.boats(ground);
     this.close();
     this.yards(ground);
+  }
+  /** The plan has a bridge of boats in lengths; here it is as many boats as it takes from bank to bank, no two quite alike, and a way down to the road at both ends. */
+  private boats(ground: Ground) {
+    const parts = this.where.get("wallboats") ?? [], runs: Item[][] = [];
+    this.where.delete("wallboats");
+    for (const one of parts) { const run = runs.find((r) => { const last = r[r.length - 1]; return Math.abs(last.turn - one.turn) < 0.01 && Math.hypot(last.x - one.x, last.z - one.z) < one.size[0] * 1.3; }); if (run) run.push(one); else runs.push([one]); }
+    for (const run of runs) {
+      const [a] = run, b = run[run.length - 1], ux = Math.cos(a.turn), uz = -Math.sin(a.turn), half = a.size[0] / 2, middle = [(a.x + b.x) / 2, (a.z + b.z) / 2], reach = Math.hypot(b.x - a.x, b.z - a.z) / 2 + half;
+      // From where the bank begins on one side to where it does on the other.
+      const end = (s: number) => { let d = Math.min(4, reach); while (d < reach + 8 && ground.shore(middle[0] + ux * s * d, middle[1] + uz * s * d) > 0.2) d += 0.5; return d; }, [from, to] = [-end(-1), end(1)];
+      const n = Math.max(1, Math.round((to - from) / BAY)), w = (to - from) / n, plain = { size: [w / BAY, 1, 1] as [number, number, number], tint: [1, 1, 1, 1] as [number, number, number, number] };
+      for (let i = 0; i < n; i++) { const d = from + (i + 0.5) * w, luck = hash(i + 3, Math.round(a.x)); this.add(hash(i, 7) < 0.55 ? "boats1" : "boats2", { ...plain, x: middle[0] + ux * d, y: ground.level, z: middle[1] + uz * d, turn: a.turn, luck }); }
+      for (const s of [-1, 1]) { const d = (s < 0 ? from : to) + s * 1.2; this.add("landing", { ...plain, size: [1, 1, 1], x: middle[0] + ux * d, y: ground.level, z: middle[1] + uz * d, turn: a.turn + (s < 0 ? Math.PI : 0), luck: 0.4 }); }
+    }
   }
   private add(piece: string, item: Item) { const list = this.where.get(piece) ?? []; list.push(item); this.where.set(piece, list); }
   /** What people keep on their roofs, and a tree in the court. */

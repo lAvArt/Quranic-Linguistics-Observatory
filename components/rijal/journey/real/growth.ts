@@ -127,6 +127,9 @@ export class Growth {
     const bony = (x: number, z: number) => 0.06 + ground.stony(x, z) * 0.9 + ground.rock(x, z) * 0.7 + this.wash(x, z) * 0.2 + smooth(0.12, 0.4, this.of(this.steep, x, z)) * 0.25;
     for (let i = 0, n = Math.round(74 * much + 8); i < n; i++) { const at = pick(5, 50, bony); if (at && lone(...at, 1)) this.outcrop(...at, roll() ** 1.8); }
     for (let i = 0; i < 700 * much; i++) { const x = (roll() * 2 - 1) * REACH, z = (roll() * 2 - 1) * REACH; if (roll() < Math.max(ground.stony(x, z), ground.rock(x, z) * 0.6) * 0.5) this.rubble(x, z, 2 + roll() * 3, 4 + roll() * 9, 0.9); }
+    // The rock in the sea is strewn with what the waves broke from it, most of all along its edge.
+    const { reef } = ground;
+    if (reef) for (let i = 0; i < 260; i++) { const x = reef.x + (roll() * 2 - 1) * 110, z = reef.z + (roll() * 2 - 1) * 110, e = ground.onReef(x, z); if (e < -1.6 || e > 9 || ground.trodden(x, z) > 0.2 || roll() > (e < 3 ? 0.9 : 0.25)) continue; if (roll() < 0.5) this.outcrop(x, z, roll() ** 2 * 0.5); else this.rubble(x, z, 2, 6, 2.2); }
     // Dry grass in drifts: in the washes, on stony ground and along the roads, where nobody treads.
     for (let i = 0; i < 620 * much; i++) {
       const x = (roll() * 2 - 1) * REACH, z = (roll() * 2 - 1) * REACH, path = ground.trodden(x, z), side = smooth(0.02, 0.12, path) * (1 - smooth(0.2, 0.4, path));
@@ -193,7 +196,7 @@ export class Growth {
     if (this.within(x, z)) return false;
     const { ground, roll } = this, [sx, sy, sz] = typeof size === "number" ? [size, size, size] : size, wide = wideOf(kind) * sx, tree = TREES.includes(kind), room = wide * clear * (tree ? 0.42 : 0.7);
     if (this.bare && Math.hypot(x, z) < this.bare) return false;
-    if (kind.startsWith("reed") ? ground.shore(x, z) > 1.4 : ground.shore(x, z) > -1.6) return false;
+    if (kind.startsWith("reed") ? ground.shore(x, z) > 1.4 : ground.shore(x, z) > (LUMPS.includes(kind) && ground.onReef(x, z) > -2.5 ? 2.2 : -1.6)) return false;
     if (!LUMPS.includes(kind) && (ground.rock(x, z) > 0.3 || this.of(this.steep, x, z) > 0.62)) return false;
     if (wide > 0.4 && clear > 0 && (ground.trodden(x, z) > 0.4 || (wide > 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => ground.trodden(x + a * wide * 0.42, z + b * wide * 0.42) > 0.55)))) return false;
     if (clear > 0 && wide > 0.7) {

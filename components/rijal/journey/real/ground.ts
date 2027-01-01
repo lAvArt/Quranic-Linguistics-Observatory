@@ -1,5 +1,6 @@
 import type { Vector3 } from "three";
 import { HILL_REACH, type Plan } from "../cityplans";
+import { isle, isleOf, LEVEL, TOWER, WAY, type Isle } from "./isle";
 import { hash, layered, METRES, REACH, ridged, sheetAt, smooth } from "./land";
 import type { Picture, Shape } from "./shape";
 import { blur, FAR, FOOT, FPX, read, Water, type Bank } from "./water";
@@ -46,13 +47,15 @@ export class Ground {
   readonly hasWater: boolean;
   readonly banks: Bank[];
   /** Where the water stands, in metres. */
-  readonly level = -0.62;
+  readonly level = LEVEL;
+  /** The rock in the sea before Alexandria, where there is one. */
+  readonly reef: Isle | null;
   /** How far the town goes. */
   private readonly rim: number;
   private readonly dunes: number;
   private readonly rocky: boolean;
   constructor(private readonly plan: Plan, place: string, readonly seed: number, dry: (x: number, z: number) => boolean, { dunes, rocky }: Lie) {
-    this.dunes = dunes; this.rocky = rocky;
+    this.dunes = dunes; this.rocky = rocky; this.reef = isleOf(plan, place);
     this.water = new Water(plan, place, dry, seed);
     this.hasWater = this.water.any; this.banks = this.water.banks;
     let rim = 60;
@@ -78,7 +81,7 @@ export class Ground {
   /** 0 to 1: open ground that is strewn with stones. */
   stony = (x: number, z: number) => smooth(0.56, 0.7, layered(x / 44 + this.seed, z / 44 + 21, 3)) * (1 - smooth(0.02, 0.12, this.town(x, z))) * (1 - smooth(-12, -4, this.shore(x, z)));
   /** 0 to 1: bare rock. */
-  rock = (x: number, z: number) => (this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) * (1 - this.levelled(x, z)) : 0);
+  rock = (x: number, z: number): number => (this.reef && this.onReef(x, z) > -5 ? smooth(-3, 0.5, this.onReef(x, z)) : this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) * (1 - this.levelled(x, z)) : 0);
   private levelled = (x: number, z: number) => (this.cut && Math.abs(x) < REACH - 2 && Math.abs(z) < REACH - 2 ? read(this.cut.level, PX, REACH, x, z) : 0);
 
   /** The hills of the plan once the town has been cut into them: how high, and how much of each place is level. */
@@ -113,18 +116,32 @@ export class Ground {
     for (let j = Math.max(0, Math.floor(v - s)); j <= Math.min(PX - 1, v + s); j++) for (let i = Math.max(0, Math.floor(u - s)); i <= Math.min(PX - 1, u + s); i++) { const dx = (i + 0.5 - u) / k, dz = (j + 0.5 - v) / k; each(j * PX + i, Math.hypot(dx, dz), dx, dz); }
   }
 
+  /** How far a place lies within the shore of the rock in the sea: less than 0 outside of it. */
+  onReef = (x: number, z: number): number => { const { reef } = this; if (!reef || Math.hypot(x - reef.x, z - reef.z) > 125) return -99; return isle(...reef.own(x, z)); };
+  /** The rock over the water: a low shelf that the sea has broken into steps, higher to the middle, and level where the lighthouse stands and where people walk to it. */
+  private shelf(x: number, z: number, e: number): number {
+    const [p, q] = this.reef!.own(x, z), torn = (layered(x / 7.3, z / 7.3 + 3, 3) - 0.5) * 5.4, [tp, tq, high] = TOWER;
+    const step = smooth(-0.9, 1.1, e + torn * 0.3) * 1.25 + smooth(4.6, 5.9, e + torn) * 0.85 + smooth(9.4, 10.6, e + torn * 1.2) * 0.8, rough = (ridged(x / 9 + 4, z / 9, 3) - 0.45) * 1.7 * smooth(0.5, 5, e) + (ridged(x / 3.7, z / 3.7 + 6, 2) - 0.45) * 0.55;
+    const base = 1 - smooth(25, 31, Math.max(Math.abs(p - tp), Math.abs(q - tq))), walk = 1 - smooth(2.6, 6.5, Math.hypot(p - Math.max(WAY.p, Math.min(tp, p)), q - Math.max(1, Math.min(p < WAY.p + 5 ? 26 : 1, q)))), even = Math.max(base, walk * 0.9 * smooth(0, 4, e)), to = base > walk ? high : WAY.high + (high - WAY.high) * smooth(WAY.p + 6, tp - 28, p);
+    return LEVEL - 0.75 + (step + rough) * (1 - even) + (to + 0.75) * even;
+  }
+
   /** Roads that leave by the gates, or where the streets end, and wander off over the land. */
   private lay() {
     const gates = this.plan.parts.filter((p) => p.piece === "gate").map((p) => [p.at.elements[12] * METRES, p.at.elements[14] * METRES] as [number, number]), from = gates.length ? gates.slice(0, 6) : [0.5, 2.2, 3.9].map((a): [number, number] => { let r = 172; while (r > 20 && this.town(Math.cos(a) * r, Math.sin(a) * r) < 0.12) r -= 4; return [Math.cos(a) * (r - 6), Math.sin(a) * (r - 6)]; });
     from.forEach(([x, z], n) => {
-      let way = Math.atan2(z, x);
+      let way = Math.atan2(z, x), kept = 2;
+      const first = way;
       const line: [number, number][] = [[x - Math.cos(way) * 8, z - Math.sin(way) * 8]], turn = (hash(n, this.seed) - 0.5) * 0.02;
       for (let i = 0; i < 230; i++) {
         line.push([x, z]);
         way += turn + (layered(i * 0.12, n * 9 + this.seed, 2) - 0.5) * 0.14;
         // Roads go round the water and between the hills.
         const s = [0, -0.5, 0.5, -1.1, 1.1, 1.8, -1.8].find((t) => this.shore(x + Math.cos(way + t) * 13, z + Math.sin(way + t) * 13) < -7 && this.hill(x + Math.cos(way + t) * 30, z + Math.sin(way + t) * 30) < 9) ?? 0;
-        way += s * 0.45; x += Math.cos(way) * 5; z += Math.sin(way) * 5;
+        way += s * 0.45;
+        // One that the water sends back to where it came from ends before it turns.
+        const off = Math.abs(way - first); if (off < 0.8) kept = line.length; else if (off > 2) { line.length = kept; break; }
+        x += Math.cos(way) * 5; z += Math.sin(way) * 5;
       }
       for (let i = 1; i < line.length; i++) {
         if (this.shore(...line[i]) > -2) break;
@@ -169,6 +186,7 @@ export class Ground {
     // Banks: the land comes down to the water, and beyond the town, where the sheet is coarse, the water is only painted on it.
     const d = this.shore(x, z);
     if (d > -26) { const k = smooth(-24, -4, d), deep = 1 - smooth(262, 280, Math.max(Math.abs(x), Math.abs(z))); h = h * (1 - k) + 0.3 * k - 0.86 * smooth(-5.5, 0, d) - deep * (0.1 + 2.6 * smooth(0, 9, d)) * smooth(-0.6, 0.3, d); }
+    if (this.reef) { const e = this.onReef(x, z); if (e > -3) { const k = smooth(-3, 0, e); h = h * (1 - k) + this.shelf(x, z, e) * k; } }
     return h;
   }
 
