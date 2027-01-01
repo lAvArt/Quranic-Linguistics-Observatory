@@ -271,8 +271,8 @@ rare words both texts share, death years, nisbas, kunyas, titles such as شها�
 A pair stays open if somebody else fits almost as well; the reader's answers (next
 section) come last.
 
-422,874 entries become 170,745 people (`persons.jsonl`): 12,819 with a person of the
-backbone, 46,244 new ones in two or more books, 111,682 in one book only. 282,458 entries
+422,874 entries become 170,418 people (`persons.jsonl`): 12,817 with a person of the
+backbone, 46,153 new ones in two or more books, 111,448 in one book only. 282,705 entries
 stand with another. Every entry says how it got there: `backbone`, `companions`,
 `joined`, `read` (the reader's answer), `line` (five or more fathers in common),
 `name` (a mention placed by its name alone) or `alone`. All joins are tier B. The id is the backbone's, or else the first of his
@@ -280,10 +280,10 @@ entries; any id used before still leads to him through `entries` and `also`.
 
 | Test | Result |
 | --- | --- |
-| every known link hidden, then compared | 118,289 joined pairs, 99.65 % right; 88.2 % of the 133,686 true pairs found |
-| unlinked people, death years held back | within 2 years: 86.5 % at score 5–6, 88.0 % at 6–8, 92.4 % at 8+ |
+| every known link hidden, then compared | 118,288 joined pairs, 99.64 % right; 88.2 % of the 133,675 true pairs found |
+| unlinked people, death years held back | within 2 years: 86.6 % at score 5–6, 88.2 % at 6–8, 92.5 % at 8+ |
 | the same, died after 700 AH | 95.7 % |
-| people with an entry whose father contradicts most of the others (`check_mixed.py`) | 552 of 52,469 (1.1 %; 492 before round `x`); of the last 60, the first 14 were looked at: all famous men whose books write the father differently |
+| people with an entry whose father contradicts most of the others (`check_mixed.py`) | 629 of 52,409 (1.2 %; 552 before round `y`, 492 before round `x`); the joins of round `y` whose names, fathers or years differ were all read: slips and misspelt fathers, no wrong join seen |
 | one critic on one man, quoted in two books that only joining brought together | same side in 96.1 % (books linked before: 96.0 %) |
 
 Most years that differ in the second test are books disagreeing about one man, so it
@@ -298,6 +298,11 @@ understates the joins. Rules that came from famous men who were in pieces, or mi
   has twice, among them Abu Saʿid al-Khudri.
 - Of several lines of fathers, the one that contains most of the others is his: the
   longest may skip a generation, as in "أحمد بن حنبل بن هلال بن أسد".
+- Where the lines differ, the books vote (`by_vote`): his is the one that most books bear out. Before,
+  one faulty heading ("زيد بن الخطاب" over the life of Zayd b. Aslam) could rename a famous man, and
+  then every list that names him lost him. The vote also put right old slips, such as جريح for Ibn
+  Jurayj, and settled about 4,000 more names in the lists.
+- A son whose life one book heads with his father's name does not compete for the mentions of the father.
 - Praise before a name hid the most famous: "شيخ الإسلام علم الأعلام … أحمد بن علي" is Ibn
   Hajar. An opening that is no name is skipped, unless a word on the way ("مولى", "عمة",
   "أخبرنا") says that the name after it is somebody else's.
@@ -307,7 +312,7 @@ understates the joins. Rules that came from famous men who were in pieces, or mi
   الفرج المبارك"); there the kunya goes. Early books know some fathers by it alone, so
   there it stays: dropping it everywhere made the relations worse.
 
-Still weak: about one true pair in eight is missed by the script, so 170,745 is not a
+Still weak: about one true pair in eight is missed by the script, so 170,418 is not a
 count of people. If a book lists a man twice, its two entries can block everyone else.
 Letting such pairs stop blocking was tried and dropped: 2 of 22 new joins read were
 wrong. `persons-open.tsv` holds what was left open.
@@ -316,13 +321,13 @@ wrong. `persons-open.tsv` holds what was left open.
 
 Where the evidence of `join_people.py` was not enough, a model (Fable, then Opus 5.6)
 read both texts and said same, different or unsure (`PAIRS_SPEC.md`,
-`make_pair_batches.py`, `score_pairs.py`). Nine rounds (`p` to `x`), 47,010 answers. Pairs with a known
+`make_pair_batches.py`, `score_pairs.py`). Ten rounds (`p` to `y`), 47,509 answers. Pairs with a known
 answer were hidden among the questions:
 
 | Hidden pairs | Fable | Opus |
 | --- | --- | --- |
-| known to be two men | 893: 98.4 % different, 2 called the same | 1,209: 99.3 %, 2 called the same |
-| known to be one man | 1,060: 99.3 % the same, 3 called different | 1,182: 99.2 %, 6 called different |
+| known to be two men | 893: 98.4 % different, 2 called the same | 1,272: 99.3 %, 2 called the same |
+| known to be one man | 1,060: 99.3 % the same, 3 called different | 1,245: 99.2 %, 6 called different |
 | namesakes with two to four names in common | 140: 123 different, 15 unsure; the 2 called the same are one man whom the book lists twice | |
 
 Of the open pairs, 96.6 % of the likely ones and 94.7 % of those with a rival are the same
@@ -344,6 +349,16 @@ hidden controls right, among them 26 pairs of namesakes who share teachers. The 
 the 370, mostly for a year 10 or 20 off; after reading the texts they went into `checked_pairs.tsv`, with four
 refused in earlier rounds. Nobody came apart; 232 of the 325 are now part of
 somebody on the map, 93 stay beside it. Shared teachers and students are the best sign of a piece.
+
+**Small namesakes of well-known people (round `y`, 2027-01-01).** `make_pair_batches.py --round y
+--namesakes` asks about every record with a written life and fewer than ten teachers and students that
+goes by the short name of somebody with fifty or more: 458 pairs on 448 records. Opus found 329 the same, 122
+different, 7 unsure, and had all 44 hidden controls right. 325 of the 448 are now part of the
+well-known man. Seven were refused for a misprinted year or a woman not marked as one; after reading
+the texts they went into `checked_pairs.tsv`. Ikrima, who had been two people, has 636
+teachers and students now. Four mentions of one line, which two men fit equally, were let go.
+Still weak: a man whom the lists call by his kunya ("أبو أيوب الأنصاري", "أبو جعفر الرازي") can lose
+some of those names when his piece under that kunya joins him; they stay open, they do not go to another.
 
 **Pairs settled by looking** are in `tools/rijal/checked_pairs.tsv`, each with its reason and no
 book text. They go before every other rule: "same" joins in spite of the years (al-Baji died in
@@ -387,9 +402,9 @@ should read these files, those of the next sections, and nothing before them:
 
 | File | Content |
 | --- | --- |
-| `map-people.jsonl` | 171,269 people: name to print, kunyas, nisbas, trades, bynames, born, died, all years given, entries, ids in the sources, number of teachers, students and critics |
-| `map-relations.jsonl` | 275,317 teacher → student pairs between 76,552 people, with the rule, the isnad count and every source; 82,502 are stated in three books or more |
-| `map-verdicts.jsonl` | 45,061 pairs of critic and person, for 21,707 people (4,862 with three critics or more); each wording with the books that quote it. All 55 critics are people of the map themselves |
+| `map-people.jsonl` | 170,560 people: name to print, kunyas, nisbas, trades, bynames, born, died, all years given, entries, ids in the sources, number of teachers, students and critics |
+| `map-relations.jsonl` | 273,626 teacher → student pairs between 76,471 people, with the rule, the isnad count and every source |
+| `map-verdicts.jsonl` | 44,769 pairs of critic and person, for 21,560 people (4,819 with three critics or more); each wording with the books that quote it. All 55 critics are people of the map themselves |
 
 171 people carry `unnamed`: the cut of a book left a sentence where the name should
 be ("في شعبان"). Do not show them.
@@ -415,8 +430,8 @@ name. A birth year from one book is dropped if two or more of his teachers and s
 and most of them, rule it out. A wrong man of the right time passes both checks.
 
 `export_map.py` (15 s) makes the smaller files for the interface in `export/`: `graph.json`
-with the 57,474 people of two books or more and the 81,766 relations among them that three
-books state, `more.json` with the 25,599 people of one book whose life was read, `places.json`,
+with the 57,382 people of two books or more and the 82,198 relations among them that three
+books state, `more.json` with the 25,364 people of one book whose life was read, `places.json`,
 and 2,048 files in `detail/` with everything on a person of either list.
 Run `export_sources.py` after it, since it empties the folder: `sources.json` names the 94
 books behind the entry ids, from the OpenITI headers and catalogue.
@@ -486,20 +501,20 @@ Siyar already have facts, so they only got names and cards (`CARD_SPEC.md`,
 `make_card_batches.py`). `validate_life.py` drops every fact whose quote is not in the
 text; none had to be dropped so far. `attach_lives.py` writes `map-lives.jsonl`.
 
-State on 2027-01-01: 62,056 people have a life, each with an English name and a card:
-86,075 places, 22,054 offices, 40,234 kin, 26,241 meetings, 38,775 events, 12,863 works. Death
-years are within one year of the scripts' in 96.9 % of 21,211; 4,686 people have a death year and
-1,056 a birth year that only the reader found. Read are everyone in two books or more whose books
+State on 2027-01-01: 61,729 people have a life, each with an English name and a card:
+85,859 places, 22,003 offices, 40,161 kin, 26,184 meetings, 38,756 events, 12,816 works. Death
+years are within one year of the scripts' in 96.9 % of 21,083; 4,647 people have a death year and
+1,048 a birth year that only the reader found. Read are everyone in two books or more whose books
 tell enough, and of the people of one book 726 of 927 batches. **Unread: 201 batches** of those
 (`pending_reading.py life`). They are not poor in facts, as was thought before: 14,937 of the
 23,556 people read on 2027-01-01 have three facts or more.
 
-**On the map and beside it.** The map draws people of two books or more (57,474, of whom 36,413
-have a life). Since 2027-01-01 the people of one book with a life (25,599; 44 more have no name of
+**On the map and beside it.** The map draws people of two books or more (57,382, of whom 36,321
+have a life). Since 2027-01-01 the people of one book with a life (25,364; 42 more have no name of
 their own) can be searched and opened too, but are not drawn: one book is thin ground for a link,
 and two in three of them have no teacher or student recorded. People of one book without a life
 are only counted. `books` leaves out the backbone (Tahdhib al-Kamal, Siyar, Taqrib, hadith-kg):
-373 of the 25,599 have 0, and 239 are in two sources or more once it is counted. The page
+372 of the 25,364 have 0, and about 240 are in two sources or more once it is counted. The page
 therefore says "too few books", not "one book".
 
 2,097 people were read twice, mostly because joining brought two records together after the
@@ -801,11 +816,13 @@ migration in an in-memory Postgres (PGlite) with Supabase's default grants;
   Tahdhib al-Kamal nor Siyar. The Companions now have theirs (`companions.jsonl`);
   the third of ب entries still unlinked needs spelling variants.
 - Lives still unread: 201 batches of people of one book, for the weekly window.
-- 791 pairs in `persons-open.tsv` have never been judged; the new birth and death years will raise
-  more. Next round: `make_pair_batches.py --round y`
-  (add y to the patterns in `score_pairs.py` and `pending_reading.py`).
-- 350 records with fewer than ten teachers and students carry the short name of one of 272 people who
-  have fifty or more. Many are pieces of them, some are namesakes: a round of its own.
+- Round `y` left out the small records without a written life: 1,768 of them, 1,599 in one book only, carry
+  the name of somebody with fifty teachers and students or more (129 were asked about in earlier rounds).
+  `namesakes()` takes its names from `map-lives.jsonl`; it must read `map-people.jsonl` too. Another 95
+  records with ten to forty-nine links share such a name, among them two of Abu Idris al-Khawlani.
+- About 790 pairs in `persons-open.tsv` have never been judged; the new birth and death years will raise
+  more. Next round: `make_pair_batches.py --round z`
+  (add z to the patterns in `score_pairs.py` and `pending_reading.py`).
 - Jabal coverage: ب–ش come from the born-digital vol. 1 (2019, بوب → شهق),
   ص–هـ and أوي from scan vols 3–4. All four scan volumes were read a second time on 2027-01-01, see §2.
 - Source quirks seen so far: one empty entry header in Siyar vol. 1
