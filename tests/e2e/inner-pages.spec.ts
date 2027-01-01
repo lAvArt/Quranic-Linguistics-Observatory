@@ -91,3 +91,41 @@ test("the first thing on study leads to a quiz on that word", async ({ page }) =
   await page.getByTestId("study-start-quiz").click();
   await expect(page).toHaveURL(/\/en\/quiz\?root=/, { timeout: 60_000 });
 });
+
+test("study names the last view in words and opens that very view again", async ({ page }) => {
+  await page.goto("/en?viz=root-network&surah=2&root=%D8%B5%D8%A8%D8%B1");
+  await expect(page.getByTestId("thread-steps").or(page.locator(".thread-steps"))).toBeVisible({ timeout: 60_000 });
+  await page.goto("/en/study");
+  const resume = page.locator(".study-panel-block", { hasText: en.Profile.lastView });
+  await expect(resume).toContainText(en.VizCatalog["root-network"].name);
+  await expect(resume).toContainText("Al-Baqarah");
+  await expect(resume).not.toContainText("root-network");
+  await resume.getByRole("button").click();
+  await expect(page).toHaveURL(/viz=root-network&surah=2&root=/, { timeout: 60_000 });
+});
+
+for (const locale of ["en", "ar"]) {
+  test(`the reader's text starts at the top of the phone (${locale})`, async ({ page }) => {
+    await page.goto(`/${locale}?viz=dependency-tree&surah=2&ayah=153`);
+    await expect(page.locator(".thread-steps")).toBeVisible({ timeout: 60_000 });
+    const bar = page.locator(".ayah-words > div").first();
+    await expect.poll(async () => (await bar.boundingBox())!.y, { timeout: 15_000 }).toBeLessThan(120);
+  });
+}
+
+for (const width of [1000, 1100, 1366]) {
+  test(`the sentence under the title stays clear of the steps (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 768 });
+    for (const locale of ["en", "ar"]) {
+      await page.goto(`/${locale}?viz=root-network&surah=2&root=%D8%B5%D8%A8%D8%B1`);
+      await expect(page.locator(".thread-step").first()).toBeVisible({ timeout: 60_000 });
+      await page.evaluate(() => document.fonts.ready);
+      const over = () => page.evaluate(() => {
+        const box = (s: string) => document.querySelector(s)?.getBoundingClientRect(), said = box(".thread-invite"), bar = box(".thread")!;
+        return [...document.querySelectorAll(".thread .thread-step, .thread .thread-thing")].map((e) => e.getBoundingClientRect())
+          .filter((r) => r.width > 0 && ((said && r.left < said.right - 1 && r.right > said.left + 1) || r.left < bar.left - 1 || r.right > bar.right + 1)).length;
+      });
+      await expect.poll(over, { message: locale, timeout: 10_000 }).toBe(0);
+    }
+  });
+}

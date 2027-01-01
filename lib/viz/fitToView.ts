@@ -182,9 +182,11 @@ function getVerticalOcclusionInset(svg: Element, vh: number): { top: number; bot
   const pxToUser = vh / svgRect.height;
 
   const statusOverlap = getElementOverlap(getOccludingElement(STATUS_BAR_SELECTOR), svgRect);
-  const top = statusOverlap ? Math.max(0, statusOverlap.rect.bottom - svgRect.top) * pxToUser : 0;
+  // On a phone the reader keeps this bar at its foot, above the tabs: there it takes room from below.
+  const statusAtFoot = !!statusOverlap && statusOverlap.rect.top > svgRect.top + svgRect.height / 2;
+  const top = statusOverlap && !statusAtFoot ? Math.max(0, statusOverlap.rect.bottom - svgRect.top) * pxToUser : 0;
 
-  let stripBottom = 0;
+  let stripBottom = statusOverlap && statusAtFoot ? (svgRect.bottom - statusOverlap.rect.top) * pxToUser : 0;
   for (const selector of BOTTOM_STRIP_SELECTORS) {
     const el = getOccludingElement(selector);
     if (!el || getComputedStyle(el).position !== "fixed") continue;

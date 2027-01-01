@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import { useAuth } from "@/lib/context/AuthContext";
 import { useKnowledge } from "@/lib/context/KnowledgeContext";
-import { useRecentExplorationState } from "@/lib/hooks/useRecentExplorationState";
+import { lastPlace, useRecentExplorationState } from "@/lib/hooks/useRecentExplorationState";
+import { surahDisplayName } from "@/lib/data/surahData";
 import { useQuizProgressSummary } from "@/lib/quiz/useQuizProgressSummary";
 import type { TrackedRoot } from "@/lib/cache/knowledgeCache";
 import AppWorkspaceShell from "@/components/ui/AppWorkspaceShell";
@@ -26,6 +27,7 @@ const FIRST_ROOT = "رحم";
 export default function StudyHub({ showBackLink = false, title }: StudyHubProps) {
   const locale = useLocale();
   const t = useTranslations("Profile");
+  const tCatalog = useTranslations("VizCatalog");
   const tAuth = useTranslations("Auth");
   const router = useRouter();
   const { user, signOut, updateProfile, loading: authLoading } = useAuth();
@@ -42,7 +44,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
     declineMigration,
   } = useKnowledge();
   const importRef = useRef<HTMLInputElement>(null);
-  const recentExploration = useRecentExplorationState();
+  const recentExploration = lastPlace(useRecentExplorationState());
   const quizProgress = useQuizProgressSummary();
   // Profile identity (account panel): avatar from OAuth metadata (Google
   // users carry one) + an editable display name persisted to user_metadata.
@@ -287,20 +289,21 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
 
                 {recentExploration ? (
                 <article className="study-panel-block">
-                  <span className="study-section-kicker">{t("resumeExploration")}</span>
                   <div className="study-detail-row">
                     <span>{t("lastView")}</span>
                     <strong>
-                      {recentExploration.lastVisualizationMode}
-                      {recentExploration.lastSurahId ? ` ${t("inSurah", { surahId: recentExploration.lastSurahId })}` : ""}
+                      {tCatalog(`${recentExploration.view}.name` as never)}
+                      {recentExploration.surah ? ` · ${surahDisplayName(recentExploration.surah, locale)}` : ""}
                     </strong>
                   </div>
+                  {recentExploration.root ? (
                   <div className="study-detail-row">
                     <span>{t("rootLabel")}</span>
-                    <strong>{recentExploration.lastRoot || t("noRecentRoot")}</strong>
+                    <strong>{recentExploration.root}</strong>
                   </div>
+                  ) : null}
                   <div className="ui-card-actions">
-                    <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push("/?viz=radial-sura")}>
+                    <button type="button" className="ui-btn ui-btn-primary" onClick={() => router.push(recentExploration.href)}>
                       {t("resumeInExplore")}
                     </button>
                   </div>
@@ -601,6 +604,7 @@ export default function StudyHub({ showBackLink = false, title }: StudyHubProps)
 
       <style jsx>{`
         .study-start {
+          margin-bottom: 16px;
           display: grid;
           justify-items: center;
           gap: 0.6rem;

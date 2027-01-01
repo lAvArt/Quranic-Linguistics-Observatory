@@ -335,8 +335,8 @@ test.describe("auth and study access", () => {
     await expect(metric(page, study.statsTotal)).toHaveText("2");
     await expect(metric(page, study.statsLearned)).toHaveText("1");
     await expect(page.locator(".study-root-pill")).toHaveCount(2);
-    const resume = page.locator(".study-panel-block").filter({ hasText: study.resumeExploration });
-    await expect(resume).toContainText("root-network");
+    const resume = page.locator(".study-panel-block").filter({ hasText: study.lastView });
+    await expect(resume).toContainText(en.VizCatalog["root-network"].name);
     await expect(resume).toContainText(HAMD);
   });
 
@@ -351,7 +351,7 @@ test.describe("auth and study access", () => {
 
     await page.goto("/en/study");
     await page.getByRole("button", { name: study.resumeInExplore }).click();
-    await expect(page).toHaveURL(/\/en\?viz=radial-sura/, { timeout: 60_000 });
+    await expect(page).toHaveURL(/\/en\?viz=root-network&surah=1&root=/, { timeout: 60_000 });
 
     await page.goto("/en/study");
     await studyTab(page, study.dataAndAccount).click();

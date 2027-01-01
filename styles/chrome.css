@@ -1690,17 +1690,19 @@ html:has(.locale-shell[lang="ar"]) {
   cursor: default;
 }
 
+/* The steps keep their width; the sentence or the trail before them gives way. */
 .thread-steps {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  min-width: 0;
+  max-width: 100%;
 }
 
 .thread-thing {
   flex: 0 1 auto;
+  max-width: 11em;
   overflow: hidden;
   color: var(--ink-secondary);
   text-overflow: ellipsis;
@@ -1718,6 +1720,27 @@ html:has(.locale-shell[lang="ar"]) {
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* With less room, the sentence and the name (it is in the row above) make way for the steps. */
+@media (max-width: 1279px) {
+  .thread:has(.thread-steps) .thread-invite,
+  .thread-thing {
+    display: none;
+  }
+
+  /* One line always: views place their own controls right under it. */
+  .thread-steps {
+    flex-shrink: 1;
+    justify-content: safe flex-end;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .thread-step {
+    padding-inline: 9px;
+  }
 }
 
 :is(.thread-stop, .thread-step):focus-visible {
