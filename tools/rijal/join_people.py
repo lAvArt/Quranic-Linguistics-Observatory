@@ -764,7 +764,7 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
             i = root[i]
         return i
     against: dict[int, set[int]] = defaultdict(set)
-    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely", "dates", "died", "line", "spelt", "life", "piece") or r["v"] == "different")]
+    asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely", "dates", "died", "line", "spelt", "life", "piece", "namesake") or r["v"] == "different")]
     n = Counter()
     sure = [(v, at[a], at[b]) for v, a, b in checked() if a in at and b in at]
     certain = {(min(a, b), max(a, b)) for v, a, b in sure if v == "same" and a != b}
@@ -808,6 +808,30 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
         n["same"] += 1
     print("the reading model's answers:", ", ".join(f"{k} {v:,}" for k, v in n.most_common()))
     return [x for i, x in enumerate(people) if root[i] == i]
+
+
+def by_vote(people: list[Item], rows: list[tuple]) -> list[Item]:
+    """His line of fathers is the one that most books bear out, each with its own line or the
+    beginning or a shorter form of it. `take` only counts the different lines, so the heading of one book
+    ("زيد بن الخطاب" over the life of Zayd b. Aslam) could rename a famous man, and then
+    every list that names him lost him."""
+    line = {r[0]: r[3] for r in rows}
+    n = 0
+    for x in people:
+        if books(x) < 3 or len(x.chains) < 2:
+            continue
+        votes: dict[tuple, set] = defaultdict(set)
+        for e in x.ids:
+            if line.get(e):
+                votes[line[e]].add(e.split("-")[0])
+        own = {c: len(v) for c, v in votes.items()}
+        for c in x.chains:
+            own.setdefault(c, 1)  # the backbone's
+        best = max(x.chains, key=lambda c: (sum(k for d, k in own.items() if is_subsequence(d, c)), len(c), c))
+        n += best[:3] != x.chain[:3]
+        x.chain = best
+    print(f"named by the line most books bear out, unlike before: {n:,}")
+    return people
 
 
 def by_line(people: list[Item], how: dict[str, str]) -> list[Item]:
@@ -888,10 +912,14 @@ def by_name(people: list[Item], how: dict[str, str]) -> list[Item]:
         for i in by_kun[c[0]] if kunya and len(c) == 1 else pair[c[:2]]:
             p = people[i]
             if (p.female != x.female or p.years and min(p.years) > hi + 20 or len(c) > 1 and not any(len(d) >= len(c) and lines_agree(c, d) for d in p.chains)
-                    or x.nis and p.nis and not x.nis & p.nis or x.kun and p.kun and not x.kun & p.kun):
+                    or x.nis and p.nis and not x.nis & p.nis or x.kun and p.kun and not x.kun & p.kun or kept_apart(p, x)):
                 continue
             fits.append((books(p), i))
         fits.sort(reverse=True)
+        # One book heads the life of Muhammad, died 148, with his father's name "عبد الرحمن بن أبي ليلى":
+        # where the father fits, a son who bears the name by such a slip does not compete.
+        if len(c) > 1 and any(people[i].chain[:2] == c[:2] for _, i in fits):
+            fits = [f for f in fits if people[f[1]].chain[:2] == c[:2] or people[f[1]].chain[1:3] != c[:2]]
         first, second = fits[0][0] if fits else 0, fits[1][0] if len(fits) > 1 else 0
         if first < 2 or second and (first < 8 or first < 4 * second):
             n["nobody fits" if not fits else "several fit"] += 1
@@ -1021,7 +1049,7 @@ def main() -> None:
             start[p["person"]] = x
     before = len(start)
     people, open_, likely = run(list(start.values()), w)
-    people = by_name(by_line(by_reading(people, how), how), how)
+    people = by_name(by_vote(by_line(by_reading(people, how), how), rows), how)
     kept = [x for x in people if x.person or not all("#" in b for b in x.books) or books(x) > 1]
     print(f"left out: {len(people) - len(kept):,} mentions that nobody else explains ({sum(len(x.ids) for x in people) - sum(len(x.ids) for x in kept):,} records)")
     with (D / "mentions-open.tsv").open("w", encoding="utf-8", newline="\n") as fh:
