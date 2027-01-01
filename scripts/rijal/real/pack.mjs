@@ -21,6 +21,15 @@ export class Pack {
     }
     this.table[name] = row;
   }
+  /** Takes over what a file has and this has not. */
+  take(file) {
+    const old = fs.readFileSync(file), long = old.readUInt32LE(0), rows = JSON.parse(old.subarray(4, 4 + long));
+    for (const [name, row] of Object.entries(rows)) {
+      if (this.table[name]) continue;
+      for (const one of Object.values(row.streams)) { const even = one[1] + (-one[1] & 3), from = 4 + long + one[0]; this.parts.push(old.subarray(from, from + even)); one[0] = this.size; this.size += even; }
+      this.table[name] = row;
+    }
+  }
   write(file) {
     const text = Buffer.from(JSON.stringify(this.table)), even = Buffer.concat([text, Buffer.alloc(-text.length & 3, 32)]), long = Buffer.alloc(4);
     long.writeUInt32LE(even.length);

@@ -1,6 +1,7 @@
 /**
  * Draws the twigs that bushes and trees are clothed in: four kinds of leaves side by side,
- * and of each a full twig, a thin one, a young shoot and a close tuft for what is far away.
+ * and of each a full twig, a thin one, a young shoot, a tuft, a spray of many shoots from one
+ * foot, and a close pad for what is far away. Dry straw stands where a thin dry twig would.
  * Every leaf is laid in space and drawn with its own colour and tilt, so nothing here is
  * taken from anyone: public/rijal/real/twigs.webp and twigs-n.webp.
  *
@@ -11,11 +12,11 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const { hypot, sin, cos, PI, min, max, floor, abs, sqrt } = Math;
-/** The kinds from left to right, and their four pictures from the top. */
-export const KINDS = ["olive", "feather", "salt", "dry"], SHAPES = { full: 0, thin: 1, shoot: 2, tuft: 3 };
+/** The kinds from left to right, and their six pictures from the top. */
+export const KINDS = ["olive", "feather", "salt", "dry"], SHAPES = { full: 0, thin: 1, shoot: 2, tuft: 3, spray: 4, pad: 5 }, ROWS = 6;
 /** One picture: its middle and half sides, `v` counted from the top as in all pictures of plants. A twig stands with its foot at the lower edge. */
-export const FRAMES = KINDS.flatMap((_, k) => [0, 1, 2, 3].map((s) => ({ mid: [(k + 0.5) / 4, (s + 0.5) / 4], wide: [0.1235, 0], long: [0, -0.1235] })));
-export const frameOf = (kind, shape) => KINDS.indexOf(kind) * 4 + SHAPES[shape];
+export const FRAMES = KINDS.flatMap((_, k) => Object.values(SHAPES).map((s) => ({ mid: [(k + 0.5) / 4, (s + 0.5) / ROWS], wide: [0.494 / 4, 0], long: [0, -0.494 / ROWS] })));
+export const frameOf = (kind, shape) => (kind === "straw" ? frameOf("dry", "") + SHAPES.thin : KINDS.indexOf(kind) * ROWS + (kind === "dry" && shape === "thin" ? 0 : SHAPES[shape] ?? 0));
 
 const SIDE = 384, D = 3, S = SIDE * D;
 let seed = 5; const roll = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, about = (v, by) => v + (roll() - 0.5) * 2 * by;
@@ -78,12 +79,25 @@ function twig(sheet, kind, foot, way, long, thick, { size = 1, deep = 0, keep = 
 }
 const DRAW = {
   full: (s, k) => twig(s, k, [0, -1, 0], [about(0, 0.06), 1, 0.05], 1.86, 0.02, { sides: 6, keep: k === "dry" ? 0.35 : k === "feather" ? 0.85 : 0.62, size: 1.12 }),
-  thin: (s, k) => twig(s, k, [0.02, -1, 0], [about(0, 0.05), 1, 0.1], 1.9, 0.017, { sides: 4, keep: k === "dry" ? 0.12 : 0.62, young: 0.1, size: 1.15 }),
+  thin: (s, k) => (k === "dry" ? straw(s) : twig(s, k, [0.02, -1, 0], [about(0, 0.05), 1, 0.1], 1.9, 0.017, { sides: 4, keep: 0.62, young: 0.1, size: 1.15 })),
   shoot: (s, k) => { twig(s, k, [0, -1, 0], [0.03, 1, 0], 1.92, 0.013, { sides: 0, young: 0.55, keep: k === "dry" ? 0.2 : 1, size: 1.05 }); if (k !== "olive") twig(s, k, [0.01, -0.8, 0], [0.24, 1, 0.1], 1.55, 0.011, { sides: 0, young: 0.5, keep: k === "dry" ? 0.2 : 1 }); },
   // Many small twigs from one place, to all sides: what a tuft at the end of a bough is from afar.
   tuft: (s, k) => { for (let i = 0; i < 19; i++) { const a = i * 2.39996, y = 1 - (2 * (i + 0.5)) / 19, r = sqrt(1 - y * y), d = [cos(a) * r, y * 0.95 + 0.12, sin(a) * r]; twig(s, k, add([about(0, 0.12), about(-0.05, 0.12), about(0, 0.12)], d, 0.03), d, about(0.72, 0.13), 0.01, { sides: 3, deep: 1, size: 0.78, keep: k === "dry" ? 0.3 : 0.7, young: max(0, d[1]) * 0.3 }); } },
+  // Many shoots from one foot, leafy from the ground on: what a cushion is set with.
+  spray: (s, k) => { const n = k === "dry" ? 22 : 17; for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n - 0.5) * 1.75 + about(0, 0.07), long = min(1.84 / cos(a), 0.84 / max(0.01, abs(sin(a)))) * about(0.86, 0.12); twig(s, k, [about(0, 0.07), -1, about(0, 0.2)], [sin(a), cos(a), about(0, 0.35)], long, 0.011, { sides: 5, deep: 1, size: k === "olive" ? 0.62 : 0.74, keep: k === "dry" ? 0.34 : 0.85, young: 0.12 }); } },
+  // A tuft again, but so close that little light comes through it, and with smaller leaves.
+  pad: (s, k) => { const n = 46; for (let i = 0; i < n; i++) { const a = i * 2.39996, y = 1 - (2 * (i + 0.5)) / n, r = sqrt(1 - y * y), d = [cos(a) * r, y * 0.95 + 0.1, sin(a) * r]; twig(s, k, add([about(0, 0.22), about(-0.03, 0.22), about(0, 0.22)], d, 0.03), d, about(0.7, 0.12), 0.009, { sides: 4, deep: 1, size: 0.62, keep: k === "dry" ? 0.5 : 0.8, young: max(0, d[1]) * 0.3 }); } },
 };
 
+/** Dry grass: thin blades from one foot that lean out and bend over, the old ones broken. */
+function straw(sheet) {
+  for (let i = 0; i < 74; i++) {
+    const a = about(0, 0.62) * (0.4 + 0.6 * roll()), long = about(1.35, 0.45) * (1 - abs(a) * 0.3), fall = about(0, 0.5) + a * 0.9, n = 9, tone = about(0.9, 0.2), colour = mix([0.8, 0.66, 0.4], [0.58, 0.54, 0.3], roll() < 0.2 ? 0.8 : roll() * 0.3).map((v) => v * tone), wide = about(0.0095, 0.003);
+    let p = [about(0, 0.16), -1, about(0, 0.16)], t = a; const z = about(0, 0.5);
+    for (let k = 0; k < n; k++) { const q = add(p, [sin(t), cos(t), z * 0.4], long / n); if (abs(q[0]) > 0.95 || q[1] > 0.95) { t = 9; break; } sheet.strand(p, q, wide * (1 - k / n * 0.8), wide * (1 - (k + 1) / n * 0.8), colour.map((v) => v * (0.72 + 0.4 * (k / n)))); p = q; t += (fall / n) * (0.4 + 1.4 * (k / n)); }
+    if (t < 9 && roll() < 0.3) for (let k = 0; k < 5; k++) sheet.leaf(add(p, [0, -k * 0.022, 0]), [sin(t) + about(0, 0.5), cos(t), about(0, 0.4)], [about(0, 0.5), about(0, 0.3), 1], 0.06, 0.008, [0.84, 0.7, 0.45], [0.74, 0.62, 0.38]);
+  }
+}
 /** Runs the colour out into the clear, or a dark rim would show from afar. */
 export function spread(px, n, wide, mask = px) {
   const of = wide === 4 ? 4 : 3, levels = [{ n, v: new Float32Array(n * n * 4) }];
@@ -92,22 +106,24 @@ export function spread(px, n, wide, mask = px) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; if (mask[i * 4 + 3] > 200) continue; for (const { n: m, v } of levels) { const k = (floor((y * m) / n) * m + floor((x * m) / n)) * 4; if (v[k + 3] > 0) { for (let e = 0; e < 3; e++) px[i * of + e] = v[k + e] / v[k + 3]; break; } } }
 }
 async function draw(out) {
-  const big = SIDE * 4, colour = Buffer.alloc(big * big * 4), tilt = Buffer.alloc(big * big * 3, 128);
+  const wide = SIDE * 4, high = SIDE * ROWS, colour = Buffer.alloc(wide * high * 4), tilt = Buffer.alloc(wide * high * 3, 128);
   for (const [k, kind] of KINDS.entries()) for (const [name, s] of Object.entries(SHAPES)) {
-    seed = 11 + k * 37 + s * 101; const sheet = new Sheet(); DRAW[name](sheet, kind);
-    const deep = []; for (let i = 0; i < S * S; i += 61) if (sheet.has[i]) deep.push(sheet.z[i]); deep.sort((a, b) => a - b); const z0 = deep[floor(deep.length * 0.05)], z1 = deep[floor(deep.length * 0.9)] + 1e-4, dim = name === "tuft" ? 0.72 : 0.5; let full = 0;
+    seed = 11 + k * 37 + s * 101; const sheet = new Sheet(); DRAW[name](sheet, kind); const own = Buffer.alloc(SIDE * SIDE * 4), leans = Buffer.alloc(SIDE * SIDE * 3, 128);
+    const deep = []; for (let i = 0; i < S * S; i += 61) if (sheet.has[i]) deep.push(sheet.z[i]); deep.sort((a, b) => a - b); const z0 = deep[floor(deep.length * 0.05)], z1 = deep[floor(deep.length * 0.9)] + 1e-4, dim = name === "tuft" || name === "pad" ? 0.72 : 0.5; let full = 0;
     for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) {
       const m = [0, 0, 0, 0, 0, 0]; let n = 0;
       for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) { const q = (y * D + j) * S + x * D + i; if (!sheet.has[q]) continue; n++; const dark = 1 - dim + dim * max(0, min(1, (sheet.z[q] - z0) / (z1 - z0))); for (let e = 0; e < 3; e++) { m[e] += max(0, sheet.c[q * 3 + e]) ** 2.2 * dark; m[e + 3] += sheet.n[q * 3 + e]; } }
       if (!n) continue; full += n;
-      const o = (s * SIDE + y) * big + k * SIDE + x, w = unit(m.slice(3)); for (let e = 0; e < 3; e++) { colour[o * 4 + e] = min(255, (m[e] / n) ** (1 / 2.2) * 255); tilt[o * 3 + e] = w[e] * 127 + 128; }
-      colour[o * 4 + 3] = (n / (D * D)) * 255;
+      // The foot of a spray is deep in its bush, and dark; its tips are in the light.
+      const t = 1 - y / SIDE, deep = name === "spray" ? 0.22 + 0.78 * min(1, t / 0.62) ** 1.3 : 1, o = y * SIDE + x, w = unit(m.slice(3)); for (let e = 0; e < 3; e++) { own[o * 4 + e] = min(255, ((m[e] / n) * deep) ** (1 / 2.2) * 255); leans[o * 3 + e] = w[e] * 127 + 128; }
+      own[o * 4 + 3] = (n / (D * D)) * 255;
     }
+    spread(own, SIDE, 4); spread(leans, SIDE, 3, own);
+    for (let y = 0; y < SIDE; y++) { const o = (s * SIDE + y) * wide + k * SIDE; own.copy(colour, o * 4, y * SIDE * 4, (y + 1) * SIDE * 4); leans.copy(tilt, o * 3, y * SIDE * 3, (y + 1) * SIDE * 3); }
     console.log(kind, name, `${((full / (S * S)) * 100).toFixed(0)}% leaf`);
   }
-  spread(colour, big, 4); spread(tilt, big, 3, colour);
   // Sides that halve evenly, for the smaller copies the card makes.
-  const a = await sharp(colour, { raw: { width: big, height: big, channels: 4 } }).webp({ quality: 74, alphaQuality: 75, effort: 6, smartSubsample: true }).toFile(path.join(out, "twigs.webp")), b = await sharp(tilt, { raw: { width: big, height: big, channels: 3 } }).resize(big / 2).webp({ quality: 58, effort: 6 }).toFile(path.join(out, "twigs-n.webp"));
+  const a = await sharp(colour, { raw: { width: wide, height: high, channels: 4 } }).webp({ quality: 74, alphaQuality: 75, effort: 6, smartSubsample: true }).toFile(path.join(out, "twigs.webp")), b = await sharp(tilt, { raw: { width: wide, height: high, channels: 3 } }).resize(wide / 2).webp({ quality: 58, effort: 6 }).toFile(path.join(out, "twigs-n.webp"));
   console.log("twigs", a.size, b.size);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await draw(process.argv[2]);
