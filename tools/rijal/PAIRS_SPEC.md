@@ -4,6 +4,10 @@ Each line of a batch holds two entries `a` and `b` from classical Arabic
 biographical dictionaries, grouped by a script because their names are alike:
 `{k, a: {name, books, died?, texts, "heard from"?, "heard by"?}, b: {…}}`.
 `died` is a Hijri range. The texts are cut off.
+Some lines also have `both heard from` and `both heard by`: how many teachers (students) `a` has,
+how many `b` has, how many they have in common, and the least known of those. Many in
+common, set against the shorter list, speak for one person. A few do not: brothers, and
+men of one town and time, share teachers too. Names may have been matched wrongly.
 
 Decide for every pair whether `a` and `b` are the **same person**.
 
