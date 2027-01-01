@@ -11,6 +11,8 @@ interface NarratorSearchProps {
   /** Left out of the results: the other end of a connection. */
   exclude?: Id;
   autoFocus?: boolean;
+  /** Only people who are on the map: no path leads to the others. */
+  onMapOnly?: boolean;
   onSelect: (card: Card) => void;
 }
 
@@ -27,7 +29,7 @@ export function useCardFacts() {
   ];
 }
 
-export default function NarratorSearch({ label, exclude, autoFocus, onSelect }: NarratorSearchProps) {
+export default function NarratorSearch({ label, exclude, autoFocus, onMapOnly, onSelect }: NarratorSearchProps) {
   const t = useTranslations("Rijal");
   const facts = useCardFacts();
   const id = useId();
@@ -36,7 +38,7 @@ export default function NarratorSearch({ label, exclude, autoFocus, onSelect }: 
   const [active, setActive] = useState(0);
   const typed = text.trim();
   const query = useDebounce(typed, 200);
-  const { data, error } = useRijal<SearchResponse>("search", query ? { q: query } : null);
+  const { data, error } = useRijal<SearchResponse>("search", query ? { q: query, map: onMapOnly ? "1" : undefined } : null);
   // Only the answer to what is in the box now may be chosen with Enter.
   const answered = typed === query ? data : null;
   const items = answered?.items.filter((c) => c.id !== exclude) ?? [];
@@ -126,6 +128,7 @@ export default function NarratorSearch({ label, exclude, autoFocus, onSelect }: 
               <span className="rj-name" dir="auto">{card.display}</span>
               <span className="rj-facts">{facts(card).join(" · ")}</span>
               {card.homonymCount > 0 && <span className="rj-homonym">{t("card.homonyms", { count: card.homonymCount })}</span>}
+              {card.offMap && <span className="rj-note">{t("card.offMap")}</span>}
             </li>
           ))}
         </ul>

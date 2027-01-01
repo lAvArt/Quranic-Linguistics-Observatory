@@ -10,7 +10,7 @@ const MAX_CHAINS = 20;
 
 export interface RijalRepository {
   meta(): MetaResponse;
-  search(query: string, limit?: number): SearchResponse;
+  search(query: string, limit?: number, options?: SearchOptions): SearchResponse;
   ego(id: Id, options?: EgoOptions): EgoResponse | null;
   narrator(id: Id): NarratorResponse | null;
   path(from: Id, to: Id, limits?: PathLimits): PathResponse | null;
@@ -20,6 +20,11 @@ type Async<F> = F extends (...args: infer A) => infer R ? (...args: A) => R | Pr
 
 /** What the API needs; a large dataset answers from files, so it may take a moment. */
 export type RijalReader = { [K in keyof RijalRepository]: Async<RijalRepository[K]> };
+
+export interface SearchOptions {
+  /** Leave out people who can be searched but are not on the map. */
+  onMap?: boolean;
+}
 
 export interface EgoOptions {
   side?: Side | "both";

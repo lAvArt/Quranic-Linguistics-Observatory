@@ -146,6 +146,8 @@ export interface Card {
   homonymCount: number;
   /** Books that mention the person. */
   bookCount?: number;
+  /** In too few books for the map, nearly always one: can be searched and opened, but is not drawn on the map or used in a path. */
+  offMap?: true;
 }
 
 export interface Neighbour {
@@ -159,7 +161,7 @@ export interface NeighbourPage {
   total: number;
   offset: number;
   items: Neighbour[];
-  /** People named in the books who have no record of their own here. */
+  /** People named in the books who are left out of this list. */
   unlisted?: number;
 }
 
@@ -178,7 +180,8 @@ export interface MetaResponse {
   dataset: RijalDataset;
   sources: Source[];
   schemes: Scheme[];
-  counts: { narrators: number; opinions: number; links: number; chains: number };
+  /** `offMap`: people who can be searched but are not drawn; not part of `narrators`. */
+  counts: { narrators: number; opinions: number; links: number; chains: number; offMap?: number };
   /** People to begin with, when the data can suggest some. */
   start?: Card[];
   linkMeasure?: "books";

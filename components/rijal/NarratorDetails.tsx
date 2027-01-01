@@ -11,9 +11,11 @@ interface NarratorDetailsProps {
   /** The link that put this narrator on the map. */
   relation?: { name: string; link: Neighbour["link"] };
   actions?: ReactNode;
+  /** The page already has the name as its heading. */
+  nameless?: boolean;
 }
 
-export default function NarratorDetails({ data, meta, relation, actions }: NarratorDetailsProps) {
+export default function NarratorDetails({ data, meta, relation, actions, nameless }: NarratorDetailsProps) {
   const t = useTranslations("Rijal");
   const { narrator, opinions } = data;
   const { sources } = meta;
@@ -65,7 +67,7 @@ export default function NarratorDetails({ data, meta, relation, actions }: Narra
 
   return (
     <div className="rj-details">
-      <p className="rj-details-name" dir="auto">{narrator.display}</p>
+      {!nameless && <p className="rj-details-name" dir="auto">{narrator.display}</p>}
       {data.card.homonymCount > 0 && <p className="rj-homonym">{t("card.homonyms", { count: data.card.homonymCount })}</p>}
       {narrator.needsReview && <p className="rj-warn">{t("details.needsReview")}</p>}
       {actions && <div className="rj-actions">{actions}</div>}
