@@ -665,11 +665,10 @@ function alexandria(p: Plan, phase: number) {
   p.wall(ring, { high: 0.055, every: 0.12, gates: [at(0.5, 0.27), at(-0.62, 0.28), at(-0.05, 0.45), at(-0.05, 0.1)] });
   p.quarters(all(inner(ring), (x, z) => { const [u, v] = back(x, z); return Math.abs(v - 0.27) > 0.026 && Math.hypot(u + 0.2, v - 0.19) > 0.11 && Math.hypot(u - 0.22, v - 0.37) > 0.09; }), { straight: true, turn: way, at: at(0, 0.27), size: 0.046, green: 0.02 });
   p.put("mosque", ...at(-0.2, 0.19), [0.135, 0.15, 0.12], way, "#ffffff"); p.put("mosque", ...at(0.22, 0.37), [0.11, 0.14, 0.11], way, "#ffffff");
-  // The island, the way out to it, and the lighthouse at its end.
-  p.put("tellstone", ...at(-0.07, -0.275), [0.66, 0.045, 0.13], way, "#ece6d6"); p.put("tellstone", ...at(-0.24, -0.255), [0.2, 0.045, 0.15], way + 0.4, "#ece6d6");
-  for (let i = 0; i < 6; i++) p.put("wallbridge", ...at(-0.1, 0.05 - i * 0.047), [0.05, 0.03, 0.07], way + Math.PI / 2);
-  p.quarters((x, z) => { const [u, v] = back(x, z); return Math.abs(v + 0.275) < 0.028 && u > -0.3 && u < 0.1; }, { size: 0.036, at: at(-0.1, -0.27), turn: way, straight: true, reach: 0.3, y: 0.014, green: 0 });
-  const [lx, lz] = at(0.23, -0.27);
+  // The island, the way out to it, and the lighthouse at its end. Of the first rock the view of the real place takes the middle and the turn (isle.ts).
+  p.put("tellstone", ...at(0.03, -0.44), [0.86, 0.045, 0.2], way, "#ece6d6"); p.put("tellstone", ...at(0.27, -0.44), [0.34, 0.045, 0.32], way + 0.4, "#ece6d6");
+  for (let i = 0; i < 8; i++) p.put("wallbridge", ...at(-0.05, -0.005 - i * 0.047), [0.05, 0.03, 0.07], way + Math.PI / 2);
+  const [lx, lz] = at(0.29, -0.445);
   if (phase) p.put("enclosure", lx, lz, [0.07, 0.24, 0.1], way, "#fbf6ea", 0.014); else p.put("pharos", lx, lz, [0.3, 0.36, 0.3], way, "#ffffff", 0.013);
   p.trees(330, (x, z) => back(x, z)[1] > 0.52, 1.05, 0.062, PALMS);
 }
