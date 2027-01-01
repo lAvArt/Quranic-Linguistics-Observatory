@@ -81,7 +81,7 @@ export class Built {
   constructor(plan: Plan, ground: Ground, place = "", year = 0) {
     const spot = new THREE.Vector3(), quat = new THREE.Quaternion(), size = new THREE.Vector3(), turn = new THREE.Euler(), tint = new THREE.Color();
     plan.parts.forEach((part, i) => {
-      // The rock before Alexandria is part of the land here.
+      // The rock in the sea is part of the land here.
       if (/^(tree\d|palm)$/.test(part.piece) || (ground.reef && part.piece === "tellstone")) return;
       part.at.decompose(spot, quat, size); turn.setFromQuaternion(quat, "YXZ"); tint.set(part.tint);
       let sy = size.y * METRES;

@@ -1,6 +1,6 @@
 import type { Vector3 } from "three";
 import { HILL_REACH, type Plan } from "../cityplans";
-import { isle, isleOf, LEVEL, TOWER, WAY, type Isle } from "./isle";
+import { isleOf, LEVEL, type Isle } from "./isle";
 import { hash, layered, METRES, REACH, ridged, sheetAt, smooth } from "./land";
 import type { Picture, Shape } from "./shape";
 import { blur, FAR, FOOT, FPX, read, Water, type Bank } from "./water";
@@ -48,7 +48,7 @@ export class Ground {
   readonly banks: Bank[];
   /** Where the water stands, in metres. */
   readonly level = LEVEL;
-  /** The rock in the sea before Alexandria, where there is one. */
+  /** The rock in the sea of Alexandria or of Tyre. */
   readonly reef: Isle | null;
   /** How far the town goes. */
   private readonly rim: number;
@@ -81,7 +81,7 @@ export class Ground {
   /** 0 to 1: open ground that is strewn with stones. */
   stony = (x: number, z: number) => smooth(0.56, 0.7, layered(x / 44 + this.seed, z / 44 + 21, 3)) * (1 - smooth(0.02, 0.12, this.town(x, z))) * (1 - smooth(-12, -4, this.shore(x, z)));
   /** 0 to 1: bare rock. */
-  rock = (x: number, z: number): number => (this.reef && this.onReef(x, z) > -5 ? smooth(-3, 0.5, this.onReef(x, z)) : this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) * (1 - this.levelled(x, z)) : 0);
+  rock = (x: number, z: number): number => (this.reef && this.onReef(x, z) > -5 ? this.reef.bare(this.onReef(x, z)) : this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) * (1 - this.levelled(x, z)) : 0);
   private levelled = (x: number, z: number) => (this.cut && Math.abs(x) < REACH - 2 && Math.abs(z) < REACH - 2 ? read(this.cut.level, PX, REACH, x, z) : 0);
 
   /** The hills of the plan once the town has been cut into them: how high, and how much of each place is level. */
@@ -117,12 +117,11 @@ export class Ground {
   }
 
   /** How far a place lies within the shore of the rock in the sea: less than 0 outside of it. */
-  onReef = (x: number, z: number): number => { const { reef } = this; if (!reef || Math.hypot(x - reef.x, z - reef.z) > 125) return -99; return isle(...reef.own(x, z)); };
-  /** The rock over the water: a low shelf that the sea has broken into steps, higher to the middle, and level where the lighthouse stands and where people walk to it. */
+  onReef = (x: number, z: number): number => { const { reef } = this; if (!reef || Math.hypot(x - reef.x, z - reef.z) > 125) return -99; return reef.edge(x, z); };
+  /** The rock over the water: a low shelf that the sea has broken into steps, higher to the middle, and level where people built and walk. */
   private shelf(x: number, z: number, e: number): number {
-    const [p, q] = this.reef!.own(x, z), torn = (layered(x / 7.3, z / 7.3 + 3, 3) - 0.5) * 5.4, [tp, tq, high] = TOWER;
+    const torn = (layered(x / 7.3, z / 7.3 + 3, 3) - 0.5) * 5.4, [even, to] = this.reef!.level(x, z, e);
     const step = smooth(-0.9, 1.1, e + torn * 0.3) * 1.25 + smooth(4.6, 5.9, e + torn) * 0.85 + smooth(9.4, 10.6, e + torn * 1.2) * 0.8, rough = (ridged(x / 9 + 4, z / 9, 3) - 0.45) * 1.7 * smooth(0.5, 5, e) + (ridged(x / 3.7, z / 3.7 + 6, 2) - 0.45) * 0.55;
-    const base = 1 - smooth(25, 31, Math.max(Math.abs(p - tp), Math.abs(q - tq))), walk = 1 - smooth(2.6, 6.5, Math.hypot(p - Math.max(WAY.p, Math.min(tp, p)), q - Math.max(1, Math.min(p < WAY.p + 5 ? 26 : 1, q)))), even = Math.max(base, walk * 0.9 * smooth(0, 4, e)), to = base > walk ? high : WAY.high + (high - WAY.high) * smooth(WAY.p + 6, tp - 28, p);
     return LEVEL - 0.75 + (step + rough) * (1 - even) + (to + 0.75) * even;
   }
 

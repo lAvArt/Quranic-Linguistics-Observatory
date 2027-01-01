@@ -129,7 +129,7 @@ export class Growth {
     for (let i = 0; i < 700 * much; i++) { const x = (roll() * 2 - 1) * REACH, z = (roll() * 2 - 1) * REACH; if (roll() < Math.max(ground.stony(x, z), ground.rock(x, z) * 0.6) * 0.5) this.rubble(x, z, 2 + roll() * 3, 4 + roll() * 9, 0.9); }
     // The rock in the sea is strewn with what the waves broke from it, most of all along its edge.
     const { reef } = ground;
-    if (reef) for (let i = 0; i < 260; i++) { const x = reef.x + (roll() * 2 - 1) * 110, z = reef.z + (roll() * 2 - 1) * 110, e = ground.onReef(x, z); if (e < -1.6 || e > 9 || ground.trodden(x, z) > 0.2 || roll() > (e < 3 ? 0.9 : 0.25)) continue; if (roll() < 0.5) this.outcrop(x, z, roll() ** 2 * 0.5); else this.rubble(x, z, 2, 6, 2.2); }
+    if (reef) for (let i = 0; i < 260; i++) { const x = reef.x + (roll() * 2 - 1) * 110, z = reef.z + (roll() * 2 - 1) * 110, e = ground.onReef(x, z); if (e < -1.6 || ground.rock(x, z) < 0.3 || e > 9 || ground.trodden(x, z) > 0.2 || roll() > (e < 3 ? 0.9 : 0.25)) continue; if (roll() < 0.5) this.outcrop(x, z, roll() ** 2 * 0.5); else this.rubble(x, z, 2, 6, 2.2); }
     // Dry grass in drifts: in the washes, on stony ground and along the roads, where nobody treads.
     for (let i = 0; i < 620 * much; i++) {
       const x = (roll() * 2 - 1) * REACH, z = (roll() * 2 - 1) * REACH, path = ground.trodden(x, z), side = smooth(0.02, 0.12, path) * (1 - smooth(0.2, 0.4, path));

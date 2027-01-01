@@ -1,5 +1,5 @@
 import type { Plan } from "../cityplans";
-import { isle, isleOf } from "./isle";
+import { isleOf } from "./isle";
 import { layered, METRES, REACH, smooth } from "./land";
 
 /**
@@ -38,7 +38,7 @@ export class Water {
       if (GROWN.test(piece) || GROUND.test(piece)) continue;
       const e = at.elements;
       // What stands on the rock in the sea needs no land of its own.
-      if (rock && isle(...rock.own(e[12] * METRES, e[14] * METRES)) > 0) continue;
+      if (rock && rock.edge(e[12] * METRES, e[14] * METRES) > 0) continue;
       const sx = Math.hypot(e[0], e[1], e[2]) * METRES, sz = Math.hypot(e[8], e[9], e[10]) * METRES * (piece === "wall" ? 0.55 : 1), [w, d] = FOOT[piece] ?? [0.46, 0.46], turn = Math.atan2(-e[2], e[0]);
       const foot = { x: e[12] * METRES, z: e[14] * METRES, w: sx * w, d: sz * d, c: Math.cos(turn), s: Math.sin(turn), bridge: OVER.test(piece) };
       this.feet.push(foot);
@@ -50,7 +50,7 @@ export class Water {
     for (const { points: [[x, z], ...more], wide } of plan.streams) if (!more.length) this.draw([[x * METRES, z * METRES], [x * METRES + 0.1, z * METRES]], [wide * METRES, wide * METRES]);
     for (const one of courses) { this.lead(one, courses); this.draw(one.at, one.half); this.settle(one); }
     this.spare();
-    if (rock && sea) { const cell = (2 * REACH) / NPX; for (let j = 0; j < NPX; j++) for (let i = 0; i < NPX; i++) { const k = j * NPX + i; if (this.near[k] > -6) this.near[k] = Math.min(this.near[k], -isle(...rock.own((i + 0.5) * cell - REACH, (j + 0.5) * cell - REACH))); } }
+    if (rock && sea) { const cell = (2 * REACH) / NPX; for (let j = 0; j < NPX; j++) for (let i = 0; i < NPX; i++) { const k = j * NPX + i; if (this.near[k] > -6) this.near[k] = Math.min(this.near[k], -rock.edge((i + 0.5) * cell - REACH, (j + 0.5) * cell - REACH)); } }
     this.any = !!sea || courses.length > 0 || plan.streams.length > 0;
   }
 
