@@ -80,8 +80,8 @@ def verdict(row: dict) -> tuple[str, list]:
             return "neighbour", near
     # Where does the text belong? Verses sharing the most words, best first.
     votes = Counter(k for s in segments for w in set(s) for k in INDEX.get(w, ()))
-    ranked = sorted(((max(fit(s, k) for s in segments), n, k) for k, n in votes.most_common(30)),
-                    key=lambda t: (-t[0], -t[1]))
+    ranked = sorted(((max(fit(s, k) for s in segments), n, k) for k, n in sorted(votes.items(), key=lambda t: (-t[1], t[0]))[:30]),
+                    key=lambda t: (-t[0], -t[1], t[2]))  # the same order on every run
     return ("wrong" if key in VERSES else "no-ref"), [k for f, _, k in ranked[:3] if f >= 0.8]
 
 

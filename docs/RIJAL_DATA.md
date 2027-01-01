@@ -475,13 +475,17 @@ Siyar already have facts, so they only got names and cards (`CARD_SPEC.md`,
 `make_card_batches.py`). `validate_life.py` drops every fact whose quote is not in the
 text; none had to be dropped so far. `attach_lives.py` writes `map-lives.jsonl`.
 
-State on 2026-12-31: 38,773 people have a life, each with an English name and a card:
-52,046 places, 10,855 offices, 26,052 kin, 16,411 meetings, 24,065 events, 7,836 works. Death
-years are within one year of the scripts' in 96.9 % of 13,663. How right the
-lives are was measured on a random hundred, see below. Read are everyone in two books or
-more whose books tell enough, and of the people of one book the first hundred batches
-(m0643–m0742, 3,731 people, 2,578 of them with three relations or more). Unread are
-m0743–m1569, where only about 270 people have that many.
+State on 2027-01-01: 62,329 people have a life, each with an English name and a card:
+86,250 places, 22,083 offices, 40,296 kin, 26,318 meetings, 38,789 events, 12,889 works. Death
+years are within one year of the scripts' in 96.8 % of 21,315; 4,721 people have a death year and
+1,058 a birth year that only the reader found. Read are everyone in two books or more whose books
+tell enough, and of the people of one book 726 of 927 batches. **Unread: 201 batches** of those
+(`pending_reading.py life`). They are not poor in facts, as was thought before: 14,937 of the
+23,556 people read on 2027-01-01 have three facts or more.
+
+**Not on the map yet.** `export_map.py` takes people of two books or more (57,500, of whom 36,410
+have a life). The other 25,919 lives give names to teachers and students and years to relations,
+but these people cannot be searched or opened.
 
 2,097 people were read twice, mostly because joining brought two records together after the
 batches were made. Their facts are pooled: a town counts once per relation (settled in Mecca
@@ -511,6 +515,13 @@ What this does not show: it is a model checking a model, no scholar has looked; 
 cruder than real ones; texts were cut at a length, so a fact may be missing because neither reader
 saw it; and whether an entry belongs to this person at all is measured elsewhere (joins, 99.65 %).
 
+**The same check on the one-book lives (2027-01-01).** 100 lives of the batches from m0743 on
+(`audit_lives.py make --since m0743 --into audit-2027`), 1,022 statements: one wrong (a card that let a man die in
+Aleppo instead of Constantinople; corrected), 14 inexact; 99.9 % not wrong (99.4–100), 99 of 100 lives without a
+wrong statement. All 18 planted errors were caught. The checkers also objected to 19 statements because a death
+year was not in the text. In the books ordered by year ("وفيها …") it stands in the chapter heading, which the reader was
+given as `died`; looked up in the sources for four of these men, and right. The quote of such a death proves the man and the day, not the year.
+
 The reader also noticed 304 people whose texts tell of two men, mostly an entry that
 runs on into the next one. Their lives carry `mixed` with the reason, and
 `review-people.tsv` lists them with the death years that disagree and 14 lives of an impossible
@@ -518,7 +529,7 @@ span (born 105, died 250, as the book has it): the first material for
 the public correction tool.
 
 The work is ordered by how many books know a person: batches m0001–m0642 hold the
-people of two books or more, m0643–m1569 those of one. `pending_reading.py` lists
+people of two books or more, m0643–m1569 those of one (201 of these unread). `pending_reading.py` lists
 what is left. Do not run `make_life_batches.py` again while they are partly read: the
 numbers would no longer match the files.
 
@@ -584,16 +595,22 @@ other:
   book itself leaves out: يهتدون lists 16:15 where it means 16:16, and القرى
   omits 7:101, each with a printed count that matches its rows.
 
+**Second look (2027-01-01).** `second_look_concordance.py` gave fresh readers the 355 rows that did not fit (wrong
+citation or no matching word) and 71 sound ones, without the first reading's numbers. All 71 came back the
+same, and 347 of the 355: the print really says so. Of the other eight, three were misread the first time
+(now 9:62, 11:96, 33:37), three are worn digits, one is read 40 or 4, and one question fitted two rows. Rows without a word
+were mostly a gap in the matching, where a page's heading does not name the root.
+
 `tools/lexicon/build_concordance.py` (13 s, no model) puts the concordance in its
 final form, three files in `.lexicon-cache/`:
 
 - `concordance-final.jsonl`: each row tied to the word of the Quran it cites. 97.0 %
-  match by letters, 2.0 % by consonants, 0.6 % by root only; 215 rows (0.4 %) find no
-  word. 95 wrong citations are corrected because only one verse holds their words; 107
-  stay doubtful.
+  match by letters, 2.0 % by consonants, 0.6 % by root only, 0.3 % by nearest spelling (`near`); 72 rows (0.1 %) find no
+  word. 93 wrong citations are corrected because only one verse holds their words; 106
+  stay doubtful. `seen_twice`: a second reader saw the same print.
 - `concordance-headwords.jsonl`: 12,133 headwords with the vowels of the corpus words
-  they stand for, and the case endings met. All rows agree for 11,528, most for 365;
-  177 are split (often the book prints one heading for several endings) and 63 have no
+  they stand for, and the case endings met. All rows agree for 11,556, most for 365;
+  177 are split (often the book prints one heading for several endings) and 35 have no
   vowels.
 - `concordance-places.json`: one ك/م mark for 6,219 of the 6,236 verses. 47 have a mark
   against the majority. Two were ties, settled by the verses beside them (99:3 م,
@@ -603,6 +620,13 @@ final form, three files in `.lexicon-cache/`:
   395); they are kept as م with `unmarked`.
 
 ### Jabal → entries
+
+**Read twice (2027-01-01, `compare_jabal_editions.py`).** Scan volumes 1–2 against the born-digital vol. 1: of 925
+entries 809 have the same core meaning to the letter, 67 nearly or with more of the sentence, 43 differ. Most of
+these the author reworded between the editions; four are roots on pages missing from the scan (after pages 844 and 865).
+Volumes 3–4, which exist only as a scan, were read a second time without sight of the first
+(`--late`): in 1,001 entries the two readings part in the words of seven core meanings, in 391 one only copies further into the
+examples. Three slips of the first reading are corrected. Results: `jabal/editions.jsonl`, `jabalscan/readings.jsonl`.
 
 `render_pages.py` renders pages; the model reads them per
 `JABAL_READING_SPEC.md` (with the scan addendum for vols 3–4, checked against
@@ -636,6 +660,10 @@ leftover limits and never next week's. Each window:
    (`_reader` in JSONL, `reader:` in concordance pages), so Opus readings can
    be checked against Fable's on the same validators.
 3. Stop before 10:00, then run the validators above.
+
+A file `.rijal-sources/derived/life/STOP` makes the workflows start nothing new and finish what is being
+read. 64 agents at once (four workflows of 16) worked on 2027-01-01 until the weekly limit was reached; no
+finished batch was lost.
 
 Always name the model in `args.models`: an agent launched without one gets the
 user's default subagent model (Sonnet), whatever the session runs on.
@@ -740,7 +768,7 @@ migration in an in-memory Postgres (PGlite) with Supabase's default grants;
 
 ## 5. Open items
 
-- Concordance: 107 doubtful citations, 215 rows without a word, 63 headwords without
+- Concordance: 106 doubtful citations, 72 rows without a word, 35 headwords without
   vowels.
 - Joining people: those in `persons-open.tsv`, and men listed
   twice in one book.
@@ -749,11 +777,12 @@ migration in an in-memory Postgres (PGlite) with Supabase's default grants;
 - A backbone for the later scholars of Tarikh al-Islam who are in neither
   Tahdhib al-Kamal nor Siyar. The Companions now have theirs (`companions.jsonl`);
   the third of ب entries still unlinked needs spelling variants.
-- Lives still unread: m0743–m1569, people of one book with little to tell. Only if there is a
-  use for it.
+- Lives still unread: 201 batches of people of one book. First decide how people of one book
+  come onto the map, then read them.
+- 791 pairs in `persons-open.tsv` have never been judged; the new birth and death years will raise
+  more. Next round: `make_pair_batches.py --round x`.
 - Jabal coverage: ب–ش come from the born-digital vol. 1 (2019, بوب → شهق),
-  ص–هـ and أوي from scan vols 3–4. Scan vols 1–2 (also ب–ش) are optional: read
-  them only to cross-check vol. 1, keeping entries where the editions agree.
+  ص–هـ and أوي from scan vols 3–4. All four scan volumes were read a second time on 2027-01-01, see §2.
 - Source quirks seen so far: one empty entry header in Siyar vol. 1
   (`siyar-v01-70`), stray `</span>` markup in a few OpenITI entries, entries
   ending with a stub that introduces the next one (the extraction spec handles it).
