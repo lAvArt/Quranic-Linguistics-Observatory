@@ -126,7 +126,7 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
     out.mulAssign(mix(vec3(1), vec3(0.76, 0.735, 0.72), smoothstep(0.35, 0.8, stones.add(mid.g.sub(0.5).mul(0.6))).mul(path.oneMinus()).mul(town.oneMinus())));
     out.mulAssign(smoothstep(0.04, 0.2, path).mul(smoothstep(0.42, 0.22, path)).mul(-0.16).add(1));
     // Under plants the ground is dark with leaves, by water it is wet.
-    out.assign(mix(out, vec3(0.13, 0.095, 0.05).mul(paint), litter.mul(0.46)));
+    out.assign(mix(out, vec3(0.13, 0.095, 0.05).mul(paint), litter.mul(0.6)));
     const damp = smoothstep(-9, -1.5, shore.add(fine.g.sub(0.5).mul(6)).add(mid.r.sub(0.5).mul(5))), wet = smoothstep(-2.4, -0.3, shore.add(fine.r.sub(0.5).mul(1.6))).toVar();
     out.assign(mix(out, out.mul(vec3(0.6, 0.57, 0.5)), damp));
     out.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.58), wet));
@@ -165,13 +165,15 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
   return stuff;
 }
 
-/** Where each copy of a piece stands: `spot` is its place and turn, `size` its size to each side and its luck, `tint` its colour. */
+/** Where each copy of a piece stands: `spot` is its place and turn, `size` its size to each side and its luck, `tint` its colour, `lie` how it leans to the ground. */
 export function placed(lean = 0) {
-  const spot: N = attribute("spot", "vec4"), size: N = attribute("size", "vec4"), tint: N = attribute("tint", "vec4"), c = cos(spot.w), s = sin(spot.w);
-  const turn = (v: N) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
+  const spot: N = attribute("spot", "vec4"), size: N = attribute("size", "vec4"), tint: N = attribute("tint", "vec4"), lie: N = attribute("lie", "vec2"), c = cos(spot.w), s = sin(spot.w);
+  // Turned first, then tipped the shortest way, until its own up is the up of the ground.
+  const tip = (v: N, to: N) => { const y = float(1).sub(dot(to, to)).max(0.01).sqrt(), axis = vec3(to.y, 0, to.x.negate()); return v.mul(y).add(axis.cross(v)).add(axis.mul(dot(axis, v)).div(y.add(1))); };
+  const turn = (v: N) => tip(vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))), lie);
   const own = positionGeometry.mul(size.xyz), leaning = lean ? own.add(vec3(own.y.mul(size.w.sub(0.5)).mul(lean), 0, own.y.mul(size.w.mul(7.3).fract().sub(0.5)).mul(lean))) : own;
-  const vc = varying(c), vs = varying(s);
-  return { position: turn(leaning).add(spot.xyz), own: varying(own), size: varying(size), tint: varying(tint), foot: varying(spot.y), turned: (v: N) => vec3(v.x.mul(vc).add(v.z.mul(vs)), v.y, v.z.mul(vc).sub(v.x.mul(vs))), way: varying(normalGeometry.div(size.xyz)) };
+  const vc = varying(c), vs = varying(s), vl = varying(lie);
+  return { position: turn(leaning).add(spot.xyz), own: varying(own), size: varying(size), tint: varying(tint), foot: varying(spot.y), turned: (v: N) => tip(vec3(v.x.mul(vc).add(v.z.mul(vs)), v.y, v.z.mul(vc).sub(v.x.mul(vs))), vl), way: varying(normalGeometry.div(size.xyz)) };
 }
 
 export function wallStuff(light: Light, sheets: Sheets, above: Above): THREE.MeshStandardNodeMaterial {
@@ -238,10 +240,10 @@ export function leafStuff(light: Light, map: THREE.Texture | null, above: Above,
     const across: N = attribute("across", "vec3"), side = normalize(at.turned(varying(across))), up = normalize(at.turned(varying(vec3(feel.z, float(1).sub(feel.z.mul(feel.z)).sub(feel.w.mul(feel.w)).max(0).sqrt(), feel.w)))), face = side.cross(up), t: N = texture(tilts).rgb.sub(0.5).mul(2);
     way = normalize(out3.mul(0.95).add(side.mul(t.x).add(up.mul(t.y)).mul(1.15)).add(face.mul(t.z).mul(dot(face, out3).sign()).mul(0.3))).toVar();
   }
-  const leaf: N = map ? texture(map).bias(tilts ? -1.6 : -0.9).toVar() : vec4(mix(vec3(0.44, 0.33, 0.17), vec3(0.62, 0.5, 0.29), luck), 1), spread: N = tsl.uv().mul(map ? (map.image as { width: number }).width : 1), small: N = max(dot(dFdx(spread), dFdx(spread)), dot(dFdy(spread), dFdy(spread))).log2().mul(0.5).clamp(0, 5);
+  const leaf: N = map ? texture(map).bias(tilts ? -1.6 : -0.9).toVar() : vec4(mix(vec3(0.44, 0.33, 0.17), vec3(0.62, 0.5, 0.29), luck), 1), spread: N = tsl.uv().mul(map ? vec2((map.image as { width: number }).width, (map.image as { height: number }).height) : 1), small: N = max(dot(dFdx(spread), dFdx(spread)), dot(dFdy(spread), dFdy(spread))).log2().mul(0.5).clamp(0, 5);
   stuff.positionNode = at.position;
   stuff.colorNode = Fn(() => {
-    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.085).clamp(0.22, 1.9).mul(vec3(0.84, 0.69, 0.7)) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
+    const lum = dot(leaf.rgb, vec3(0.3, 0.6, 0.1)), own = mix(vec3(lum), leaf.rgb, at.tint.a).mul(map ? vec3(0.76, 1.03, 0.78) : vec3(1)).mul(tilts ? lum.div(0.085).clamp(0.22, 1.9).mul(vec3(0.68, 0.635, 0.86)) : 1), hue = luck.sub(0.5).mul(0.22).add(at.size.w.sub(0.5).mul(0.3));
     const out = own.mul(at.tint.rgb).mul(vec3(hue.add(1), hue.mul(0.4).add(1), hue.negate().mul(0.5).add(1))).mul(tilts ? shade.mul(shade).mul(0.75).add(0.25) : shade.mul(0.55).add(0.45));
     // Small pictures of leaves lose their edges to the gaps: the smaller the picture is on the screen, the more of the edge is kept.
     return vec4(out, map ? leaf.a.mul(small.mul(tilts ? 0.05 : 0.2).add(1)) : 1);
@@ -260,7 +262,9 @@ export function solidStuff(light: Light, map: THREE.Texture, normals: THREE.Text
   stuff.positionNode = at.position;
   const own = at.own, a = abs(varying(normalGeometry)), uv: N = by === "uv" ? tsl.uv() : select(a.x.greaterThan(a.z), own.zy, own.xy).div(vec2(span, span * 1.6));
   const up = way.y.saturate(), soil: N = light.soil, dust = by === "uv" ? smoothstep(0.35, 0, positionWorld.y.sub(at.foot)).mul(0.6).add(pow(up, 3).mul(0.28)) : smoothstep(0.3, 0, positionWorld.y.sub(at.foot)).mul(0.5);
-  stuff.colorNode = vec4(mix(vec3(...base).mul(softer(texture(map, uv).rgb.div(vec3(...mean)))).mul(at.tint.rgb), soil.mul(0.9), dust), 1);
+  // The sun bleaches bark until it is as pale as the sand behind it; from afar a trunk is told by its dark side, so there it is darker, and no dust hides its foot.
+  const off: N = by === "place" ? smoothstep(30, 130, positionWorld.sub(cameraPosition).length()) : float(0), dark = by === "place" ? off.mul(-0.24).add(0.7) : float(1);
+  stuff.colorNode = vec4(mix(vec3(...base).mul(dark).mul(softer(texture(map, uv).rgb.div(vec3(...mean)))).mul(at.tint.rgb), soil.mul(0.9), dust.mul(off.mul(-0.8).add(1))), 1);
   if (by === "place") { const t = texture(normals, uv).rg.sub(0.5).mul(1.6); stuff.normalNode = worldNormal(normalize(way.add(vec3(t.x, t.y.mul(0.5), t.x.negate())))).normalize(); }
   else {
     const t = texture(normals).rg.sub(0.5).mul(2), n = normalize(at.turned(varying(normalGeometry)));

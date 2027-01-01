@@ -36,6 +36,7 @@ Everything from others is from Poly Haven, https://polyhaven.com, and is CC0 1.0
 | the other trees and bushes in `growth.bin` and `near.bin` | Grown for this page by `grow.mjs` and `plants.mjs`, and clothed in `twigs` | | Ours |
 | `walls.bin` | Modelled for this page by `kit.mjs`: houses, walls, towers, gates, yards, what stands on roofs | | Ours |
 | `great-*.bin` | The great buildings, modelled for this page by `great.mjs` from what `cities.json` tells of them; no plan or model of others was used | | Ours |
+| `sea.bin` | The bridge of boats and the causeway of Alexandria, modelled for this page by `sea.mjs` | | Ours |
 | `means.json` | The mean colour of each picture | | Ours |
 
 A name with `-n` holds the tilt of the surface in red and green, and its height in blue. The plants are what they look like from a few steps away, not portraits of species: olive, tamarisk, acacia, broom, saltbush and dry thorn are told apart by their habit and leaf.
@@ -50,5 +51,6 @@ node scripts/rijal/real/twigs.mjs public/rijal/real                             
 node --max-old-space-size=12000 scripts/rijal/real/plants.mjs .rijal-sources/real public/rijal/real   # growth.bin, near.bin
 node scripts/rijal/real/sky.mjs <the .hdr> public/rijal/real                      # sky.webp
 node scripts/rijal/real/kit.mjs public/rijal/real                                 # walls.bin
+node scripts/rijal/real/sea.mjs public/rijal/real                                 # sea.bin
 node --max-old-space-size=12000 scripts/rijal/real/great.mjs public/rijal/real    # great-*.bin; name pieces after the folder for only these
 ```

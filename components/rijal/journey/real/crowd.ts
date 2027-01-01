@@ -10,18 +10,19 @@ export interface Step { until: number; parts: [THREE.BufferGeometry, THREE.Mater
 export const SEEN = 0, FAR_SHADE = 1, NEAR_SHADE = 2;
 
 class Rows {
-  readonly spot: THREE.InstancedBufferAttribute; readonly size: THREE.InstancedBufferAttribute; readonly tint: THREE.InstancedBufferAttribute;
+  /** All numbers of a copy lie together, in one buffer: a card takes only eight. */
+  private readonly data: THREE.InstancedInterleavedBuffer;
   readonly shapes: THREE.InstancedBufferGeometry[] = [];
   readonly meshes: THREE.Mesh[] = [];
   count = 0;
   constructor(readonly room: number, parts: Step["parts"]) {
-    const row = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, room) * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; };
-    this.spot = row(); this.size = row(); this.tint = row();
+    const data = this.data = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.max(1, room) * ROW), ROW), of = (wide: number, at: number) => new THREE.InterleavedBufferAttribute(data, wide, at), spot = of(4, 0), size = of(4, 4), tint = of(4, 8), lie = of(2, 12);
+    data.setUsage(THREE.DynamicDrawUsage);
     for (const [from, stuff] of parts) {
       const shape = new THREE.InstancedBufferGeometry();
       shape.index = from.index;
       for (const [name, a] of Object.entries(from.attributes)) shape.setAttribute(name, a);
-      shape.setAttribute("spot", this.spot).setAttribute("size", this.size).setAttribute("tint", this.tint);
+      shape.setAttribute("spot", spot).setAttribute("size", size).setAttribute("tint", tint).setAttribute("lie", lie);
       shape.instanceCount = 0;
       const mesh = new THREE.Mesh(shape, stuff);
       mesh.frustumCulled = false; mesh.visible = false; mesh.matrixAutoUpdate = false;
@@ -30,11 +31,12 @@ class Rows {
   }
   /** Takes one over from the packed items. */
   add(items: Float32Array, at: number) {
-    const k = this.count++ * 4, { array: spot } = this.spot, { array: size } = this.size, { array: tint } = this.tint;
-    for (let i = 0; i < 4; i++) { spot[k + i] = items[at + i]; size[k + i] = items[at + 4 + i]; tint[k + i] = items[at + 8 + i]; }
+    const k = this.count++ * ROW, { array } = this.data;
+    for (let i = 0; i < ROW; i++) array[k + i] = items[at + i];
   }
   done() {
-    for (const a of [this.spot, this.size, this.tint]) { a.clearUpdateRanges(); if (this.count) a.addUpdateRange(0, this.count * 4); a.needsUpdate = true; }
+    const { data } = this;
+    data.clearUpdateRanges(); if (this.count) { data.addUpdateRange(0, this.count * ROW); data.needsUpdate = true; }
     for (const shape of this.shapes) shape.instanceCount = this.count;
     for (const mesh of this.meshes) mesh.visible = this.count > 0;
   }

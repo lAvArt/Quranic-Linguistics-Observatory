@@ -1,6 +1,7 @@
 import type { Vector3 } from "three";
 import { HILL_REACH, type Plan } from "../cityplans";
-import { hash, layered, METRES, REACH, ridged, smooth } from "./land";
+import { isleOf, LEVEL, type Isle } from "./isle";
+import { hash, layered, METRES, REACH, ridged, sheetAt, smooth } from "./land";
 import type { Picture, Shape } from "./shape";
 import { blur, FAR, FOOT, FPX, read, Water, type Bank } from "./water";
 
@@ -46,13 +47,15 @@ export class Ground {
   readonly hasWater: boolean;
   readonly banks: Bank[];
   /** Where the water stands, in metres. */
-  readonly level = -0.62;
+  readonly level = LEVEL;
+  /** The rock in the sea of Alexandria or of Tyre. */
+  readonly reef: Isle | null;
   /** How far the town goes. */
   private readonly rim: number;
   private readonly dunes: number;
   private readonly rocky: boolean;
   constructor(private readonly plan: Plan, place: string, readonly seed: number, dry: (x: number, z: number) => boolean, { dunes, rocky }: Lie) {
-    this.dunes = dunes; this.rocky = rocky;
+    this.dunes = dunes; this.rocky = rocky; this.reef = isleOf(plan, place);
     this.water = new Water(plan, place, dry, seed);
     this.hasWater = this.water.any; this.banks = this.water.banks;
     let rim = 60;
@@ -78,7 +81,7 @@ export class Ground {
   /** 0 to 1: open ground that is strewn with stones. */
   stony = (x: number, z: number) => smooth(0.56, 0.7, layered(x / 44 + this.seed, z / 44 + 21, 3)) * (1 - smooth(0.02, 0.12, this.town(x, z))) * (1 - smooth(-12, -4, this.shore(x, z)));
   /** 0 to 1: bare rock. */
-  rock = (x: number, z: number) => (this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) * (1 - this.levelled(x, z)) : 0);
+  rock = (x: number, z: number): number => (this.reef && this.onReef(x, z) > -5 ? this.reef.bare(this.onReef(x, z)) : this.rocky ? smooth(2.2, 6.5, this.hill(x, z) + (layered(x / 23, z / 23, 3) - 0.5) * 5) * (1 - smooth(0.06, 0.3, this.town(x, z)) * 0.75) * (1 - this.levelled(x, z)) : 0);
   private levelled = (x: number, z: number) => (this.cut && Math.abs(x) < REACH - 2 && Math.abs(z) < REACH - 2 ? read(this.cut.level, PX, REACH, x, z) : 0);
 
   /** The hills of the plan once the town has been cut into them: how high, and how much of each place is level. */
@@ -113,18 +116,31 @@ export class Ground {
     for (let j = Math.max(0, Math.floor(v - s)); j <= Math.min(PX - 1, v + s); j++) for (let i = Math.max(0, Math.floor(u - s)); i <= Math.min(PX - 1, u + s); i++) { const dx = (i + 0.5 - u) / k, dz = (j + 0.5 - v) / k; each(j * PX + i, Math.hypot(dx, dz), dx, dz); }
   }
 
+  /** How far a place lies within the shore of the rock in the sea: less than 0 outside of it. */
+  onReef = (x: number, z: number): number => { const { reef } = this; if (!reef || Math.hypot(x - reef.x, z - reef.z) > 125) return -99; return reef.edge(x, z); };
+  /** The rock over the water: a low shelf that the sea has broken into steps, higher to the middle, and level where people built and walk. */
+  private shelf(x: number, z: number, e: number): number {
+    const torn = (layered(x / 7.3, z / 7.3 + 3, 3) - 0.5) * 5.4, [even, to] = this.reef!.level(x, z, e);
+    const step = smooth(-0.9, 1.1, e + torn * 0.3) * 1.25 + smooth(4.6, 5.9, e + torn) * 0.85 + smooth(9.4, 10.6, e + torn * 1.2) * 0.8, rough = (ridged(x / 9 + 4, z / 9, 3) - 0.45) * 1.7 * smooth(0.5, 5, e) + (ridged(x / 3.7, z / 3.7 + 6, 2) - 0.45) * 0.55;
+    return LEVEL - 0.75 + (step + rough) * (1 - even) + (to + 0.75) * even;
+  }
+
   /** Roads that leave by the gates, or where the streets end, and wander off over the land. */
   private lay() {
     const gates = this.plan.parts.filter((p) => p.piece === "gate").map((p) => [p.at.elements[12] * METRES, p.at.elements[14] * METRES] as [number, number]), from = gates.length ? gates.slice(0, 6) : [0.5, 2.2, 3.9].map((a): [number, number] => { let r = 172; while (r > 20 && this.town(Math.cos(a) * r, Math.sin(a) * r) < 0.12) r -= 4; return [Math.cos(a) * (r - 6), Math.sin(a) * (r - 6)]; });
     from.forEach(([x, z], n) => {
-      let way = Math.atan2(z, x);
+      let way = Math.atan2(z, x), kept = 2;
+      const first = way;
       const line: [number, number][] = [[x - Math.cos(way) * 8, z - Math.sin(way) * 8]], turn = (hash(n, this.seed) - 0.5) * 0.02;
       for (let i = 0; i < 230; i++) {
         line.push([x, z]);
         way += turn + (layered(i * 0.12, n * 9 + this.seed, 2) - 0.5) * 0.14;
         // Roads go round the water and between the hills.
         const s = [0, -0.5, 0.5, -1.1, 1.1, 1.8, -1.8].find((t) => this.shore(x + Math.cos(way + t) * 13, z + Math.sin(way + t) * 13) < -7 && this.hill(x + Math.cos(way + t) * 30, z + Math.sin(way + t) * 30) < 9) ?? 0;
-        way += s * 0.45; x += Math.cos(way) * 5; z += Math.sin(way) * 5;
+        way += s * 0.45;
+        // One that the water sends back to where it came from ends before it turns.
+        const off = Math.abs(way - first); if (off < 0.8) kept = line.length; else if (off > 2) { line.length = kept; break; }
+        x += Math.cos(way) * 5; z += Math.sin(way) * 5;
       }
       for (let i = 1; i < line.length; i++) {
         if (this.shore(...line[i]) > -2) break;
@@ -169,6 +185,7 @@ export class Ground {
     // Banks: the land comes down to the water, and beyond the town, where the sheet is coarse, the water is only painted on it.
     const d = this.shore(x, z);
     if (d > -26) { const k = smooth(-24, -4, d), deep = 1 - smooth(262, 280, Math.max(Math.abs(x), Math.abs(z))); h = h * (1 - k) + 0.3 * k - 0.86 * smooth(-5.5, 0, d) - deep * (0.1 + 2.6 * smooth(0, 9, d)) * smooth(-0.6, 0.3, d); }
+    if (this.reef) { const e = this.onReef(x, z); if (e > -3) { const k = smooth(-3, 0, e); h = h * (1 - k) + this.shelf(x, z, e) * k; } }
     return h;
   }
 
@@ -210,6 +227,15 @@ export class Ground {
     return { data: out, side: FPX };
   }
 
+  /** The heights of the sheet that is drawn, and the trodden place at the feet of whoever stands here. */
+  private drawn: { line: Float32Array; high: Float32Array } | null = null;
+  private feet: { x: number; z: number; half: number } | null = null;
+  /** How high the land is drawn. Between its corners the sheet is flat, so this is not quite `height`: whatever lies on the ground has to lie on this. */
+  surface = (x: number, z: number): number => this.even(x, z) + (this.feet ? this.trod(x, z, this.feet) : 0);
+  private even(x: number, z: number) { const { drawn } = this; return drawn ? sheetAt(drawn.line, drawn.high, x, z) : this.height(x, z); }
+  /** How far the patch lies over the sheet: nothing outside of it. */
+  private trod(x: number, z: number, { x: x0, z: z0, half }: { x: number; z: number; half: number }) { const d = Math.hypot(x - x0, z - z0); if (d > half * 0.94) return 0; const rim = 1 - smooth(half * 0.78, half * 0.93, d); return 0.004 + (rim > 0 ? rim * dents(x, z) : 0); }
+
   /** One sheet, fine about the town and ever coarser to the horizon. */
   sheet(side: number): Shape & { line: Float32Array } {
     const n = side * side, at = new Float32Array(n * 3), way = new Float32Array(n * 3), order = new Uint32Array((side - 1) * (side - 1) * 6), line = Float32Array.from({ length: side }, (_, i) => { const t = (i / (side - 1)) * 2 - 1, a = Math.abs(t); return Math.sign(t) * (300 * a + 6700 * a ** 7); });
@@ -219,18 +245,18 @@ export class Ground {
       way[i * 3] = nx / len; way[i * 3 + 1] = 1 / len; way[i * 3 + 2] = nz / len;
     }
     for (let j = 0, o = 0; j < side - 1; j++) for (let k = 0; k < side - 1; k++) { const a = j * side + k; order[o++] = a; order[o++] = a + side; order[o++] = a + 1; order[o++] = a + 1; order[o++] = a + side; order[o++] = a + side + 1; }
+    // The sheet itself is handed away; its heights are kept.
+    this.drawn = { line: line.slice(), high: Float32Array.from({ length: n }, (_, i) => at[i * 3 + 1]) };
     return { rows: { position: [at, 3], normal: [way, 3] }, order, line };
   }
   /** A close patch for the feet of whoever stands there, so that footprints have their shade. */
   patch(x0: number, z0: number, half: number, side: number): Shape {
     // The dents are of a hand's or a foot's size, thick where many have walked.
     const n = side + 1, step = (half * 2) / side, at = new Float32Array(n * n * 3), way = new Float32Array(n * n * 3), order = new Uint32Array(side * side * 6);
-    // The land itself is smooth: every eighth point of it is enough.
-    const by = 8, m = Math.ceil(side / by) + 1, broad = new Float32Array(m * m);
-    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) broad[j * m + i] = this.height(x0 - half + i * by * step, z0 - half + j * by * step);
+    const feet = this.feet = { x: x0, z: z0, half };
     for (let i = 0; i < n * n; i++) {
-      const x = x0 - half + (i % n) * step, z = z0 - half + Math.floor(i / n) * step, rim = 1 - smooth(half * 0.78, half * 0.93, Math.hypot(x - x0, z - z0)), u = (i % n) / by, v = Math.floor(i / n) / by, a = Math.min(m - 2, Math.floor(u)), b = Math.min(m - 2, Math.floor(v)), k = b * m + a, s = u - a, t = v - b;
-      at[i * 3] = x; at[i * 3 + 1] = (broad[k] * (1 - s) + broad[k + 1] * s) * (1 - t) + (broad[k + m] * (1 - s) + broad[k + m + 1] * s) * t + 0.004 + (rim > 0 ? rim * dents(x, z) : 0); at[i * 3 + 2] = z;
+      const x = x0 - half + (i % n) * step, z = z0 - half + Math.floor(i / n) * step;
+      at[i * 3] = x; at[i * 3 + 1] = this.even(x, z) + Math.max(0.004, this.trod(x, z, feet)); at[i * 3 + 2] = z;
     }
     const high = (j: number, i: number) => at[(j * n + i) * 3 + 1];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 3, nx = (high(j, Math.max(0, i - 1)) - high(j, Math.min(n - 1, i + 1))) / (2 * step), nz = (high(Math.max(0, j - 1), i) - high(Math.min(n - 1, j + 1), i)) / (2 * step), l = Math.hypot(nx, 1, nz); way[k] = nx / l; way[k + 1] = 1 / l; way[k + 2] = nz / l; }
