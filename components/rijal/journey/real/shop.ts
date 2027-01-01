@@ -3,6 +3,7 @@ import { fromKit, SEA, whitened } from "./built";
 import { blades } from "./growth";
 import { layered } from "./land";
 import { Pack, tuft } from "./pack";
+import { relief } from "./relief";
 import { type Asked, dryIn, type Herd, type Load, type Picture, type Shape } from "./shape";
 import { layOut, type Town } from "./town";
 
@@ -20,7 +21,7 @@ export interface Lay {
   /** How far the town goes, how high its water stands, how high its middle lies. */
   reach: number; level: number; middle: number;
   water: boolean; rocky: boolean; hills: boolean; soil: [number, number, number];
-  masks: Picture; around: Picture; wide: Picture;
+  masks: Picture; around: Picture; wide: Picture; trails: Picture;
   sheet: Shape & { line: Float32Array };
   /** A place on every roof, for the names and the lamps. */
   roofs: Float32Array;
@@ -63,11 +64,14 @@ export class Shop {
     return { data, side };
   }
 
+  /** The fine shape of the sand under this sun. */
+  relief(side: number): Picture { return relief(side, this.sun); }
+
   /** The land of a town, with the houses and the plants already in their places. */
   async lay({ place, year, province, look, dry }: Asked, much: number, side: number): Promise<Lay> {
     const { sun } = this, laid = this.laid = this.map().then((kit) => layOut({ place, year, province, look, dry: dryIn(dry) }, kit, much, sun as never, side)), { plan, ground, sheet, built, growth, stage, rocky, soil } = await laid;
     const far = built.roofs.map(([x, , z]) => Math.hypot(x, z)).sort((a, b) => a - b).slice(0, Math.max(1, Math.floor(built.roofs.length * 0.92))).slice(-1);
-    return { stage, reach: Math.max(70, ...far), level: ground.level, middle: ground.height(0, 0), water: ground.hasWater, rocky: rocky || !!ground.reef, hills: !!plan.hills, soil, masks: ground.masks(), around: ground.around([...built.bulks, ...growth.bulks], sun as never), wide: ground.wide(), sheet, roofs: Float32Array.from(built.roofs.flat()) };
+    return { stage, reach: Math.max(70, ...far), level: ground.level, middle: ground.height(0, 0), water: ground.hasWater, rocky: rocky || !!ground.reef, hills: !!plan.hills, soil, masks: ground.masks(), around: ground.around([...built.bulks, ...growth.bulks], sun as never), wide: ground.wide(), trails: ground.trails(), sheet, roofs: Float32Array.from(built.roofs.flat()) };
   }
   /** What is built. `much` as in Built.herds. */
   async houses(much: "plain" | "air" | "fine"): Promise<Load> {
@@ -97,7 +101,7 @@ export class Shop {
   }
 }
 
-type Tasks = Pick<Shop, "sheet" | "clouds" | "lay" | "houses" | "plants" | "bed">;
+type Tasks = Pick<Shop, "sheet" | "clouds" | "relief" | "lay" | "houses" | "plants" | "bed">;
 /** Someone who does the work of the shop: another thread, or this one. */
 export interface Hand { ask<K extends keyof Tasks>(task: K, ...what: Parameters<Tasks[K]>): Promise<Awaited<ReturnType<Tasks[K]>>>; end(): void }
 /** This thread. */

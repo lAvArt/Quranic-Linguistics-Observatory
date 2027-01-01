@@ -4,6 +4,8 @@
 export const METRES = 200;
 /** How far the pictures from above reach to each side, in metres. */
 export const REACH = 290;
+/** How far the picture of the trodden paths reaches. */
+export const TRAILS = 420;
 
 export const hash = (x: number, y: number) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /** Even noise from 0 to 1. */
