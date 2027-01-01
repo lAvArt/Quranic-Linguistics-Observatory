@@ -1,7 +1,8 @@
 import type { Vector3 } from "three";
 import { HILL_REACH, type Plan } from "../cityplans";
 import { isleOf, LEVEL, type Isle } from "./isle";
-import { hash, layered, METRES, REACH, ridged, sheetAt, smooth } from "./land";
+import { hash, layered, METRES, REACH, ridged, sheetAt, smooth, TRAILS } from "./land";
+import { SPAN, treads } from "./relief";
 import type { Picture, Shape } from "./shape";
 import { blur, FAR, FOOT, FPX, read, Water, type Bank } from "./water";
 
@@ -15,22 +16,10 @@ const PX = 512;
 /** Something that stands on the ground, for the shade it makes: middle, half sizes, turn, height. */
 export interface Bulk { x: number; z: number; w: number; d: number; turn: number; top: number; soft?: number; great?: boolean }
 
-/** Trodden sand: dents of feet and hooves of all sizes, thick where many walked and gone where the wind has smoothed the sand again. */
+/** Trodden sand, as in the picture of it that lies on the rest of the land. */
 function dents(x: number, z: number): number {
-  // The places are pulled about, so that no rows show.
-  const px = x + (layered(x / 1.3 + 5, z / 1.3, 2) - 0.5) * 0.7, pz = z + (layered(x / 1.3, z / 1.3 + 8, 2) - 0.5) * 0.7, walked = smooth(0.36, 0.6, layered(x / 5.3 + 3, z / 5.3, 3));
-  let high = 0;
-  for (const [size, long, wide, deep, share] of [[0.47, 0.24, 0.15, 0.052, 0.9], [0.98, 0.5, 0.36, 0.066, 0.75]]) {
-    const i = Math.floor(px / size), j = Math.floor(pz / size), o = size * 100;
-    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
-      const luck = hash(a + 3 + o, b + 91); if (luck > share) continue;
-      const turn = hash(a + 13, b + 5 + o) * 6.28, c = Math.cos(turn), s = Math.sin(turn), dx = px - (a + hash(a + o, b)) * size, dz = pz - (b + hash(b + 71, a + o)) * size, u = (dx * c + dz * s) / (long * (0.7 + luck * 0.7)), v = (dz * c - dx * s) / (wide * (0.7 + hash(b, a + 9) * 0.6)), r = Math.hypot(u, v);
-      if (r > 2) continue;
-      // Deepest at the toe, and the sand thrown up before it.
-      high += (0.35 + luck) * deep * (0.34 * Math.exp(-((r - 1.1) ** 2) * 7) * (1 + u * 0.6) - Math.exp(-(r ** 3) * 1.4) * (1 + u * 0.3));
-    }
-  }
-  return high * (0.22 + 0.78 * walked) + (layered(x / 2.3, z / 2.3 + 9, 3) - 0.5) * 0.1 + (layered(x / 0.29, z / 0.29, 2) - 0.5) * 0.014;
+  const side = 1024, high = treads(side), u = (x / SPAN) * side - 0.5, v = (z / SPAN) * side - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, at = (p: number, q: number) => high[(((q % side) + side) % side) * side + (((p % side) + side) % side)];
+  return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
 }
 
 /** What the land of a region is like: its dunes, and whether rock stands about its towns instead. */
@@ -142,12 +131,45 @@ export class Ground {
         const off = Math.abs(way - first); if (off < 0.8) kept = line.length; else if (off > 2) { line.length = kept; break; }
         x += Math.cos(way) * 5; z += Math.sin(way) * 5;
       }
+      this.roads.push(line);
       for (let i = 1; i < line.length; i++) {
         if (this.shore(...line[i]) > -2) break;
         for (let k = 0; k < 5; k++) { const t = k / 5; this.dab(this.path, line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t, 3.6, 0.9); }
         this.dab(this.ways, ...line[i], 7, 0.9, FPX, FAR);
       }
     });
+  }
+  private readonly roads: [number, number][][] = [];
+  /** How deep feet and hooves have trodden each place. A road is no band: it is many narrow paths, one beside the other, that part and meet again, as camels walk. Lone ones cross the land between. */
+  trails(): Picture {
+    const side = 2048, data = new Uint8Array(side * side), k = side / (2 * TRAILS), tread = (x: number, z: number, r: number, much: number) => {
+      const u = (x + TRAILS) * k, v = (z + TRAILS) * k, s = r * k * 2;
+      for (let j = Math.max(0, Math.floor(v - s)); j <= Math.min(side - 1, v + s); j++) for (let i = Math.max(0, Math.floor(u - s)); i <= Math.min(side - 1, u + s); i++) { const d = Math.hypot(i + 0.5 - u, j + 0.5 - v) / (r * k), at = j * side + i, t = 255 * much * Math.exp(-d * d * 1.3); if (t > data[at]) data[at] = t; }
+    };
+    const walk = (line: [number, number][], strands: number, wide: number, seed: number, strong: number) => {
+      for (let n = 0; n < strands; n++) {
+        const own = strands > 1 ? (n / (strands - 1) - 0.5) * 2 * wide : 0;
+        for (let i = 1; i + 1 < line.length; i++) {
+          const [x0, z0] = line[i - 1], [x1, z1] = line[i], [x2, z2] = line[i + 1], [x3, z3] = line[Math.min(line.length - 1, i + 2)];
+          if (Math.max(Math.abs(x1), Math.abs(z1)) > TRAILS + 8) break;
+          if (this.shore(x1, z1) > -2) break;
+          const l = Math.hypot(x2 - x1, z2 - z1) || 1, steps = Math.ceil(l / 0.3);
+          for (let q = 0; q < steps; q++) {
+            const t = q / steps, s = (i + t) * 5, c = (a: number, b: number, d: number, e: number) => 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t);
+            const off = own + (layered(s / 34 + n * 7.3, seed + n * 3, 3) - 0.5) * (3.2 + wide * 1.6), much = smooth(0.3, 0.52, layered(s / 46 + n * 11, seed + 50, 2)) * strong;
+            if (much > 0.03) tread(c(x0, x1, x2, x3) - ((z2 - z1) / l) * off, c(z0, z1, z2, z3) + ((x2 - x1) / l) * off, 0.3 + 0.14 * hash(n, seed), much);
+          }
+        }
+      }
+    };
+    this.roads.forEach((line, n) => walk(line, 9, 2.7, this.seed + n * 13, 1));
+    for (let n = 0; n < 13; n++) {
+      const a = hash(n, this.seed + 7) * 6.2832; let r = 190; while (r > 20 && this.town(Math.cos(a) * r, Math.sin(a) * r) < 0.06) r -= 4;
+      const line: [number, number][] = []; let x = Math.cos(a) * r, z = Math.sin(a) * r, way = a + (hash(n, 5) - 0.5) * 2.2;
+      for (let i = 0; i < 90; i++) { line.push([x, z]); way += (layered(i * 0.09, n * 7 + this.seed, 2) - 0.5) * 0.34; x += Math.cos(way) * 5; z += Math.sin(way) * 5; if (this.shore(x, z) > -4 || this.hill(x, z) > 9) break; }
+      walk(line, n % 3 ? 1 : 2, 0.7, this.seed + n * 5 + 200, 0.75);
+    }
+    return { data, side, one: true };
   }
   /** Leaves and shade under what grows. */
   shed(x: number, z: number, r: number) { this.dab(this.litter, x, z, r, 0.85); }
@@ -182,9 +204,9 @@ export class Ground {
     }
     // Where there is water the land about it lies above it.
     if (this.hasWater && h < 0.4) h = 0.4 - 0.7 * (1 - Math.exp((h - 0.4) / 0.7));
-    // Banks: the land comes down to the water, and beyond the town, where the sheet is coarse, the water is only painted on it.
+    // Banks: the land comes down to the water, and beyond the town, where the sheet is coarse, the shallows are only painted on it.
     const d = this.shore(x, z);
-    if (d > -26) { const k = smooth(-24, -4, d), deep = 1 - smooth(262, 280, Math.max(Math.abs(x), Math.abs(z))); h = h * (1 - k) + 0.3 * k - 0.86 * smooth(-5.5, 0, d) - deep * (0.1 + 2.6 * smooth(0, 9, d)) * smooth(-0.6, 0.3, d); }
+    if (d > -26) { const k = smooth(-24, -4, d), deep = Math.max(1 - smooth(262, 280, Math.max(Math.abs(x), Math.abs(z))), smooth(8, 19, d)); h = h * (1 - k) + 0.3 * k - 0.86 * smooth(-5.5, 0, d) - deep * (0.1 + 2.6 * smooth(0, 9, d)) * smooth(-0.6, 0.3, d); }
     if (this.reef) { const e = this.onReef(x, z); if (e > -3) { const k = smooth(-3, 0, e); h = h * (1 - k) + this.shelf(x, z, e) * k; } }
     return h;
   }
@@ -234,7 +256,7 @@ export class Ground {
   surface = (x: number, z: number): number => this.even(x, z) + (this.feet ? this.trod(x, z, this.feet) : 0);
   private even(x: number, z: number) { const { drawn } = this; return drawn ? sheetAt(drawn.line, drawn.high, x, z) : this.height(x, z); }
   /** How far the patch lies over the sheet: nothing outside of it. */
-  private trod(x: number, z: number, { x: x0, z: z0, half }: { x: number; z: number; half: number }) { const d = Math.hypot(x - x0, z - z0); if (d > half * 0.94) return 0; const rim = 1 - smooth(half * 0.78, half * 0.93, d); return 0.004 + (rim > 0 ? rim * dents(x, z) : 0); }
+  private trod(x: number, z: number, { x: x0, z: z0, half }: { x: number; z: number; half: number }) { const d = Math.hypot(x - x0, z - z0); if (d > half * 0.94) return 0; const rim = 1 - smooth(half * 0.78, half * 0.93, d); return 0.004 + (rim > 0 ? rim * 1.5 * dents(x, z) : 0); }
 
   /** One sheet, fine about the town and ever coarser to the horizon. */
   sheet(side: number): Shape & { line: Float32Array } {

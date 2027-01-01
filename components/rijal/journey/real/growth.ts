@@ -22,9 +22,9 @@ const GROWN = /^(hero|dome|low|open|dry|pillow|mat|brush|gold|straw|olive|orchar
 const WIDE: Record<string, number> = { dome1: 1.3, dome2: 2.2, dome3: 1.2, low1: 2, open1: 2.1, open2: 3.3, open3: 3.6, dry1: 1.4, dry2: 1.8, pillow1: 1.9, pillow2: 3, mat1: 2.8, brush1: 1.5, gold1: 1.2, straw1: 0.5, sidr: 5.4, acacia: 7.6, olive: 5.2, orchard: 5.1, tamarisk: 4.9, hero: 6, reed1: 0.5, reed2: 0.5, reed3: 0.5, palm: 7, scrub1: 0.8, scrub2: 0.65, rock1: 1.6, rock2: 1.2, rock3: 1.6, rock4: 0.8, log: 1.8, branch1: 0.75, branch2: 0.75 };
 const LEAVES: Record<string, string> = { scrub1: "scrub", scrub2: "scrub", grass1: "grass", grass2: "grass", grass3: "grass", reed1: "grass", reed2: "grass", reed3: "grass" };
 /** The colour the leaves of each lean to, and how much of their own they keep. */
-const TINT: Record<string, [number, number, number, number]> = { hero: [0.9, 0.94, 0.8, 0.85], palm: [0.82, 0.86, 0.74, 0.8], scrub: [1.15, 1.04, 0.66, 0.45], grass: [1, 1, 1, 1], reed: [0.36, 0.52, 0.28, 1], dry: [1.3, 1.06, 0.66, 1], gold: [1.5, 1.17, 0.64, 0.85], straw: [1.6, 1.28, 0.72, 0.85] };
+const TINT: Record<string, [number, number, number, number]> = { hero: [0.9, 0.94, 0.8, 0.85], palm: [0.78, 0.86, 0.72, 0.8], scrub: [0.82, 0.78, 0.55, 0.4], grass: [1, 1, 1, 1], reed: [0.36, 0.52, 0.28, 1], dry: [1.08, 0.92, 0.62, 0.9], gold: [1.02, 0.84, 0.5, 0.8], straw: [0.98, 0.83, 0.53, 0.75] };
 /** The greens of what was grown: fresh, grey, yellow, deep, and burnt by the sun. */
-const GREENS: [number, number, number, number][] = [[0.94, 1.04, 0.84, 0.9], [1.1, 1.08, 1.02, 0.6], [1.18, 1.12, 0.78, 0.85], [0.74, 0.85, 0.8, 0.9], [1.2, 1.04, 0.86, 0.7]];
+const GREENS: [number, number, number, number][] = [[0.94, 1.04, 0.84, 0.9], [1.08, 1.07, 0.88, 0.66], [1.18, 1.12, 0.78, 0.85], [0.74, 0.85, 0.8, 0.9], [1.2, 1.04, 0.86, 0.7]];
 const leafOf = (kind: string) => (GROWN.test(kind) ? "twigs" : LEAVES[kind] ?? kind), wideOf = (kind: string) => WIDE[kind] ?? 0.3;
 
 /** What a thing touches the ground with at size 1: half its length to each side, in metres. */
@@ -68,11 +68,12 @@ export class Growth {
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
       const x = (i + roll() * 0.95) * step, z = (j + roll() * 0.95) * step, thick = this.grove(x, z);
       if (thick < 0.05 || roll() > 0.12 + thick * 1.1) continue;
-      const dice = roll(), s = 0.75 + roll() * 0.55;
+      const dice = roll(), s = 0.95 + roll() * 0.6;
       // The crowns stand apart, each its own, with low growth and dry grass between them.
       if (thick > 0.5) this.put(dice < 0.5 ? this.any(this.lead) : dice < 0.8 ? this.any(LARGE) : this.any(MIDDLE), x, z, dice < 0.5 ? s : [s, s * (0.8 + roll() * 0.4), s], 0.82, undefined, 0.04);
       else this.put(dice < 0.12 ? this.any(this.lead) : dice < 0.3 ? this.any(LARGE) : dice < 0.7 ? this.any(MIDDLE) : this.any(SMALL), x, z, [s * 0.95, s * (0.75 + roll() * 0.4), s * 0.95], 0.75, undefined, 0.03);
-      for (let k = 0; k < 4; k++) this.put(roll() < 0.45 ? "low1" : roll() < 0.6 ? this.any(SMALL) : this.any(LOW), x + (roll() - 0.5) * 7, z + (roll() - 0.5) * 7, 0.7 + roll() * 0.8, 0.5);
+      // A few of one kind close together make a carpet, where single ones would be dots.
+      for (let k = 0, low = roll() < 0.5 ? "low1" : this.any(LOW), u = x + (roll() - 0.5) * 5, v = z + (roll() - 0.5) * 5; k < 4; k++) this.put(roll() < 0.7 ? low : this.any(SMALL), u + (roll() - 0.5) * 3.4, v + (roll() - 0.5) * 3.4, 0.95 + roll() * 0.8, 0.28);
       if (roll() < 0.5 * much) this.put(this.any(GRASS), x + (roll() - 0.5) * 8, z + (roll() - 0.5) * 8, 0.8 + roll() * 0.7, 0);
     }
     this.shores();

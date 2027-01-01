@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Look } from "@/lib/rijal/journey";
 import { AIR, dice, NOISE, type Uniforms } from "./atmosphere";
+import { FAR } from "./earth";
 import { CITIES, HILL_REACH, planOf, type Hills, type Plan, type Part, type Stream } from "./cityplans";
 
 /**
@@ -91,23 +92,39 @@ function airy<M extends THREE.Material>(material: M, air: Uniforms, how: "house"
         vec3 roof = texture2D(uEarth, vSpot.xz * 9.0 + vHome.x * 5.0).rgb / vec3(0.528, 0.420, 0.300);
         diffuseColor.rgb *= mix(vec3(1.0), mix(wall, roof, top), uReal * 0.8);
       }`);
+    // On the real earth nothing is a plaster model: walls are of the earth they stand on, a few are whitened, and trees are dark.
+    if (how !== "glow") shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uEarthly;\n${FAR}`).replace("#include <opaque_fragment>", /* glsl */ `${how === "relief" || how === "hill" ? "outgoingLight = mix(outgoingLight, vec3(pow(dot(outgoingLight, vec3(0.3, 0.55, 0.15)), 1.25)), uEarthly);\n" : ""}outgoingLight *= mix(vec3(1.0), ${{
+      house: "mix(mix(vec3(0.62, 0.44, 0.29), vec3(0.47, 0.385, 0.30), fract(vHome.x * 23.3)) * (0.66 + 0.56 * fract(vHome.x * 7.31)), vec3(0.84, 0.77, 0.66), step(0.84, fract(vHome.x * 13.7))) * mix(0.55, 1.0, smoothstep(0.0, 0.028, vHome.y))", built: "vec3(0.56, 0.42, 0.295) * mix(0.55, 1.0, smoothstep(0.0, 0.035, vHome.y))", crown: "vec3(0.24, 0.29, 0.155) * (0.7 + 0.6 * vHome.x)", palm: "vec3(0.26, 0.30, 0.16) * (0.75 + 0.5 * vHome.x)",
+      plain: "vec3(0.29, 0.34, 0.20) * (0.75 + 0.5 * vHome.x)", hill: "vec3(0.50, 0.37, 0.265)", relief: "vec3(0.50, 0.37, 0.265)", flat: "vec3(0.46, 0.36, 0.27)",
+    }[how]}, uEarthly);\noutgoingLight = mix(max(outgoingLight, 0.0), uHaze, afar(vSpot) * uEarthly);\n#include <opaque_fragment>`);
     // A hill has no edge: at its foot it is the land it stands on.
     if (how === "hill") {
-      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying float vFoot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFoot = position.y;");
-      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFoot;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= smoothstep(-0.004, 0.03, vFoot);");
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying float vFoot; uniform float uEarthly;").replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
+      vFoot = position.y;
+      #ifdef USE_INSTANCING
+        // On the real earth its foot runs in and out, as rock does.
+        float round_ = atan(position.z, position.x), luck = instanceMatrix[3].x * 9.0 + instanceMatrix[3].z * 5.0;
+        transformed.xz *= 1.0 + uEarthly * (1.0 - smoothstep(0.1, 0.7, position.y)) * (0.07 * sin(round_ * 3.0 + luck) + 0.06 * sin(round_ * 7.0 + luck * 1.7) + 0.022 * sin(round_ * 13.0 - luck) + 0.01 * sin(round_ * 23.0 + luck));
+      #endif`);
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFoot; uniform sampler2D uEarth; uniform float uReal;").replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
+      diffuseColor.a *= smoothstep(-0.004, 0.03, vFoot);
+      if (uEarthly * uReal > 0.003) {
+        vec3 r1 = texture2D(uEarth, vSpot.xz * 0.55).rgb, r2 = texture2D(uEarth, vSpot.zx * 1.7 + 0.31).rgb; float coarse = dot(r1, vec3(0.333)) / 0.416, fine = dot(r2, vec3(0.333)) / 0.416;
+        diffuseColor.rgb *= mix(1.0, clamp(1.0 + (coarse - 1.0) * 1.1 + (fine - 1.0) * 0.5, 0.6, 1.35), uReal) * mix(0.5, 1.0, smoothstep(0.02, 0.22, vFoot));
+      }`);
     }
     if (how === "relief") shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.a *= 1.0 - smoothstep(0.80, 0.98, length(vMapUv - 0.5) * 2.0);");
     // The round crowns draw in to be the dark heart of the leaves.
-    if (how === "crown") shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uLeaves;").replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
+    if (how === "crown") shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uLeaves; uniform vec2 uLeafy;").replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
       #ifdef USE_INSTANCING
-        float close = smoothstep(0.5, 1.0, uLeaves * (1.0 - smoothstep(2.0, 3.2, distance(cameraPosition, (modelMatrix * instanceMatrix[3]).xyz))));
+        float close = smoothstep(0.5, 1.0, uLeaves * (1.0 - smoothstep(uLeafy.x, uLeafy.y, distance(cameraPosition, (modelMatrix * instanceMatrix[3]).xyz))));
         float leafy = step(0.045, length(position.xz));
         transformed = mix(transformed, vec3(0.0, 0.52, 0.0) + (transformed - vec3(0.0, 0.52, 0.0)) * 0.72, close * leafy);
         vColor.rgb *= 1.0 - 0.45 * close * leafy;
       #endif`);
-    if (how === "palm") shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uLeaves, uFronds;").replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
+    if (how === "palm") shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uLeaves, uFronds; uniform vec2 uLeafy;").replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
       #ifdef USE_INSTANCING
-        float close = smoothstep(0.5, 1.0, uLeaves * uFronds * (1.0 - smoothstep(2.0, 3.2, distance(cameraPosition, (modelMatrix * instanceMatrix[3]).xyz))));
+        float close = smoothstep(0.5, 1.0, uLeaves * uFronds * (1.0 - smoothstep(uLeafy.x, uLeafy.y, distance(cameraPosition, (modelMatrix * instanceMatrix[3]).xyz))));
         transformed = mix(transformed, vec3(0.0, 0.715, 0.0), close * max(step(0.05, length(position.xz)), step(0.725, position.y)));
       #endif`);
     if (how !== "flat" && how !== "relief" && how !== "glow") shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", /* glsl */ `
@@ -154,7 +171,7 @@ function land(place: string, hills: Hills, air: Uniforms, ready: () => void): TH
 }
 
 /** Shade gathered between the houses, and the town's own cast shadow, laid on the land of the map. */
-function footing({ shade, soil, hills, court }: Plan, air: Uniforms): THREE.Group {
+function footing({ shade, soil, hills, court, parts }: Plan, air: Uniforms): THREE.Group {
   const wide = 2.6;
   const draw = (px: number, some: Plan["shade"], bed = false) => {
     const canvas = document.createElement("canvas");
@@ -167,6 +184,12 @@ function footing({ shade, soil, hills, court }: Plan, air: Uniforms): THREE.Grou
       bed.width = bed.height = few;
       pale.fillStyle = `rgba(${[r, g, b].map((v) => Math.round(v * 250)).join()},.42)`;
       for (const [x, z, , built] of some) if (built) { pale.beginPath(); pale.arc((x / wide + 0.5) * few, (z / wide + 0.5) * few, (0.058 / wide) * few, 0, 6.3); pale.fill(); }
+      // On the real earth the ground of a grove is green and damp, in plots with a bank between them.
+      if (air.uEarthly?.value) for (const { piece, at } of parts) if (/tree|palm/.test(piece)) {
+        const u = (at.elements[12] / wide + 0.5) * px, v = (at.elements[14] / wide + 0.5) * px, k = (0.085 / wide) * px, plot = ink.createRadialGradient(u, v, k * 0.2, u, v, k);
+        plot.addColorStop(0, "rgba(122,146,98,.42)"); plot.addColorStop(1, "rgba(122,146,98,0)");
+        ink.fillStyle = plot; ink.fillRect(u - k, v - k, k * 2, k * 2);
+      }
       ink.imageSmoothingQuality = "high";
       ink.drawImage(bed, 0, 0, px, px);
       if (court) {
@@ -190,7 +213,7 @@ function footing({ shade, soil, hills, court }: Plan, air: Uniforms): THREE.Grou
   const map = draw(512, shade, true);
   const group = new THREE.Group(), ground = hills ? lie(hills, wide) : new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2);
   const between = new THREE.Mesh(ground, airy(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.8 }), air, "flat"));
-  const cast = new THREE.Mesh(ground, new THREE.ShadowMaterial({ color: "#2b1a10", opacity: 0.5, depthWrite: false }));
+  const cast = new THREE.Mesh(ground, new THREE.ShadowMaterial({ color: "#2b1a10", opacity: air.uEarthly?.value ? 0.72 : 0.5, depthWrite: false }));
   // At night the lanes hold a little of the lamplight.
   const lanes = new THREE.Mesh(ground, airy(new THREE.MeshBasicMaterial({ map: draw(256, shade.filter((spot) => spot[3])), transparent: true, depthWrite: false, opacity: 0.42, blending: THREE.AdditiveBlending }), air, "glow"));
   lanes.position.y = 0.004;
@@ -382,9 +405,9 @@ export function dress(town: THREE.Group, pictures: Pictures, air: Uniforms): THR
     const lit = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
       lit(shader, renderer);
-      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uLeaves, uTime;\n" + NOISE).replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uLeaves, uTime; uniform vec2 uLeafy;\n" + NOISE).replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
         vec3 tree = (modelMatrix * instanceMatrix[3]).xyz;
-        float close = smoothstep(0.0, 0.6, uLeaves * (1.0 - smoothstep(2.0, 3.2, distance(cameraPosition, tree))));
+        float close = smoothstep(0.0, 0.6, uLeaves * (1.0 - smoothstep(uLeafy.x, uLeafy.y, distance(cameraPosition, tree))));
         vec3 heart = vec3(0.0, ${kind === "palm" ? "0.715" : "0.5"}, 0.0);
         transformed = heart + (transformed - heart) * close;
         transformed.xz += (noise(tree.xz * 3.0 + position.xy * 4.0 + uTime * 0.35) - 0.5) * 0.022 * close;`);

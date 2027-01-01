@@ -2,8 +2,8 @@
 
 /** One thing to draw: its corners, each row of numbers with how many of them belong to a corner, and the order they are joined in. */
 export interface Shape { rows: Record<string, [Float32Array, number]>; order: Uint16Array | Uint32Array }
-/** A square picture of four channels. */
-export interface Picture { data: Uint8Array; side: number; /** How many lie one behind the other. */ deep?: number }
+/** A square picture of four channels, or of one. */
+export interface Picture { data: Uint8Array; side: number; /** How many lie one behind the other. */ deep?: number; one?: boolean }
 
 /** One of many copies of a thing. */
 export interface Item { x: number; y: number; z: number; turn: number; size: [number, number, number]; luck: number; tint: [number, number, number, number]; /** How it leans to the ground it lies on: the way up from it, to the east and to the south. */ lie?: [number, number] }
