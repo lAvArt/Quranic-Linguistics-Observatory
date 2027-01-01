@@ -31,12 +31,13 @@ are men of one name whom Tahdhib al-Kamal lists apart although they share teache
 
 `--round y --namesakes` asks about small records, with fewer than ten teachers and students, that are
 known by the same short name as somebody with fifty or more (`namesake`): a piece of him, or another man
-of that name. In the controls one entry with as few links stands for the small record.
+of that name. Who has no written life goes by the heading of his entry. With `--large` the
+same is asked of records with ten or more, which may be well known themselves. In the controls one entry with as few links stands for the small record.
 
 Output: .rijal-sources/derived/pairs/batches/p0001.jsonl …  {k, a, b}
 
 Usage:
-    python -X utf8 tools/rijal/make_pair_batches.py [--hard | --round q [--lives | --pieces | --namesakes]]
+    python -X utf8 tools/rijal/make_pair_batches.py [--hard | --round q [--lives | --pieces | --namesakes [--large]]]
 """
 
 from __future__ import annotations
@@ -231,14 +232,18 @@ def pieces(people: dict, whole: dict) -> list[tuple[str, str]]:
 MANY = 50  # teachers and students of somebody well known
 
 
-def namesakes(people: dict, whole: dict) -> list[tuple[str, str]]:
-    """A small record, and everybody well known who goes by the same short name."""
+def namesakes(people: dict, whole: dict, large: bool) -> list[tuple[str, str]]:
+    """A small record (or a large one), and everybody well known who goes by the same short name:
+    the one of his life, or the heading of his entry."""
     size = {i: sum(map(len, c.values())) for i, c in whole.items()}
+    known = {x["person"]: x["known"] for x in load("map-lives.jsonl")}
     by = defaultdict(set)
-    for x in load("map-lives.jsonl"):
-        if x["person"] in people and not people[x["person"]].get("unnamed") and plain(x["known"]).strip():
-            by[" ".join(plain(x["known"]).split())].add(x["person"])
-    return sorted({(min(x, y), max(x, y)) for g in by.values() for y in g if size.get(y, 0) >= MANY for x in g if size.get(x, 0) < LINKS})
+    for i, p in people.items():
+        big = size.get(i, 0) >= MANY
+        for name in {known.get(i) or p["name"], p["name"] if big else ""}:
+            if not p.get("unnamed") and plain(name).strip():
+                by[" ".join(plain(name).split())].add(i)
+    return sorted({(min(x, y), max(x, y)) for g in by.values() for y in g if size.get(y, 0) >= MANY for x in g if x != y and (size.get(x, 0) >= LINKS) == large})
 
 
 def hard(people: dict, entry: dict, show, rng: random.Random) -> None:
@@ -315,6 +320,7 @@ def main() -> None:
 
     ask_pieces = "--pieces" in sys.argv
     ask_namesakes = "--namesakes" in sys.argv
+    large = ask_pieces or "--large" in sys.argv
     with_circles = ask_pieces or ask_namesakes
     whole, by_entry = circles() if with_circles else ({}, {})
 
@@ -340,7 +346,7 @@ def main() -> None:
     if ask_pieces:
         rows = [{"kind": "piece", "score": 0.0, "a": a, "b": b} for a, b in pieces(people, whole) if (a, b) not in seen]
     if ask_namesakes:
-        rows = [{"kind": "namesake", "score": 0.0, "a": a, "b": b} for a, b in namesakes(people, whole) if (a, b) not in seen]
+        rows = [{"kind": "namesake", "score": 0.0, "a": a, "b": b} for a, b in namesakes(people, whole, large) if (a, b) not in seen]
     for l in (D / "persons-open.tsv").read_text(encoding="utf-8").splitlines() if not only_lives and not with_circles else ():
         c = l.split("\t")
         a, b = of.get(c[2]), of.get(c[3])
@@ -382,7 +388,7 @@ def main() -> None:
         for p in linked:
             if ask_namesakes and sum(map(len, whole[p["id"]].values())) < MANY:
                 continue
-            es = [e for e, _ in p["entries"] if grade.get(e) and e in entry and (sum(map(len, by_entry[e].values())) >= LINKS) == ask_pieces]
+            es = [e for e, _ in p["entries"] if grade.get(e) and e in entry and (sum(map(len, by_entry[e].values())) >= LINKS) == large]
             if len(es) >= 2:
                 e = rng.choice(es)
                 rest = {w: set().union(*(by_entry[k][w] for k, _ in p["entries"] if k != e)) for w in ("heard from", "heard by")}
@@ -414,7 +420,7 @@ def main() -> None:
         for x, y in twins:
             if sum(map(len, whole[x].values())) > sum(map(len, whole[y].values())):
                 x, y = y, x
-            es = [e for e, _ in people[x]["entries"] if e in entry and sum(map(len, by_entry[e].values())) < LINKS]
+            es = [e for e, _ in people[x]["entries"] if e in entry and (sum(map(len, by_entry[e].values())) >= LINKS) == large]
             if es and sum(map(len, whole[y].values())) >= MANY:
                 e = rng.choice(es)
                 controls.append(({"a": show(x, [e]), "b": show(y), **shared(by_entry[e], whole[y])}, {"kind": "control", "answer": "different", "a": e, "b": y}))
@@ -425,7 +431,7 @@ def main() -> None:
         e = [e for e, _ in people[x]["entries"] if e in entry]
         controls.append(({"a": show(x, [rng.choice(e)]) if e else show(x), "b": show(y)}, {"kind": "control", "answer": "different", "a": x, "b": y}))
 
-    n = max(1, round((len(asked) + len(controls)) / EACH))
+    n = max(1, round((len(asked) + len(controls)) / (EACH // 2 if large and ask_namesakes else EACH)))  # their texts and lists are longer
     batches = [[] for _ in range(n)]
     for i, x in enumerate(asked):
         batches[i * n // len(asked)].append(x)

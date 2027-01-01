@@ -13,6 +13,13 @@ name is tried in this order; the relation keeps how it was settled:
   fame    several fit, but one of them has at least 15 times the relations of any other
   usual   a short name that meant this person nine times in ten where it was settled
 
+A man goes by other names than his first line too: "إسحاق بن راهويه" is Ishaq b. Ibrahim
+(`lines` of persons.jsonl). If a far better-known man of the name is out by his dates, an
+undated namesake does not get the name: more often a date or the list is read wrongly.
+
+A kunya with a nisba ("ابو ادريس الخولاني") is read as just that and the nisba must fit. For
+such a name `both` comes after `usual`, unless the two are already known to be linked.
+
 Dates: a teacher who died more than 100 years before the student, or a student who
 died more than 45 years before the teacher, is out (95 and 20 where only the name
 speaks). Who has no death year gets the span of the books that list him.
@@ -73,6 +80,29 @@ def same_spelling(f: str) -> str:
     return " ".join(SAME.get(t, t) for t in f.split())
 
 
+def nisbas_of(people: list[dict]) -> set[str]:
+    """Words such as "الخولاني" that are a nisba far more often than somebody's name ("الحسن")."""
+    nis = Counter(w for p in people for w in p["nisbas"] if w.startswith("ال") and len(w) > 4)
+    ism = Counter("ال" + p["chain"][0] for p in people if len(p["chain"]) > 1)
+    return {w for w, n in nis.items() if n >= 3 and n > 5 * ism[w]}
+
+
+def read_name(f: str, nisbas: set[str]) -> dict:
+    """`person` takes the word after a kunya for the name: in "ابو ادريس الخولاني" it is the nisba."""
+    m = person(TITLES.get(f, f))
+    if m["kunya"] and len(m["chain"]) == 1 and "ال" + m["chain"][0] in nisbas and " ال" + m["chain"][0] in f:
+        m = {**m, "chain": [], "words": m["words"] | {"ال" + m["chain"][0]}, "nisba": "ال" + m["chain"][0]}
+    return m
+
+
+def fits(m: dict, e: dict) -> float:
+    """`fit`, but a kunya with a nisba is as good as a name with a father, and both have
+    to be his, not the slip of one book."""
+    if "nisba" not in m:
+        return fit(m, e)
+    return fit(m, e) + 1 if m["nisba"] in e["words"] and not e["once"] & {m["nisba"], m["kunya"]} else 0
+
+
 # ---- one process ------------------------------------------------------------
 G: dict = {}
 
@@ -80,13 +110,24 @@ G: dict = {}
 def init() -> None:
     people = load("persons.jsonl")
     base = {b["person"]: b for b in load("people.jsonl")}
+    nisbas = nisbas_of(people)
     ents, said_also = [], []
     for p in people:
         c = p["chain"]
         also = [a for i in [p["id"], *p["also"]] for a in (base.get(i) or {}).get("also") or []]
         words = set(p["nisbas"]) | {t for a in also for t in fold(a).split() if t.startswith("ال") and len(t) > 3}
-        ents.append({"chain": c, "kunyas": set(p["kunyas"]), "words": words, "by_kunya": bool(c) and c[0].startswith("ابو ")})
+        if len(c) == 1 and "ال" + c[0] in nisbas:
+            words.add("ال" + c[0])  # so was the heading of his entry read
+        ents.append({"chain": c, "kunyas": set(p["kunyas"]), "words": words, "once": set(p.get("once") or []), "by_kunya": bool(c) and c[0].startswith("ابو ")})
         said_also.append({toks(a) for a in also})
+    # a further entry for each other line of his, which leads to the same man
+    owner = list(range(len(ents)))
+    lines = [[p["chain"]] for p in people]
+    for i, p in enumerate(people):
+        for c in p.get("lines") or []:
+            ents.append({**ents[i], "chain": c})
+            owner.append(i)
+            lines[i].append(c)
     by2, dad, byw, byk, single = (defaultdict(set) for _ in range(5))
     for i, e in enumerate(ents):
         c = e["chain"]
@@ -110,14 +151,14 @@ def init() -> None:
     said = {s: {int(o): v for o, v in work["said"][s].items()} for s in SIDES}
     known = {s: {int(o): v for o, v in work["known"][s].items()} for s in SIDES}
     G.update(ents=ents, ix=(by2, dad, byw, byk, single), line=line, loose=loose, called=said_also, said=said, known=known,
-             died=work["died"], size=work["size"], memo={}, names={},
+             died=work["died"], size=work["size"], dated=[bool(p["died"]) for p in people], owner=owner, lines=lines, nisbas=nisbas, memo={}, names={},
              keys=[({e["chain"][0]} if e["chain"] else set()) | e["kunyas"] for e in ents])
 
 
 def parsed(f: str) -> dict:
     m = G["names"].get(f)
     if m is None:
-        m = G["names"][f] = person(TITLES.get(f, f))
+        m = G["names"][f] = read_name(f, G["nisbas"])
     return m
 
 
@@ -134,8 +175,11 @@ def everyone(m: dict) -> list[tuple[int, float]]:
         pool |= single.get(c[0], set())
     if m["kunya"] and len(c) < 2 or c and c[0] == m["kunya"]:
         pool |= byk.get(m["kunya"], set())
-    ents = G["ents"]
-    return sorted(((i, s) for i in pool if (s := fit(m, ents[i])) > 0), key=lambda x: (-x[1], x[0]))
+    ents, owner, best = G["ents"], G["owner"], {}
+    for i in pool:
+        if (s := fits(m, ents[i])) > best.get(owner[i], 0):
+            best[owner[i]] = s
+    return sorted(best.items(), key=lambda x: (-x[1], x[0]))
 
 
 def alive(t: int, s: int, before: int, after: int) -> bool:
@@ -152,7 +196,7 @@ def back(i: int, side: str, o: int) -> bool:
         for f in his.get(k, ()):
             v = G["memo"].get((f, o))
             if v is None:
-                v = G["memo"][f, o] = fit(parsed(f), G["ents"][o]) > 0
+                v = G["memo"][f, o] = any(fits(parsed(f), {**G["ents"][o], "chain": c}) > 0 for c in G["lines"][o])
             if v:
                 return True
     return False
@@ -170,13 +214,8 @@ def loosely(a: tuple, i: int) -> bool:
 def answered(m: dict, i: int) -> bool:
     """False if the name gives a father, grandfather or byname that this person, as the
     books name him, does not have: "Ja'far b. 'Asim b. 'Umar" is not Ja'far b. 'Umar."""
-    e = G["ents"][i]
-    a, b = m["chain"], e["chain"]
-    if len(a) <= len(b) or len(b) < 2:
-        return True
-    if a[:len(b)] != b:
-        return False
-    return len(b) > 2 or any(x in e["words"] or "ال" + x in e["words"] for x in a[2:])
+    words, a = G["ents"][i]["words"], m["chain"]
+    return any(len(a) <= len(b) or len(b) < 2 or a[:len(b)] == b and (len(b) > 2 or any(x in words or "ال" + x in words for x in a[2:])) for b in G["lines"][i])
 
 
 def lead(top: list[tuple[int, float]], floor: float) -> list[int]:
@@ -209,6 +248,13 @@ def settle(job: tuple[str, list[tuple[int, str]]]) -> tuple[str, list[tuple]]:
         # one name alone, or a better-known man who fits nearly as well: leave it open
         if name is not None:
             best = next(s for i, s in c if i == name)
+            size = G["size"][name] - (name in q)
+            rest = max((G["size"][i] - (i in q) for i, s in c if i != name and best - s <= 2.5 and ok(i, 20, 95)), default=0)
+            if len(m["chain"]) < 2 and m["kunya"] and m["words"] and size >= 3 * FAME * max(1, rest):
+                fame = name  # "أبو إدريس الخولاني", and nobody else is
+            if not G["dated"][name] and any(best - s <= 2.5 and G["size"][i] >= max(MANY, FAME * size) for i, s in c if i not in (name, o)):
+                name = fame = None
+        if name is not None:
             if len(m["chain"]) < 2 or any(best - s <= 2.5 and G["size"][i] - (i in q) > G["size"][name] - (name in q) and ok(i, 20, 95) for i, s in c if i != name):
                 name = None
         if name is not None and not answered(m, name):
@@ -220,10 +266,10 @@ def settle(job: tuple[str, list[tuple[int, str]]]) -> tuple[str, list[tuple]]:
         line = m["chain"]
         if len(line) > 1:
             for x in {name, fame} - {None}:
-                e = G["ents"][x]["chain"]
-                if len(e) < 2 or e[1] != line[1] and any(i != x and G["ents"][i]["chain"][1:2] == line[1:2] and ok(i, 20, 95) for i, _ in c):
+                e = G["lines"][x]
+                if all(len(k) < 2 for k in e) or not any(k[1:2] == line[1:2] for k in e) and any(i != x and G["ents"][i]["chain"][1:2] == line[1:2] and ok(i, 20, 95) for i, _ in c):
                     name, fame = (None if v == x else v for v in (name, fame))
-        elif fame is not None and by[0][0] < 3 * FAME * max(1, by[1][0]):
+        elif fame is not None and len(top) > 1 and by[0][0] < 3 * FAME * max(1, by[1][0]):
             fame = None  # one name alone: he has to be far better known still
         out.append((b[0] if len(b) == 1 else None, q, name, fame))
     return f, out
@@ -333,9 +379,10 @@ def main() -> None:
 
     said = {s: defaultdict(lambda: defaultdict(set)) for s in SIDES}
     opens: dict[str, str] = {}
+    nisbas = nisbas_of(people)
     for w, rid, o, side, shown, f in men:
         if f not in opens:
-            m = person(TITLES.get(f, f))
+            m = read_name(f, nisbas)
             opens[f] = (m["chain"][0] if m["chain"] else m["kunya"]) or ""
         said[side][o][opens[f]].add(f)
     (D / "cache-lists-work.json").write_text(json.dumps({
@@ -360,11 +407,15 @@ def main() -> None:
 
     res: list[tuple[str, int] | None] = []
     blind: dict[str, Counter] = defaultdict(Counter)
+    last: dict[int, int] = {}
     for w, rid, o, side, shown, f in text:
         b, q, name, fame = got[f][asks[f][o, side]]
         for rule, x in (("both", b), ("name", name), ("fame", fame)):
             if x is not None and len(q) == 1:
                 blind[rule][x == q[0]] += 1
+        # a kunya and a nisba fit many: what the name usually means goes before a mutual mention
+        if b is not None and b not in q and "nisba" in read_name(f, nisbas):
+            last[len(res)], b = b, None
         res.append(("both", b) if b is not None else ("known", q[0]) if len(q) == 1 else ("name", name) if name is not None and not q
                    else ("fame", fame) if fame is not None and not q else None)
     usual: dict[str, Counter] = defaultdict(Counter)
@@ -389,6 +440,8 @@ def main() -> None:
                 hidden[g == r[1]] += 1
         elif r is None and (g := meaning(m[5], m[2], m[3])) is not None:
             res[k] = ("usual", g)
+        elif r is None and k in last:
+            res[k] = ("both", last[k])
 
     # ---- report ---------------------------------------------------------------
     print("each rule alone, where the known relations point to one person:")

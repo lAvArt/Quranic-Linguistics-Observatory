@@ -18,6 +18,9 @@ Each link then carries its grade:
   weak      no year to compare, short name: a proposal for review  (tier C)
 A person whose dates clash is never linked.
 
+What these joins got wrong between Tahdhib al-Kamal, Taqrib and Siyar is put right by
+hand in backbone_fixes.tsv.
+
 Output: .rijal-sources/derived/links-works.jsonl {id, person, grade, score, margin}
         .rijal-sources/derived/backbone.jsonl    {person, tk, taqrib, hkg, siyar, name, …}
 
@@ -62,10 +65,22 @@ def trusted(ys: list[int], tabaqa: int | None) -> list[int]:
     return ys
 
 
+def fixes() -> dict[str, str | None]:
+    """{life of Siyar or line of Taqrib: the right man, or None}"""
+    rows = (l.split("\t") for l in Path(__file__).with_name("backbone_fixes.tsv").read_text(encoding="utf-8").splitlines()
+            if l and not l.startswith("#"))
+    return {r[0]: None if r[1] == "-" else r[1] for r in rows}
+
+
 def backbone() -> list[dict]:
     tk, siyar = load("tahdhib-kamal.jsonl"), load("siyar-entries.jsonl")
     taq = {t["id"]: t for t in load("taqrib-reconciled.jsonl")}
     to_taq = {l["tk"]: l for l in load("links-tk-taqrib.jsonl")}
+    fixed = fixes()
+    to_taq = {k: l for k, l in to_taq.items() if l.get("taqrib") not in fixed}
+    hkg = {l["taqrib"]: l["hkg"] for l in load("links-taqrib-hkg.jsonl")}
+    to_taq |= {t: {"tk": t, "taqrib": x, "hkg": hkg.get(x)} for x, t in fixed.items() if t and x in taq}
+    lives = {t: x for x, t in fixed.items() if t and x not in taq}
     facts = {}
     for f in sorted((D / "verified").glob("facts-b*.jsonl")):
         for l in f.read_text(encoding="utf-8").splitlines():
@@ -74,13 +89,13 @@ def backbone() -> list[dict]:
                 facts[r["id"]] = r
     by_taq: dict[str, str] = {}
     for l in load("links-siyar.jsonl"):
-        if l.get("taqrib"):
+        if l.get("taqrib") and l["siyar"] not in fixed:
             by_taq.setdefault(l["taqrib"]["id"], l["siyar"])
     people, used = [], set()
     for r in tk:
         link = to_taq.get(r["id"], {})
         t = taq.get(link.get("taqrib"), {})
-        s = by_taq.get(link.get("taqrib"))
+        s = lives.get(r["id"]) or by_taq.get(link.get("taqrib"))
         used.add(s)
         ys = trusted(years(r["deaths"]) + ([t["death"]["year"]] if t.get("death") else []), t.get("tabaqa"))
         dy = ((facts.get(s) or {}).get("death") or {}).get("year")
@@ -267,7 +282,7 @@ def join_siyar(ppl: list[dict]) -> int:
     """Siyar people still outside Tahdhib al-Kamal: try them against it, and
     merge only dated matches."""
     tk = [p for p in ppl if p["tk"] and not p["siyar"]]
-    alone = [p for p in ppl if not p["tk"]]
+    alone = [p for p in ppl if not p["tk"] and p["siyar"] not in fixes()]
     index(tk)
     st: Counter = Counter()
     n = 0
@@ -310,7 +325,7 @@ def join_by_company(ppl: list[dict]) -> tuple[int, Counter]:
         return not p["years"] or max(p["years"]) <= 330
 
     side_a = [p for p in ppl if p["tk"] and not p["siyar"]]
-    alone = [p for p in ppl if not p["tk"]]
+    alone = [p for p in ppl if not p["tk"] and p["siyar"] not in fixes()]
     index(side_a)
     c = Company(backbone_lists(side_a, tk, {}))
     mine = backbone_lists(alone, tk, facts)
