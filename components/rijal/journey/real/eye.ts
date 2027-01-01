@@ -11,12 +11,12 @@ const STAND = 1.68, ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 
 export class Eye {
   view: View = "air";
   /** Turn, slant, distance and middle of the view from the air. */
-  private turn = -0.45; private slant = 0.56; private far = 300; private mx = 0; private mz = 8;
-  private goal = { turn: -0.45, slant: 0.56, far: 300, mx: 0, mz: 8 };
+  private turn = -0.45; private slant = 0.34; private far = 250; private mx = 0; private mz = 8;
+  private goal = { turn: -0.45, slant: 0.34, far: 250, mx: 0, mz: 8 };
   private look = 0; private nod = 0.02; private lookGoal = 0; private nodGoal = 0.02;
   private from: Pose | null = null; private since = 0; private lasts = 1; private done: (() => void) | null = null;
   constructor(readonly camera: THREE.PerspectiveCamera, private readonly ground: Pick<Ground, "height">, readonly stage: Stage, reach: number, private readonly still: boolean) {
-    this.goal.far = this.far = Math.max(190, reach * 3.3); this.widest = this.far * 1.75;
+    this.goal.far = this.far = Math.max(165, reach * 2.75); this.widest = this.far * 2.1;
     this.look = this.lookGoal = stage.way;
   }
   private readonly widest: number;
@@ -64,6 +64,7 @@ export class Eye {
     const k = now || this.still ? 1 : 1 - Math.exp(-dt * 6), g = this.goal;
     this.turn += (g.turn - this.turn) * k; this.slant += (g.slant - this.slant) * k; this.far += (g.far - this.far) * k; this.mx += (g.mx - this.mx) * k; this.mz += (g.mz - this.mz) * k; this.look += (this.lookGoal - this.look) * k; this.nod += (this.nodGoal - this.nod) * k;
   }
+  private age = 0;
   /** Moves on by dt seconds. */
   step(dt: number, tall: number) {
     if (this.drift && !this.still && !this.from && this.view === "air") this.goal.turn += dt * 0.012;
@@ -71,9 +72,12 @@ export class Eye {
     this.set(dt);
     if (this.from) { this.since += dt; if (this.since >= this.lasts) { this.from = null; const { done } = this; this.done = null; done?.(); } }
     const p = this.pose(), { camera } = this, floor = this.ground.height(p.x, p.z) + 1.2;
-    camera.position.set(p.x, Math.max(floor, p.y), p.z);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(p.tx, p.ty, p.tz);
+    // A camera that someone holds is never quite still; one in the air floats.
+    this.age += dt;
+    const t = this.age, live = this.still ? 0 : 1, low = Math.max(0, Math.min(1, 1 - (p.y - floor) / 40)), sway = (a: number, b: number) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.4, held = live * (0.022 * low + 0.35 * (1 - low)), look = live * (0.05 * low + 0.5 * (1 - low));
+    camera.position.set(p.x + sway(0.53, 0.91) * held, Math.max(floor, p.y + sway(0.71, 1.13) * held * 0.6), p.z + sway(0.47, 0.83) * held);
+    camera.up.set(sway(0.31, 0.57) * 0.0035 * live, 1, 0);
+    camera.lookAt(p.tx + sway(0.43, 0.77) * look, p.ty + sway(0.61, 0.97) * look, p.tz + sway(0.37, 0.69) * look);
     // On a tall screen the view is widened, so that as much of the town is seen from side to side.
     camera.fov = this.view === "ground" && tall < 1.1 ? Math.min(64, p.fov * 1.25) : p.fov;
     camera.near = p.y > 60 ? 4 : p.y > 12 ? 1 : 0.12; camera.far = 9000;

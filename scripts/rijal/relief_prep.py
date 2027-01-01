@@ -1,9 +1,10 @@
 """Heights for the relief: one sheet for the whole map and one closer sheet for each town in towns.json.
 
-usage: relief_prep.py <sources> <work folder> <public/rijal/world> --missing
+usage: relief_prep.py <sources> <work folder> <public/rijal/world> --missing | --missing-real
        relief_prep.py <sources> <work folder> <public/rijal/world> <names...>
 
-The first form only prints the names of what is not in public/rijal/world yet ("base" is the whole map).
+The first form only prints the names of what is not in public/rijal/world yet ("base" is the whole map);
+--missing-real does so for the land without painted light, public/rijal/world/real (real_world.py).
 A town's name is its place on the map in whole map pixels, x-y. To add a town, add a line to towns.json
 (name, longitude, latitude; most are from the gazetteer); to make a sheet again, delete its file.
 
@@ -37,6 +38,9 @@ for _, lon, lat in json.load(open(Path(__file__).with_name("towns.json"))):
     towns[f"{x}-{y}"] = (x, y)
 if only == ["--missing"]:
     print(*[n for n in ["base", *towns] if not (out / ("ground.webp" if n == "base" else f"near/{n}.webp")).exists()], sep="\n")
+    sys.exit()
+if only == ["--missing-real"]:
+    print(*[n for n in ["base", *towns] if not all((out / f"real/{n}-{s}.webp").exists() for s in ("land", "form", "wet"))], sep="\n")
     sys.exit()
 unknown = [n for n in only if n != "base" and n not in towns]
 if unknown or not only: sys.exit(f"not in towns.json: {unknown}" if unknown else __doc__)

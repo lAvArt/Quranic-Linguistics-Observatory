@@ -3,6 +3,7 @@ import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import { ASSUMED_LIFE, sceneYears, type Journey, type Look, type World } from "@/lib/rijal/journey";
 import { AIR, dice, Falling, Ground, Hour, NOISE, Realms, Flock, weatherAlong, type Realm, type Weather } from "./atmosphere";
 import { CITIES, phaseOf } from "./cityplans";
+import { Daylight, EARTH_PARTS, earthStuff, cloudStuff, closeOf, FAR, Film, loadClose, loadEarth, sheetOf, skyStuff, unevenness, type EarthSheet } from "./earth";
 import { Painting } from "./painting";
 import type { RealDive } from "./real/dive";
 import { buildTown, clearTown, dress, loadPictures, readKit, type Pictures, type Kit, type Roofs } from "./towns";
@@ -33,6 +34,8 @@ export interface SceneEvents {
   real?(view: "air" | "ground" | null): void;
   /** Even the smallest picture is too slow here. */
   tooSlow(): void;
+  /** The real earth is too much here: the scene has to be built again as a painted sheet. */
+  paper?(): void;
 }
 
 export interface Pin { id: string; seed: string }
@@ -46,6 +49,46 @@ interface Line { points: THREE.Vector3[]; along: number[]; total: number }
 const MOST = 500;
 const FAIR = 9.5;
 
+/** What is told on the land itself, on the painted sheet and on the real earth alike: where he is, where something happened, mist and blown dust. WATER: how much of this spot is water. */
+const MARKS = /* glsl */ `
+  if (uGlow > 0.004) {
+    float d = distance(vAt.xz, uLamp.xz), px = max(fwidth(d), 1e-5), size = uPool * 2.1;
+    if (d < size * 1.2) {
+      // Two rings, one behind the other, that open and are gone, as when ink is touched.
+      float ink = 0.0;
+      for (int i = 0; i < 2; i++) {
+        float t = fract(uTime * 0.20 + float(i) * 0.5);
+        ink += pen(d, t * size, px) * smoothstep(0.0, 0.16, t) * pow(1.0 - t, 1.3);
+      }
+      // And one that stays, finely divided like the edge of an instrument.
+      float a = atan(vAt.z - uLamp.z, vAt.x - uLamp.x), r = uPool * 0.52, tick = abs(fract(a * 24.0 / 6.28318) - 0.5) * 2.0;
+      float still = max(pen(d, r, px), smoothstep(0.80, 0.90, tick) * step(r, d) * step(d, r * 1.16) * 0.8);
+      ink = clamp(ink * 0.85 + still * 0.9, 0.0, 1.0) * uRipple;
+      c = mix(c, mix(vec3(0.17, 0.07, 0.03), vec3(1.0, 0.74, 0.38), uNight), ink);
+    }
+    c += mix(vec3(0.55, 0.26, 0.06), vec3(1.0, 0.62, 0.26), uNight) * exp(-pow(d / (uPool * 0.16), 2.0)) * uGlow * uRipple;
+  }
+  if (uEvent.w > 0.002) {
+    // Two fine circles and the short strokes an engraver sets around a place that is spoken of.
+    vec2 o = vAt.xz - uEvent.xz; float d = length(o), px = max(fwidth(d), 1e-5), r = uAway * 0.030 * (0.75 + 0.25 * uEvent.w);
+    if (d < r * 2.2) {
+      float a = atan(o.y, o.x), k = a * 32.0 / 6.28318, spoke = abs(fract(k) - 0.5) * 2.0, reach = r * (mod(floor(k), 4.0) == 0.0 ? 1.75 : 1.38);
+      float ink = max(pen(d, r, px), pen(d, r * 0.84, px) * 0.7);
+      ink = max(ink, smoothstep(0.76, 0.90, spoke) * step(r * 1.12, d) * step(d, mix(r * 1.12, reach, uEvent.w)) * 0.85);
+      ink = max(ink, 1.0 - smoothstep(0.8, 1.8, d / max(px, r * 0.05)));
+      c = mix(c, mix(vec3(0.16, 0.07, 0.04), vec3(0.95, 0.86, 0.68), uNight), ink * uEvent.w * 0.9);
+    }
+  }
+  if (uWeather.w + uWeather.z > 0.01) {
+    // Mist lies low and in banks; dust runs with the wind.
+    float bank = banks(vAt.xz * 0.30 + vec2(uTime * 0.05, uTime * 0.02));
+    float low = 1.0 - smoothstep(0.05, 0.55, vAt.y - uFocus.y);
+    c = mix(c, mix(uSky, uLight, 0.45) * vec3(0.95, 0.98, 1.0), sort.w * low * smoothstep(0.36, 0.78, bank) * 0.72);
+    vec2 w = mat2(0.92, -0.39, 0.39, 0.92) * vAt.xz;
+    float run = noise(w * vec2(0.30, 1.9) - vec2(uTime * 0.75, 0.0)) * 0.6 + noise(w * vec2(0.8, 4.6) - vec2(uTime * 1.5, 0.0)) * 0.4;
+    c = mix(c, vec3(0.74, 0.56, 0.37) * mix(uShade, uLight, 0.85), sort.z * (1.0 - WATER) * (0.16 + 0.46 * smoothstep(0.42, 0.78, run)));
+  }`;
+
 /** A road is walked at an even pace, but for the setting out and the arriving. */
 const stride = (t: number) => { const a = 0.2, v = 1 / (1 - a); return t < a ? (v * t * t) / (2 * a) : t > 1 - a ? 1 - (v * (1 - t) ** 2) / (2 * a) : v * (t - a / 2); };
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -53,7 +96,7 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 /** Closer sheets of the land: left, top and size in map pixels, by name. */
 type Near = Record<string, [number, number, number]>;
 
-export interface Assets { ground: ImageBitmap; height: HTMLImageElement; near: Near; kit: Kit; roads: { lines: [number, number, number, number[]][] } }
+export interface Assets { ground: ImageBitmap; earth: EarthSheet | null; close: [ImageBitmap, ImageBitmap] | null; height: HTMLImageElement; near: Near; kit: Kit; roads: { lines: [number, number, number, number[]][] } }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   const image = new Image();
@@ -68,15 +111,18 @@ async function loadSheet(src: string): Promise<ImageBitmap> {
   return createImageBitmap(await file.blob(), { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
 }
 
-export async function loadAssets(small: boolean): Promise<Assets> {
-  const [ground, height, near, kit, roads] = await Promise.all([
-    loadSheet(`/rijal/world/ground${small ? "-small" : ""}.webp`),
+/** `real`: the land as the real earth. The painted sheet then only says where water and green are. */
+export async function loadAssets(small: boolean, real: boolean): Promise<Assets> {
+  const [ground, earth, close, height, near, kit, roads] = await Promise.all([
+    loadSheet(`/rijal/world/ground${small || real ? "-small" : ""}.webp`),
+    real ? loadEarth("base") : null,
+    real ? loadClose() : null,
     loadImage("/rijal/world/height.png"),
     fetch("/rijal/world/near.json").then((r) => (r.ok ? r.json() : {})),
     fetch("/rijal/world/kit.gz.bin").then((r) => { if (!r.ok || !r.body) throw new Error(`kit ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }).then(readKit),
     fetch("/rijal/world/roads.json").then((r) => { if (!r.ok) throw new Error(`roads ${r.status}`); return r.json(); }),
   ]);
-  return { ground, height, near, kit, roads };
+  return { ground, earth, close, height, near, kit, roads };
 }
 
 export class JourneyScene {
@@ -98,6 +144,8 @@ export class JourneyScene {
   private readonly fill = new THREE.HemisphereLight("#eef2f6", "#d9cdb8", 1.45);
   private readonly air = new Hour();
   private readonly painted: Ground;
+  /** The light on the real earth; the painted sheet has its own. */
+  private readonly light = new Daylight();
   private readonly realms = new Realms();
   private readonly borders = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]>();
   private lands: Realm[] = [];
@@ -133,14 +181,14 @@ export class JourneyScene {
   private readonly sun = new THREE.DirectionalLight("#ffefdc", 3.3);
   private readonly shared = {
     uYear: { value: 0 }, uTime: { value: 0 }, uFocus: { value: new THREE.Vector3() }, uReach: { value: 60 }, uPixels: { value: 1 }, uAway: { value: 60 },
-    uWeather: { value: new THREE.Vector4() }, uDived: { value: 0 }, uEvent: { value: new THREE.Vector4() }, uReal: { value: 0 }, uLeaves: { value: 0 }, uFronds: { value: 0 }, uPlaster: { value: blank() as THREE.Texture }, uEarth: { value: blank() as THREE.Texture }, ...this.realms.uniforms, ...this.air.uniforms,
+    uWeather: { value: new THREE.Vector4(0, 0, 0, 0) }, uDived: { value: 0 }, uEvent: { value: new THREE.Vector4(0, 0, 0, 0) }, uReal: { value: 0 }, uLeaves: { value: 0 }, uFronds: { value: 0 }, uPlaster: { value: blank() as THREE.Texture }, uEarth: { value: blank() as THREE.Texture }, uUneven: { value: blank() as THREE.Texture }, uEarthly: { value: 0 }, uLeafy: { value: new THREE.Vector2(2, 3.2) }, ...this.realms.uniforms, ...this.air.uniforms, ...this.light.uniforms,
   };
   /** Two closer sheets at a time: where he is and where he is going. */
-  private readonly sheets = [0, 1].map(() => ({ name: "", map: { value: blank() as THREE.Texture }, box: { value: new THREE.Vector4(0, 0, 1, 1) }, on: { value: 0 }, want: 0 }));
+  private readonly sheets = [0, 1].map(() => ({ name: "", map: { value: blank() as THREE.Texture }, form: { value: blank() as THREE.Texture }, wet: { value: blank() as THREE.Texture }, box: { value: new THREE.Vector4(0, 0, 1, 1) }, on: { value: 0 }, want: 0 }));
   private readonly letters = new THREE.Group();
   private readonly rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly picture = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
-  private readonly drawing: Painting;
+  private readonly drawing: Painting | Film;
   /** How much of the sheet has its colour. It is washed off and laid on again where the page goes from a map to a town. */
   private wet = { now: 0, want: 1, back: 0 };
   private labels: Label[] = [];
@@ -174,7 +222,8 @@ export class JourneyScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.sharpness = Math.min(window.devicePixelRatio, options.small ? 1.75 : 2);
     this.renderer.setPixelRatio(this.sharpness);
-    this.drawing = new Painting(this.picture, options.small, this.wake);
+    if (assets.earth) { this.shared.uUneven.value.dispose(); this.shared.uUneven.value = unevenness(); this.shared.uEarthly.value = 1; this.shared.uLeafy.value.set(6, 9); }
+    this.drawing = assets.earth ? new Film(this.picture, this.shared.uUneven.value) : new Painting(this.picture, options.small, this.wake);
     if (options.still) this.wet.now = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -189,7 +238,8 @@ export class JourneyScene {
     for (const place of world.places) this.spots.set(place.id, this.on(toX(place.at[0]), toZ(place.at[1])));
     this.painted = new Ground(assets.ground);
     for (const id of new Set(journey.stops.map((stop) => stop.place))) this.level(id);
-    this.addGround(assets.ground);
+    if (assets.earth) assets.ground.close();
+    this.addGround(assets.earth ?? assets.ground);
     this.addRoads(assets.roads);
     this.addLives();
     this.addLetters();
@@ -213,7 +263,7 @@ export class JourneyScene {
     this.scene.add(this.rings);
 
     this.controls = new MapControls(this.camera, canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.09, minDistance: 2.2, maxDistance: 400, maxPolarAngle: 1.25, zoomToCursor: true });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.09, minDistance: 2.2, maxDistance: 400, maxPolarAngle: assets.earth ? 1.36 : 1.25, zoomToCursor: true });
     this.controls.addEventListener("start", this.onTouch);
     this.controls.addEventListener("change", this.wake);
     canvas.addEventListener("pointerdown", this.onDown);
@@ -236,7 +286,9 @@ export class JourneyScene {
     this.gone = true;
     this.real?.dispose();
     this.forget?.();
-    for (const sheet of this.sheets) sheet.map.value.dispose();
+    for (const { map, form, wet } of this.sheets) for (const { value } of [map, form, wet]) value.dispose();
+    for (const map of this.land) map.dispose();
+    this.shared.uUneven.value.dispose();
     cancelAnimationFrame(this.frameId);
     cancelAnimationFrame(this.easing);
     this.observer.disconnect();
@@ -260,6 +312,8 @@ export class JourneyScene {
     this.picture.dispose();
     this.picture.depthTexture?.dispose();
     this.drawing.dispose();
+    // The next scene gets the same canvas, and a renderer takes for granted that these are off.
+    const gl = this.renderer.getContext(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     this.renderer.dispose();
     // The picture's memory goes now, and not whenever the browser tidies up.
     this.canvas.width = this.canvas.height = 1;
@@ -336,7 +390,7 @@ export class JourneyScene {
     if (!byRoad || !leg || leg.line.length || !this.towns.has(place)) this.build(place, this.lookOf(place), this.years[stop]);
     this.setOut = true;
     this.controls.maxDistance = 230;
-    const to: Pose = { target: at.clone(), distance: this.close(this.lookOf(place)), angle: this.overLand(at, 0.5 + stop * 0.7), tilt: 1.02 };
+    const to: Pose = { target: at.clone(), distance: this.close(this.lookOf(place)), angle: this.overLand(at, 0.5 + stop * 0.7), tilt: this.low };
     const from = this.now();
     // The short way round.
     to.angle = from.angle + ((((to.angle - from.angle) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -456,7 +510,7 @@ export class JourneyScene {
       this.shared.uPlaster.value = pictures.plaster;
       this.shared.uEarth.value = pictures.earth;
     }
-    const now = this.dived?.town ?? town;
+    const now = this.dived?.town ?? this.towns.get(this.front) ?? town;
     if (this.dressed.has(now)) return;
     this.dressed.add(now);
     for (const mesh of dress(now, this.pictures as Pictures, this.shared)) {
@@ -510,7 +564,7 @@ export class JourneyScene {
     const { place, year } = this.dived, at = this.spots.get(place)!, from = this.now();
     this.leave();
     this.wash(1100);
-    this.fly({ target: at.clone(), distance: this.close(this.lookOf(place)), angle: from.angle - 0.5, tilt: 1.02 }, 2200, () => { this.drift = !this.options.still; done(); }, { years: [this.shared.uYear.value, year] });
+    this.fly({ target: at.clone(), distance: this.close(this.lookOf(place)), angle: from.angle - 0.5, tilt: this.low }, 2200, () => { this.drift = !this.options.still; done(); }, { years: [this.shared.uYear.value, year] });
   }
 
   /** The lights of the land follow this year. Not told back through `year`: the page already knows. */
@@ -715,13 +769,20 @@ export class JourneyScene {
     return map;
   }
 
-  private addGround(image: ImageBitmap) {
+  private land: THREE.Texture[] = [];
+
+  private addGround(image: ImageBitmap | EarthSheet) {
     const geometry = new THREE.PlaneGeometry(WIDE, DEEP, this.gridX, this.gridZ).rotateX(-Math.PI / 2);
     const position = geometry.attributes.position;
     for (let i = 0; i < position.count; i++) position.setY(i, this.heights[i]);
     geometry.deleteAttribute("normal");
     this.draped.push(position as THREE.BufferAttribute);
     geometry.computeBoundingSphere();
+    if ("land" in image) {
+      const sharp = Math.min(16, this.renderer.capabilities.getMaxAnisotropy()), [land, form, wet, ...close] = this.land = [...EARTH_PARTS.map((part) => sheetOf(image[part], part, sharp)), ...this.assets.close!.map((one, i) => closeOf(one, !i, sharp))];
+      this.scene.add(new THREE.Mesh(geometry, earthStuff(this.shared, { close, land: { value: land }, form: { value: form }, wet: { value: wet }, near: this.sheets.map(({ map, ...rest }) => ({ ...rest, land: map })) }, this.heightMap, AIR, MARKS, LIFT)));
+      return;
+    }
     const map = this.painting(image);
     this.scene.add(new THREE.Mesh(geometry, new THREE.ShaderMaterial({
       uniforms: {
@@ -789,43 +850,7 @@ export class JourneyScene {
           c = graded(c, lit);
           c *= mix(vec3(0.80, 0.81, 0.83), vec3(1.0), here);
           c = lantern(c, paint, vAt, ragged);
-          if (uGlow > 0.004) {
-            float d = distance(vAt.xz, uLamp.xz), px = max(fwidth(d), 1e-5), size = uPool * 2.1;
-            if (d < size * 1.2) {
-              // Two rings, one behind the other, that open and are gone, as when ink is touched.
-              float ink = 0.0;
-              for (int i = 0; i < 2; i++) {
-                float t = fract(uTime * 0.20 + float(i) * 0.5);
-                ink += pen(d, t * size, px) * smoothstep(0.0, 0.16, t) * pow(1.0 - t, 1.3);
-              }
-              // And one that stays, finely divided like the edge of an instrument.
-              float a = atan(vAt.z - uLamp.z, vAt.x - uLamp.x), r = uPool * 0.52, tick = abs(fract(a * 24.0 / 6.28318) - 0.5) * 2.0;
-              float still = max(pen(d, r, px), smoothstep(0.80, 0.90, tick) * step(r, d) * step(d, r * 1.16) * 0.8);
-              ink = clamp(ink * 0.85 + still * 0.9, 0.0, 1.0) * uRipple;
-              c = mix(c, mix(vec3(0.17, 0.07, 0.03), vec3(1.0, 0.74, 0.38), uNight), ink);
-            }
-            c += mix(vec3(0.55, 0.26, 0.06), vec3(1.0, 0.62, 0.26), uNight) * exp(-pow(d / (uPool * 0.16), 2.0)) * uGlow * uRipple;
-          }
-          if (uEvent.w > 0.002) {
-            // Two fine circles and the short strokes an engraver sets around a place that is spoken of.
-            vec2 o = vAt.xz - uEvent.xz; float d = length(o), px = max(fwidth(d), 1e-5), r = uAway * 0.030 * (0.75 + 0.25 * uEvent.w);
-            if (d < r * 2.2) {
-              float a = atan(o.y, o.x), k = a * 32.0 / 6.28318, spoke = abs(fract(k) - 0.5) * 2.0, reach = r * (mod(floor(k), 4.0) == 0.0 ? 1.75 : 1.38);
-              float ink = max(pen(d, r, px), pen(d, r * 0.84, px) * 0.7);
-              ink = max(ink, smoothstep(0.76, 0.90, spoke) * step(r * 1.12, d) * step(d, mix(r * 1.12, reach, uEvent.w)) * 0.85);
-              ink = max(ink, 1.0 - smoothstep(0.8, 1.8, d / max(px, r * 0.05)));
-              c = mix(c, mix(vec3(0.16, 0.07, 0.04), vec3(0.95, 0.86, 0.68), uNight), ink * uEvent.w * 0.9);
-            }
-          }
-          if (uWeather.w + uWeather.z > 0.01) {
-            // Mist lies low and in banks; dust runs with the wind.
-            float bank = banks(vAt.xz * 0.30 + vec2(uTime * 0.05, uTime * 0.02));
-            float low = 1.0 - smoothstep(0.05, 0.55, vAt.y - uFocus.y);
-            c = mix(c, mix(uSky, uLight, 0.45) * vec3(0.95, 0.98, 1.0), sort.w * low * smoothstep(0.36, 0.78, bank) * 0.72);
-            vec2 w = mat2(0.92, -0.39, 0.39, 0.92) * vAt.xz;
-            float run = noise(w * vec2(0.30, 1.9) - vec2(uTime * 0.75, 0.0)) * 0.6 + noise(w * vec2(0.8, 4.6) - vec2(uTime * 1.5, 0.0)) * 0.4;
-            c = mix(c, vec3(0.74, 0.56, 0.37) * mix(uShade, uLight, 0.85), sort.z * (1.0 - water) * (0.16 + 0.46 * smoothstep(0.42, 0.78, run)));
-          }
+          ${MARKS.replaceAll(/\bWATER\b/g, "water")}
           float edge = smoothstep(0.0, 0.09, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
           float haze = 1.0 - exp(-pow(eye / ((uReach * 1.7 + 36.0) * (1.0 - 0.35 * max(uWeather.z, uWeather.w))), 3.0));
           gl_FragColor = vec4(mix(c, uSky, clamp(max(haze, 1.0 - edge), 0.0, 1.0)), 1.0);
@@ -846,10 +871,10 @@ export class JourneyScene {
     this.sheets.push(this.sheets.shift()!);
     sheet.name = name;
     sheet.want = 0;
-    loadSheet(`/rijal/world/near/${name}.webp`).then((image) => {
+    (this.assets.earth ? loadEarth(name) : loadSheet(`/rijal/world/near/${name}.webp`)).then((image) => {
       if (this.gone || sheet.name !== name) return;
-      sheet.map.value.dispose();
-      sheet.map.value = this.painting(image);
+      if ("land" in image) [sheet.map, sheet.form, sheet.wet].forEach((to, i) => { to.value.dispose(); to.value = sheetOf(image[EARTH_PARTS[i]], EARTH_PARTS[i], 8); });
+      else { sheet.map.value.dispose(); sheet.map.value = this.painting(image); }
       sheet.box.value.set(toX(left), toZ(top), wide / PX, wide / PX);
       sheet.on.value = 0;
       sheet.want = 1;
@@ -888,6 +913,7 @@ export class JourneyScene {
 
   /** A little weather, drifting over the parts he is not in. */
   private addClouds() {
+    if (this.assets.earth) { this.scene.add(skyStuff(this.shared, AIR), cloudStuff(this.shared, AIR, WIDE, DEEP)); return; }
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, DEEP).rotateX(-Math.PI / 2).translate(0, 3.4, 0), new THREE.ShaderMaterial({
       uniforms: this.shared, transparent: true, depthWrite: false, depthTest: false,
       vertexShader: "varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -917,7 +943,14 @@ export class JourneyScene {
     }
     const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
     this.draped.push(geometry.attributes.position as THREE.BufferAttribute);
-    this.scene.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: "#6d4a33", transparent: true, opacity: 0.26, depthWrite: false })));
+    const ink = new THREE.LineBasicMaterial({ color: "#6d4a33", transparent: true, opacity: 0.26, depthWrite: false });
+    // On the real earth a road far off is lost in the haze, and by night it is not seen.
+    if (this.assets.earth) ink.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.shared);
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;");
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vSpot; uniform float uNight;\n${FAR}`).replace("#include <opaque_fragment>", "diffuseColor.a *= (1.0 - smoothstep(0.1, 0.6, afar(vSpot))) * (1.0 - uNight * 0.8);\n#include <opaque_fragment>");
+    };
+    this.scene.add(new THREE.LineSegments(geometry, ink));
   }
 
   /** One light for each recorded person, lit in the years they lived. */
@@ -1089,6 +1122,9 @@ export class JourneyScene {
   /** Where a person can have a lamp. */
   private roofs = (town: THREE.Group) => town.userData.roofs as Roofs;
 
+  /** How low the eye stands over a town: real land is looked across, a map is looked down on. */
+  private get low() { return this.assets.earth ? 1.2 : 1.02; }
+
   /** Near enough to walk in, far enough that a narrow screen holds the whole town. */
   private close(look: Look) {
     const { width, height } = this.view();
@@ -1106,6 +1142,7 @@ export class JourneyScene {
     this.nearer(place);
     this.build(place, look, this.years[stop]);
     this.shine(place);
+    if (this.assets.earth && this.setOut) void this.furnish(this.towns.get(place)!);
     this.lamp.copy(this.spots.get(place)!);
     if (turning && !this.options.still) this.flock.release(this.lamp, look === "village" ? 0.7 : 1.25, `${this.journey.id}:${stop}`, 0.5);
     this.trail.forEach((ribbon, i) => { if (ribbon) ribbon.material.uniforms.uHead.value = i <= stop ? 1e6 : 0; });
@@ -1199,6 +1236,7 @@ export class JourneyScene {
     this.wake();
     this.renderer.setSize(w, h, false);
     this.picture.setSize(w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
+    if (this.drawing instanceof Film) this.drawing.resize(this.picture.width, this.picture.height);
     this.camera.aspect = w / h;
     this.aside();
     this.shared.uPixels.value = h * this.renderer.getPixelRatio();
@@ -1255,7 +1293,7 @@ export class JourneyScene {
       const rise = 5.5 + Math.min(line.total, 33) * 0.32 + Math.min(12, Math.max(0, line.total - 50) * 0.2);
       const up = Math.sin(Math.PI * Math.min(1, t * 1.04)) ** 0.8;
       distance = THREE.MathUtils.lerp(distance, Math.max(distance, rise), up);
-      tilt = THREE.MathUtils.lerp(tilt, 0.98, up);
+      tilt = THREE.MathUtils.lerp(tilt, this.assets.earth ? 1.33 : 0.98, up);
       this.events.travel(Math.round(road.km * e));
       const near = Math.max(0.025, 1.1 / line.total);
       this.pass(t < 1 ? (road.via.find(([at]) => Math.abs(at - e) < near)?.[1] ?? null) : null);
@@ -1303,6 +1341,13 @@ export class JourneyScene {
     this.sun.color.setRGB(light.x / top, (light.y / top) * 0.95, (light.z / top) * 0.86);
     this.fill.intensity = this.air.fill * 1.28;
     this.fill.color.setRGB(shade.x / low, shade.y / low, shade.z / low);
+    if (this.assets.earth) {
+      this.light.set(this.hour, u);
+      const { uSunlight: { value: sun }, uSkylight: { value: sky } } = this.light.uniforms;
+      // Models take the very light that the land under them takes.
+      this.sun.color.setRGB(sun.x, sun.y, sun.z); this.fill.color.setRGB(sky.x, sky.y, sky.z); this.fill.groundColor.setRGB(sun.x * 0.16 + sky.x * 0.3, sun.y * 0.12 + sky.y * 0.3, sun.z * 0.08 + sky.z * 0.3);
+      this.sun.intensity = this.fill.intensity = Math.PI;
+    }
     this.sun.position.copy(this.sun.target.position).addScaledVector(u.uSun.value, 3.3);
     if (Math.abs(this.hour - this.shaded) > (this.flight ? 0.12 : 0.03) && away < 14 || Number.isNaN(this.shaded)) { this.shaded = this.hour; this.renderer.shadowMap.needsUpdate = true; }
     // On the road the lantern is plain to see; at rest it sinks into the town, and comes up again from afar.
@@ -1317,13 +1362,13 @@ export class JourneyScene {
     u.uPool.value = away * 0.062;
     // From the open road, through the shade, into a sunlit court.
     const slow = this.options.still ? 1 : 1 - Math.exp(-step * 2), look = this.dived && this.lookOf(this.dived.place);
-    const veil = elsewhere ? 0 : look ? 0.22 : !this.setOut || this.recalling ? 0 : road ? 0.6 : 0.16 * (1 - THREE.MathUtils.smoothstep(away, 9, 20));
+    const veil = elsewhere || this.assets.earth ? 0 : look ? 0.22 : !this.setOut || this.recalling ? 0 : road ? 0.6 : 0.16 * (1 - THREE.MathUtils.smoothstep(away, 9, 20));
     u.uVeil.value += (veil - u.uVeil.value) * slow;
     const beam = look ? (look === "village" ? 0.17 : 0.40) : road ? away * 0.165 : Math.max(away * 0.20, 0.5);
     u.uBeam.value += (beam - u.uBeam.value) * slow;
     // The edge of the shade creeps over the court and back in some minutes.
     u.uEdge.value = (look === "village" ? 0.4 : 1) * (this.options.still ? -0.02 : -0.05 + 0.13 * Math.sin(this.rest / 26));
-    const real = this.dived && this.fine && this.pictures && this.pictures !== "coming" ? 1 : 0, dressed = real && this.dressed.has(this.dived!.town) ? 1 : 0;
+    const real = (this.dived || this.assets.earth) && this.fine && this.pictures && this.pictures !== "coming" ? 1 : 0, dressed = real && this.dressed.has(this.dived?.town ?? this.towns.get(this.front)!) ? 1 : 0;
     for (const [uniform, want] of [[this.shared.uReal, real], [this.shared.uLeaves, dressed]] as const) if (uniform.value !== want) {
       uniform.value = this.options.still ? want : THREE.MathUtils.clamp(uniform.value + Math.sign(want - uniform.value) * step * 0.8, 0, 1);
       this.wake();
@@ -1380,7 +1425,7 @@ export class JourneyScene {
     this.letters.visible = read > 0;
     for (const mesh of this.letters.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]) {
       mesh.material.opacity = mesh.userData.full * read;
-      if (!mesh.userData.sea) mesh.material.color.copy(INK).lerp(PALE, this.air.uniforms.uNight.value);
+      if (!mesh.userData.sea) mesh.material.color.copy(INK).lerp(PALE, this.assets.earth ? 1 : this.air.uniforms.uNight.value);
     }
     const beat = this.options.still ? 1 : 1 + Math.sin(this.shared.uTime.value * 2.2) * 0.08;
     if (this.rings.visible) this.rings.scale.setScalar(away * 0.035 * beat);
@@ -1402,9 +1447,18 @@ export class JourneyScene {
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
     const view = this.view(), { w, h } = this.size, side = (this.options.rtl ? -1 : 1) * this.held.side;
-    this.drawing.show(this.renderer, this.size, { x: 0.5 + side / 2 / w, y: 0.5 + this.held.bottom / 2 / h }, view, this.air.uniforms.uNight.value, this.wet.now, this.setOut ? 0 : 1);
+    const middle = { x: 0.5 + side / 2 / w, y: 0.5 + this.held.bottom / 2 / h }, night = this.air.uniforms.uNight.value, open = this.setOut ? 0 : 1;
+    if (this.drawing instanceof Film) this.drawing.show(this.renderer, middle, { night, wet: this.wet.now, open, away, soft: this.fine ? this.picture.height / 900 * 3.4 * (1 - THREE.MathUtils.smoothstep(away, 14, 60)) : 0, ...this.glare() });
+    else this.drawing.show(this.renderer, this.size, middle, view, night, this.wet.now, open);
     this.events.frame(this.place());
   };
+
+  /** Where the sun would stand in the picture, and how much of its light falls into the lens. */
+  private glare() {
+    const sun = this.camera.position.clone().addScaledVector(this.air.uniforms.uSun.value, 300), ahead = this.camera.getWorldDirection(new THREE.Vector3()).dot(this.air.uniforms.uSun.value);
+    sun.project(this.camera);
+    return { sun: new THREE.Vector3(sun.x * 0.5 + 0.5, sun.y * 0.5 + 0.5, THREE.MathUtils.smoothstep(ahead, 0.1, 0.7)), gold: this.light.uniforms.uDust.value };
+  }
 
   /** Trades sharpness for speed on a slow device, and gives up when there is none left to trade. */
   private keepPace(spent: number): boolean {
@@ -1429,13 +1483,21 @@ export class JourneyScene {
       this.fine = false;
       if (each < 60) return true;
     }
+    if (this.assets.earth && this.events.paper && (this.sharpness <= 1 || each > 80)) {
+      const flight = this.flight;
+      cancelAnimationFrame(this.frameId);
+      this.flight = null;
+      this.events.paper();
+      flight?.done();
+      return false;
+    }
     if (this.weathers && (this.flight?.road || each > 80)) {
       this.weathers = false;
       this.shared.uWeather.value.set(0, 0, 0, 0);
       if (each < 80) return true;
     }
     if (this.sharpness > 0.75) {
-      this.sharpness = Math.max(0.75, this.sharpness * (each > 300 ? 0.3 : each > 80 ? 0.5 : 0.75));
+      this.sharpness = Math.max(this.assets.earth ? 1 : 0.75, this.sharpness * (each > 300 ? 0.3 : each > 80 ? 0.5 : 0.75));
       this.renderer.setPixelRatio(this.sharpness);
       this.resize();
       return true;
@@ -1451,6 +1513,9 @@ export class JourneyScene {
 
   // ---- names and touch
 
+  /** So far off that it is only haze: a name there would hang in the sky. */
+  private lost({ x, y, z }: Label) { return this.camera.position.distanceTo(new THREE.Vector3(x, y, z)) > this.shared.uReach.value * 1.5 + 16; }
+
   private place(): Placed[] {
     const { w, h } = this.size, view = this.view();
     const taken: { left: number; top: number }[] = [], out: Placed[] = [], at = new THREE.Vector3();
@@ -1465,7 +1530,7 @@ export class JourneyScene {
       // Among its houses a town needs no name across it; the panel has it.
       if (label.far && away < 10) continue;
       at.set(label.x, label.y, label.z).project(this.camera);
-      if (at.z > 1) continue;
+      if (at.z > 1 || (this.assets.earth && this.lost(label))) continue;
       const left = (at.x * 0.5 + 0.5) * w;
       let top = (0.5 - at.y * 0.5) * h;
       if (left < start + 24 || left > start + view.width - 24 || top < 70 || top > view.height - 8) continue;

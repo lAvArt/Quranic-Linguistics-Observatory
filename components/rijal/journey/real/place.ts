@@ -2,6 +2,7 @@ import * as THREE from "three/webgpu";
 import * as tsl from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
+import { dof } from "three/examples/jsm/tsl/display/DepthOfFieldNode.js";
 import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { Crowd, FAR_SHADE, NEAR_SHADE } from "./crowd";
 import { Eye, type View } from "./eye";
@@ -58,8 +59,9 @@ export class Place {
   private readonly lamp = new THREE.DirectionalLight(0xffffff, 1);
   private readonly nearBy: { at: N; on: N } = { at: T.uniform(new THREE.Vector2()), on: T.uniform(0) };
   private readonly patch: N = T.uniform(new THREE.Vector3());
-  private readonly before: N = T.uniform(new THREE.Matrix4());
-  private readonly now: N = T.uniform(new THREE.Matrix4());
+  private readonly before: N; private readonly now: N;
+  /** What the lens does: how far off it is sharp, how much it blurs what is not, and where on the screen the sun would be. */
+  private readonly lens = { focus: T.uniform(30) as N, blur: T.uniform(0) as N, sun: T.uniform(new THREE.Vector3()) as N };
   private pipeline: THREE.RenderPipeline | null = null;
   private town: Shown | null = null;
   private pass: N = null;
@@ -79,6 +81,7 @@ export class Place {
   private round = 0;
 
   constructor(readonly canvas: HTMLCanvasElement | OffscreenCanvas, public quality: Quality, private readonly told: Told, { still = false, gl = false, hands }: How) {
+    this.before = this.light.before; this.now = this.light.now;
     this.still = still; this.hands = hands(this.light);
     this.renderer = new THREE.WebGPURenderer({ canvas: canvas as HTMLCanvasElement, antialias: false, powerPreference: "high-performance", forceWebGL: gl, alpha: true });
     this.renderer.shadowMap.enabled = true;
@@ -90,6 +93,8 @@ export class Place {
     this.opened.catch(() => {});
   }
   private readonly still: boolean;
+  /** For pictures of the movement: the wind blows though nothing else moves by itself. */
+  moves = false;
   private async open() {
     const sky = this.sheets.one("sky", false);
     await Promise.all([this.renderer.init(), this.sheets.open(this.quality.sheet, this.hands[0])]);
@@ -125,7 +130,7 @@ export class Place {
     lamp.shadow.normalBias = 0.008; lamp.shadow.bias = -0.00001;
     const wide = T.shadow(sun, sun.shadow), sharp = T.shadow(lamp, lamp.shadow), { at, on } = this.nearBy;
     const k = T.smoothstep(26, 36, T.positionWorld.xz.sub(at).length()).max(on.oneMinus());
-    (sun.shadow as N).shadowNode = T.mix(sharp, wide, k);
+    (sun.shadow as N).shadowNode = T.mix(sharp, wide, k).mul(light.cover(this.sheets.clouds, T.positionWorld.xz));
     scene.add(sun, sun.target);
   }
   /** The edge of a shadow is tried at five places that turn with every frame, so that the frames together make it soft and no pattern is left. */
@@ -154,14 +159,16 @@ export class Place {
     const lay = await laid;
     if (off()) return;
     (light.soil.value as THREE.Color).setRGB(...lay.soil, THREE.LinearSRGBColorSpace);
-    for (const name of ["masks", "around", "wide"] as const) this.overlay(name, lay[name]);
+    (this.above.sea ??= T.uniform(0)).value = asked.dry ? 1 : 0.25;
+    for (const name of ["masks", "around", "wide", "trails"] as const) this.overlay(name, lay[name]);
     if (lay.rocky && !above.rock) { const [map, tilt] = await Promise.all([sheets.one("rock"), sheets.one("rock-n", false)]); above.rock = { map, tilt }; }
     const group = new THREE.Group(), drops: (() => void)[] = [], sheet = drawn(lay.sheet), floor = new THREE.Mesh(sheet, this.stuff(lay.rocky ? "land/rocky" : "land"));
     floor.receiveShadow = true; floor.frustumCulled = false; floor.layers.enable(NEAR_SHADE); floor.castShadow = lay.rocky || lay.hills;
     if (floor.castShadow) floor.layers.enable(FAR_SHADE);
     group.add(floor); drops.push(() => sheet.dispose());
     this.patch.value.set(0, 0, 0);
-    if (lay.water) { const shape = new THREE.PlaneGeometry(560, 560).rotateX(-Math.PI / 2), sea = new THREE.Mesh(shape, this.stuff("water")); sea.position.y = lay.level; sea.receiveShadow = true; group.add(sea); drops.push(() => shape.dispose()); }
+    if (lay.water) { const shape = new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), sea = new THREE.Mesh(shape, this.stuff("water")); sea.position.y = lay.level; sea.receiveShadow = true; group.add(sea); drops.push(() => shape.dispose()); }
+    group.add(this.smoke(lay.roofs, drops));
     if (/^MAKKA/.test(asked.place)) group.add(kaaba(lay.middle, drops));
     const town: Shown = this.town = { group, lay, height: lie(lay.sheet), crowds: { houses: [], plants: [] }, drops, whole: Promise.resolve() };
     town.crowds.houses = await this.people(await built);
@@ -183,12 +190,27 @@ export class Place {
       if (this.town === town) then?.();
     })().catch((error) => console.warn("[journey] plants", error));
   }
+  /** Smoke from a few hearths: it is evening. Each is a tall sheet that turns to the eye, and what rises on it is noise. */
+  private smoke(roofs: Float32Array, drops: (() => void)[]): THREE.Mesh {
+    const many = Math.min(16, Math.floor(roofs.length / 3 / 9)), from = new Float32Array(many * 4), shape = new THREE.InstancedBufferGeometry(), sheet = new THREE.PlaneGeometry(1, 1, 1, 12).translate(0, 0.5, 0), { light, sheets } = this;
+    for (let i = 0; i < many; i++) { const k = Math.floor(((i * 0.618) % 1) * (roofs.length / 3)) * 3; from.set([roofs[k], roofs[k + 1] - 0.4, roofs[k + 2], (i * 0.377) % 1], i * 4); }
+    shape.index = sheet.index; shape.setAttribute("position", sheet.attributes.position); shape.setAttribute("normal", sheet.attributes.normal); shape.setAttribute("uv", sheet.attributes.uv); shape.setAttribute("hearth", new THREE.InstancedBufferAttribute(from, 4)); shape.instanceCount = many;
+    const stuff = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), at: N = T.attribute("hearth", "vec4"), up: N = T.positionGeometry.y, tall = at.w.mul(9).add(15), t = light.time, side = T.normalize(T.cross(T.vec3(0, 1, 0), T.cameraPosition.sub(at.xyz))), wide = up.mul(5.5).add(0.5);
+    // The wind takes it the more, the higher it is.
+    const drawn = at.xyz.add(T.vec3(0, up.mul(tall), 0)).add(T.vec3(-0.93, 0, 0.37).mul(up.mul(up).mul(tall).mul(0.62))).add(T.vec3(T.sin(t.mul(0.5).add(at.w.mul(40)).sub(up.mul(5))).mul(up).mul(0.9), 0, 0)).add(side.mul(T.positionGeometry.x.mul(wide)));
+    stuff.positionNode = drawn;
+    const uv = T.uv(), luck = T.varying(at.w), puff = T.texture(sheets.clouds, T.vec2(uv.x.mul(0.16).add(luck.mul(7)), uv.y.mul(0.5).sub(t.mul(0.045)).add(luck))).g.mul(0.6).add(T.texture(sheets.clouds, T.vec2(uv.x.mul(0.3).add(luck.mul(3)), uv.y.mul(1.1).sub(t.mul(0.085)))).g.mul(0.4)), edge = T.smoothstep(0.5, 0.08, uv.x.sub(0.5).abs()), thin = T.smoothstep(0, 0.06, uv.y).mul(T.pow(uv.y.oneMinus(), 1.5));
+    stuff.colorNode = T.vec4((light.glow as N).mul(light.strength).mul(0.085).add(T.vec3(0.2, 0.23, 0.27)), T.smoothstep(0.34, 0.85, puff).mul(edge).mul(thin).mul(0.42));
+    const mesh = new THREE.Mesh(shape, stuff); mesh.frustumCulled = false; mesh.renderOrder = 5;
+    drops.push(() => { shape.dispose(); sheet.dispose(); stuff.dispose(); });
+    return mesh;
+  }
   /** One of the pictures from above. The surfaces read it wherever it changes, and need not be made anew for another town. */
-  private overlay(name: "masks" | "around" | "wide", picture: Picture) {
+  private overlay(name: "masks" | "around" | "wide" | "trails", picture: Picture) {
     const has = this.above[name] as THREE.DataTexture | undefined;
     if (has) { has.image = { ...has.image, data: picture.data } as typeof has.image; has.needsUpdate = true; return; }
     const map = this.above[name] = told(picture) as THREE.DataTexture;
-    map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.anisotropy = 1;
+    map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.anisotropy = name === "trails" ? 8 : 1;
   }
   /** What a thing is made of, by name. Leaves, bark and stones have their pictures brought first. */
   private stuff(name: string): THREE.Material {
@@ -196,7 +218,7 @@ export class Place {
     if (has) return has;
     const { light, sheets, above } = this, [kind, of] = name.split("/");
     if (kind !== "land" && kind !== "water" && kind !== "wall") throw new Error(`no stuff ${name}`);
-    const made = kind === "wall" ? wallStuff(light, sheets, above) : kind === "water" ? waterStuff(sheets, above) : landStuff(light, sheets, of?.startsWith("rocky") ? above : { ...above, rock: undefined }, this.patch, of?.endsWith("close"));
+    const made = kind === "wall" ? wallStuff(light, sheets, above) : kind === "water" ? waterStuff(light, sheets, above) : landStuff(light, sheets, of?.startsWith("rocky") ? above : { ...above, rock: undefined }, this.patch, of?.endsWith("close"));
     if (kind === "wall") made.shadowSide = THREE.FrontSide;
     this.stuffs.set(name, made);
     return made;
@@ -283,17 +305,34 @@ export class Place {
       const shade = corners.getTextureNode().r, bright = T.dot(colour.rgb, T.vec3(0.3, 0.6, 0.1));
       lit = T.vec4(colour.rgb.mul(T.mix(T.vec3(1), T.mix(T.vec3(0.34, 0.27, 0.22), T.vec3(1), shade), T.mix(0.95, 0.45, T.smoothstep(0.3, 1.6, bright)))), 1);
     }
+    if (quality.ao) lit = T.vec4(lit.rgb.add(this.beams(depth)), 1);
     const steady = traa(lit, depth, velocity, camera) as N; this.passes.push(steady);
     let out: N = steady.rgb;
-    if (quality.bloom) { const glow = bloom(steady as N, 0.1, 0.7, 1.6) as N; this.passes.push(glow); out = out.add(glow.rgb); }
-    const exposure = T.uniform(1.55); this.exposure = exposure;
+    if (quality.name === "full") {
+      // What is near one's feet is a little out of focus, and so, much less, is the distance.
+      const { focus, blur } = this.lens, z = scenePass.getViewZNode().negate(), off = z.sub(focus), much = T.smoothstep(0.12, 0.5, T.max(off.negate().div(focus), off.sub(60).div(900).min(0.3))).mul(blur.min(1)), soft = dof(steady, focus.add(off.mul(T.select(off.lessThan(0), 1, 0.008))).negate(), focus, focus, blur) as N; this.passes.push(soft);
+      // What is sharp is taken from the whole picture: the blurred one is only half as fine.
+      out = T.mix(steady.rgb, soft.rgb, much);
+    }
+    if (quality.bloom) { const glow = bloom(steady as N, 0.13, 0.78, 1.5) as N; this.passes.push(glow); out = out.add(glow.rgb.mul(T.vec3(1.12, 0.98, 0.84))); }
+    const exposure = T.uniform(1.55), seenBy: N = T.property("vec3", "seenBy"); this.exposure = exposure;
+    const shot = quality.bloom ? T.convertToTexture(T.vec4(out, 1)) as N : null; if (shot) this.passes.push(shot);
     const film = T.Fn(() => {
-      const c = T.agxToneMapping ? T.agxToneMapping(out, exposure).toVar() : T.toneMapping(THREE.AgXToneMapping, exposure, out).toVar();
+      if (shot) {
+        // Towards its rim a lens parts the colours a little, and what it sees is drawn a little crisper than the many frames in one have left it.
+        const uv = T.screenUV, q = uv.sub(0.5), part = q.mul(q.dot(q)).mul(0.0042), px = T.vec2(1).div(T.screenSize), mine = shot.sample(uv).rgb.toVar(), about = shot.sample(uv.add(px.mul(T.vec2(1, 0)))).rgb.add(shot.sample(uv.sub(px.mul(T.vec2(1, 0)))).rgb).add(shot.sample(uv.add(px.mul(T.vec2(0, 1)))).rgb).add(shot.sample(uv.sub(px.mul(T.vec2(0, 1)))).rgb).mul(0.25), crisp = mine.sub(about).mul(0.38).clamp(-0.12, 0.12);
+        const view = T.vec3(shot.sample(uv.add(part)).r, mine.g, shot.sample(uv.sub(part)).b).add(crisp).max(0).toVar();
+        // Light from a sun near the picture spills over the glass.
+        const { sun } = this.lens, away = uv.sub(sun.xy).mul(T.vec2(this.shape, 1)).length();
+        view.addAssign((this.light.glow as N).mul(T.exp(away.mul(-2.1))).mul(sun.z).mul(0.17));
+        seenBy.assign(view);
+      } else seenBy.assign(out);
+      const c = T.agxToneMapping ? T.agxToneMapping(seenBy, exposure).toVar() : T.toneMapping(THREE.AgXToneMapping, exposure, seenBy).toVar();
       const seen = T.workingToColorSpace(c, THREE.SRGBColorSpace).rgb.saturate().toVar();
       const grey = T.dot(seen, T.vec3(0.25, 0.65, 0.1));
-      seen.assign(T.mix(T.vec3(grey), seen, 1.13).max(0).pow(T.vec3(1.28)));
+      seen.assign(T.mix(T.vec3(grey), seen, 1.16).max(0).pow(T.vec3(1.34)));
       seen.assign(T.mix(seen, seen.mul(seen).mul(T.float(3).sub(seen.mul(2))), 0.62));
-      seen.assign(seen.mul(T.mix(T.vec3(1.02, 0.972, 0.995), T.vec3(1.02, 1.0, 0.97), T.smoothstep(0.1, 0.8, grey))));
+      seen.assign(seen.mul(T.mix(T.vec3(1.05, 0.965, 0.9), T.vec3(1.025, 1.0, 0.965), T.smoothstep(0.08, 0.72, grey))));
       const p = T.screenUV.sub(0.5), rim = p.dot(p).mul(0.42).oneMinus();
       // Laid over the paper as a wash is: it runs out from the middle with an uneven edge, dark where it gathers, and dries into colour.
       const ink = T.texture(this.sheets.clouds, T.screenUV.mul(T.vec2(this.shape, 1)).mul(0.9)), away = p.mul(T.vec2(this.shape, 1)).length(), run = this.wet.mul(2.15).sub(away).sub(ink.r.mul(0.34)).sub(ink.g.mul(0.1)), there = T.smoothstep(0.0, 0.035, run), dry = T.smoothstep(0.03, 0.42, run);
@@ -307,6 +346,24 @@ export class Place {
     pipeline.outputNode = film;
     this.pipeline = pipeline;
     this.passes.push(scenePass);
+  }
+  /** The sun in the dusty air: on its way through each part of the picture the light is asked whether the sun comes there. So walls and trees throw their shade through the air too, and dust drifts in it. */
+  private beams(depth: N): N {
+    const { sun, light, camera, sheets, turning } = this, world = T.uniform(camera.matrixWorld), lens = T.uniform(camera.projectionMatrixInverse), eye = T.uniform(camera.position), steps = this.quality.name === "full" ? 14 : 9;
+    return T.Fn(() => {
+      const map = sun.shadow.map?.depthTexture;
+      if (!map) return T.vec3(0);
+      const uv = T.uv(), spot = T.getViewPosition(uv, T.projectionDepth(depth.sample(uv).r, T.uniform(camera.near).onRenderUpdate(() => camera.near), T.uniform(camera.far).onRenderUpdate(() => camera.far)), lens), to = world.mul(T.vec4(spot, 1)).xyz.sub(eye).toVar(), long = to.length().toVar(), way = to.div(long).toVar();
+      // Only the lowest forty metres hold dust.
+      const top = 40, from = T.select(eye.y.greaterThan(top), eye.y.sub(top).div(way.y.negate().max(0.0005)), 0).toVar(), until = long.min(from.add(260)).toVar(), pace = until.sub(from).max(0).div(steps).toVar(), t = from.add(pace.mul(T.interleavedGradientNoise(T.screenCoordinate.xy).add(turning).fract())).toVar(), sum = T.float(0).toVar();
+      T.Loop(steps, () => {
+        const p = eye.add(way.mul(t)).toVar(), h = T.lightShadowMatrix(sun).mul(T.vec4(p, 1)).xyz.toVar(), dust = T.texture(sheets.clouds, p.xz.div(47).add(T.vec2(light.time.mul(0.011), p.y.mul(0.02)))).level(0).r.mul(0.9).add(0.45), thick = T.exp(p.y.max(0).mul(-0.07)).mul(dust), inside = h.x.sub(0.5).abs().max(h.y.sub(0.5).abs()).lessThan(0.5);
+        sum.addAssign(T.select(inside, T.texture(map, T.vec2(h.x, h.y.oneMinus())).compare(h.z).r, 1).mul(thick).mul(light.cover(sheets.clouds, p.xz)));
+        t.addAssign(pace);
+      });
+      const g = 0.62, facing = T.dot(way, light.toSun), phase = T.float(1 - g * g).div(T.pow(T.float(1 + g * g).sub(facing.mul(2 * g)), 1.5)).mul(0.0796).add(0.02);
+      return (light.glow as N).mul(light.strength).mul(phase).mul(T.float(1).sub(T.exp(sum.mul(pace).mul(-0.0008))));
+    })();
   }
   /** How far the picture has run over the paper, and the shape of the screen. */
   private readonly wet: N = T.uniform(0);
@@ -375,6 +432,13 @@ export class Place {
     if (this.exposure) this.exposure.value = 1.55 + 0.34 * Math.max(0, Math.min(1, (camera.position.y - 20) / 90));
     this.dome?.position.copy(camera.position); this.dome?.updateMatrixWorld();
     if (this.corners) this.corners.radius.value = Math.max(0.7, Math.min(5, camera.position.y * 0.022));
+    const { light, lens } = this, low = Math.max(0, Math.min(1, 1 - (camera.position.y - (this.town?.height(camera.position.x, camera.position.z) ?? 0) - 2) / 26));
+    light.was.value = light.time.value; light.time.value += this.still && !this.moves ? 0 : dt; light.clouded.value = 0.56 - 0.34 * low;
+    lens.blur.value = 2.2 * low; lens.focus.value = 7.5;
+    const at = light.sun.clone().multiplyScalar(4000).add(camera.position).project(camera), ahead = camera.getWorldDirection(new THREE.Vector3()).dot(light.sun);
+    lens.sun.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, Math.max(0, ahead) ** 2);
+    // The sharp shadow near the eye moves with the leaves.
+    if (low > 0.3 && this.quality.name === "full" && !this.still) this.lamp.shadow.needsUpdate = true;
     this.choose();
     const { wetting, wet } = this;
     if (wetting) {
@@ -428,7 +492,7 @@ export class Place {
     this.clear();
     for (const drop of this.drops) drop();
     for (const pass of this.passes) pass.dispose();
-    for (const x of [...this.shapes.values(), ...this.stuffs.values(), this.above.masks, this.above.around, this.above.wide]) x?.dispose();
+    for (const x of [...this.shapes.values(), ...this.stuffs.values(), this.above.masks, this.above.around, this.above.wide, this.above.trails]) x?.dispose();
     for (const hand of this.hands) hand.end();
     this.pipeline?.dispose(); this.sheets.dispose();
     this.sun.shadow.dispose(); this.lamp.shadow.dispose(); this.sun.dispose(); this.lamp.dispose();

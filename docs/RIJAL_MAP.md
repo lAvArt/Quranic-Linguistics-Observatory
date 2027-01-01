@@ -180,9 +180,24 @@ The order of undated stops stays the weakest part: a telling is not always in or
 
 The land in `public/rijal/world` holds no narrator data. `scripts/rijal/make-world.sh` makes it with Blender from the open sources listed in `public/rijal/world/CREDITS.md`; the download names it expects are at the top of `relief_prep.py`. A new journey needs a closer sheet for each of its towns; without one the page shows the whole map's detail there.
 
+### The real land and the painted sheet
+
+The travel map is drawn in one of two ways, by the same scene (`scene.ts`):
+
+- **The real land** (`earth.ts`), for computers with a graphics card: relief with the sun's shadows, sea, snow, dunes, clouds and haze, lit by the hour of the journey, and shown as a camera would show it (`Film`: depth of field, glow, film tones). On while `assets.earth` is there.
+- **The painted sheet** (`painting.ts`), for small screens, data saving, and machines that prove too slow: `keepPace` in `scene.ts` sends the event `paper`, and the scene is built anew as a sheet of paper. It asks for none of the files in `public/rijal/world/real`.
+
+What to know before changing the real land:
+
+- **No pattern may repeat in sight.** A picture that is laid many times goes through `strewn`, or is faded out by `dot_` (how much land one dot of the screen holds) before its repeats can be seen together. Check from high up over a sea.
+- **Everything shares one air and one light.** `Daylight` holds the sun, sky and haze of each hour; `FAR` gives models and roads the haze of the land. Clouds and their shadows both ask `aloof`, so there is never one without the other.
+- **Weather, realms, event rings, the lantern and the names of seas** are drawn by `MARKS`, the same text for both ways.
+- **Colours are kept above 0** where they enter the glow. A single negative dot, made by the smoothing of edges, otherwise becomes a dark stain.
+- Land, woods and colours are atmosphere, like the hour. The notes about roads and street patterns hold for both ways.
+
 ### The dive
 
-The map is a painted paper map. A dive leaves it: the paper town washes out as before, and through the wash comes the same town as a real place in low sun (`components/rijal/journey/real`). It is on a canvas of its own over the map, and the map rests while it is covered. Nothing of it is downloaded before the first dive.
+The map shows a town as a model. A dive leaves it: the model washes out as before, and through the wash comes the same town as a real place in low sun (`components/rijal/journey/real`). It is on a canvas of its own over the map, and the map rests while it is covered. Nothing of it is downloaded before the first dive.
 
 - **What stands where** comes from the same plan as on the paper (`planOf` in `cityplans.ts`), at 200 m to a unit. The land, the plants and the wear of the walls are atmosphere. The note that the streets are only a pattern holds for both. The Kaaba is the plain one of the paper town: a black cloth with a band, black in full sun too. No people, no figures.
 - **Nothing stands in water** (`water.ts`, `water.test.ts`). The rivers of the plan are led in bends round whatever is built, narrower where walls are near, and on over the land; if a wall and the water still meet, the water gives way. The buildings stay where the plan has them. A city whose plan has a river takes no other water from the painted map.
