@@ -136,7 +136,7 @@ export function standing(ground: Ground, sun: THREE.Vector3, houses: Block[], tr
     let s = -Math.max(0, height(x + Math.cos(way) * 28, z + Math.sin(way) * 28) - h - 1.5) * 0.7 - Math.abs(ahead) * 1.1 - Math.abs(across) * 0.8 - (along ? Math.abs(r - 94) * 0.06 : Math.abs(near - 46) * 0.09) - Math.abs(side - 2.1) * 3 + Math.min(sum, 0.5) * 2 + (along ? 7 : 0) + (gate && off < 0.7 && side < 2.7 && faced > 0.2 ? 4 - Math.abs(gate.d - 52) * 0.05 - off * 1.5 : 0);
     if (gate && faced < 0.2) s -= 2;
     // The town must fill the picture: a view of a bare hillside with a roof or two over it is none.
-    if (s + 9 > score) s += 9 * Math.min(1, filled({ height }, { x, z, way }, houses) / 0.6) - 9;
+    if (s > score) { const share = filled({ height }, { x, z, way }, houses); s -= 9 * Math.max(0, 1 - share / 0.6) + 30 * Math.max(0, 0.5 - share); }
     if (s > score && !along && shaded(x, z)) s -= 4;
     if (s > score && leafy(x, z)) s -= 1;
     if (s > score) { score = s; best = { x, z, way }; }

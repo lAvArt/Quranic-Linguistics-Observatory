@@ -2,12 +2,15 @@ import type { Plan } from "../cityplans";
 import type { Bulk, Ground } from "./ground";
 import { layered, METRES, REACH, smooth } from "./land";
 import { type Herd, type Item, packed, type Part } from "./shape";
+import { blur, read } from "./water";
 
 /**
  * What grows about a town. Green stands together where there is water under the sand: in
  * close groves against the houses and along the rivers, trees over bushes over low growth.
- * The trees of the plan are gathered into them. Between them the land is bare, with a
- * lone bush here and there, stones, dry grass and dead wood.
+ * The trees of the plan are gathered into them. Beyond, it follows the land: bushes keep to
+ * the dry washes and the hollows, stones lie about the outcrop they broke from and roll
+ * downhill, grass stands at the skirts of bushes and roads, dead wood under trees. Between
+ * them the sand is bare.
  */
 
 /** Bushes of a metre, of two and of more than three metres. The first of each list are green, the last half dry. */
@@ -24,10 +27,19 @@ const TINT: Record<string, [number, number, number, number]> = { hero: [0.9, 0.9
 const GREENS: [number, number, number, number][] = [[0.98, 1.0, 0.84, 0.85], [1.12, 1.08, 1.05, 0.6], [1.3, 1.14, 0.72, 0.85], [0.78, 0.86, 0.76, 0.85], [1.36, 1.1, 0.8, 0.75]];
 const leafOf = (kind: string) => (GROWN.test(kind) ? "twigs" : LEAVES[kind] ?? kind), wideOf = (kind: string) => WIDE[kind] ?? 0.3;
 
+/** What a thing touches the ground with at size 1: half its length to each side, in metres. */
+const FOOTING: Record<string, [number, number]> = { rock1: [1.35, 0.62], rock2: [0.76, 0.98], rock3: [0.9, 0.9], rock4: [0.66, 0.36], stone1: [0.14, 0.13], stone2: [0.14, 0.1], stone3: [0.14, 0.1], stone4: [0.14, 0.1], log: [1.55, 0.3], branch1: [0.08, 0.62], branch2: [0.08, 0.62] };
+/** How far things lean with a slope: stones lie on it, cushions nearly, what has a trunk stands upright. */
+const leans = (kind: string) => (LUMPS.includes(kind) ? 1 : TREES.includes(kind) || /^(hero|reed)/.test(kind) ? 0.08 : /^open/.test(kind) ? 0.35 : GRASS.includes(kind) ? 0.6 : 0.85);
+
 export interface Stage { x: number; z: number; way: number }
+/** One that was set down, and how deep it sits in the ground. */
+interface Laid extends Item { low: number }
+/** The net of the land that the plants look at: how many cells to a side, and how far it goes. */
+const NET = 180, WIDTH = 360;
 
 export class Growth {
-  readonly where = new Map<string, Item[]>();
+  readonly where = new Map<string, Laid[]>();
   /** Crowns, for the shade on the ground. */
   readonly bulks: Bulk[] = [];
   private seed: number;
@@ -36,6 +48,7 @@ export class Growth {
   private readonly lead: string[];
   constructor(private readonly ground: Ground, plan: Plan, seed: number, private readonly green: number, private readonly much: number, private readonly bare = 0, private readonly within: (x: number, z: number) => boolean = () => false) { // `bare`: so far about the middle nothing is put down
     this.seed = seed;
+    this.survey();
     const { roll } = this, planned = plan.parts.filter((p) => /^(tree\d|palm)$/.test(p.piece)), palms = planned.filter((p) => p.piece === "palm").length > planned.length * 0.4;
     this.lead = palms ? ["palm", "palm", "palm", "tamarisk", "olive"] : ["olive", "tamarisk", "orchard", "acacia", "olive", "orchard"];
     for (const part of planned) {
@@ -63,21 +76,7 @@ export class Growth {
       if (roll() < 0.5 * much) this.put(this.any(GRASS), x + (roll() - 0.5) * 8, z + (roll() - 0.5) * 8, 0.8 + roll() * 0.7, 0);
     }
     this.shores();
-    // Alone on the open land: one bush or tree with a few low ones about it, and stones.
-    for (let i = 0, m = Math.round((26 + 60 * green) * much); i < m; i++) {
-      const a = roll() * 6.2832, r = 60 + Math.sqrt(roll()) * (REACH * 1.2 - 60), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (ground.town(x, z) > 0.08) continue;
-      const kind = roll(), s = 0.7 + roll() * 0.5;
-      this.put(kind < 0.3 ? this.any(["acacia", "tamarisk", "olive", "orchard"]) : kind < 0.62 ? this.any(LARGE) : this.any(MIDDLE), x, z, [s, s * 0.9, s], 0.5, undefined, 0.1);
-      for (let k = 0; k < 2 + roll() * 6; k++) this.put(roll() < 0.35 ? this.any(MIDDLE) : roll() < 0.6 ? this.any(SMALL) : this.any(LOW), x + (roll() + roll() - 1) * 11, z + (roll() + roll() - 1) * 11, 0.6 + roll() * 0.5, 0.45, undefined, 0.06);
-      if (roll() < 0.6) this.stones(x + (roll() - 0.5) * 14, z + (roll() - 0.5) * 14, 1.2);
-    }
-    // Where the ground is stony the stones lie close.
-    for (let i = 0; i < 1500 * much; i++) { const x = (roll() * 2 - 1) * REACH, z = (roll() * 2 - 1) * REACH, k = ground.stony(x, z); if (roll() < k * 0.55) this.stones(x, z, 0.9); else if (roll() < k * 0.3) this.put(this.any(["scrub1", "scrub2", "dome3"]), x, z, 0.7 + roll() * 0.5, 0.4); }
-    this.strew(500 * much, 0, 0, REACH, ["scrub1", "scrub2", "scrub2"], 0.6, 1.1, 0.55);
-    this.strew(1900 * much, 0, 0, REACH * 0.9, GRASS, 0.7, 1.5, 0.54);
-    this.strew(700 * much, 0, 0, REACH * 0.9, ["stone1", "stone2", "stone3", "stone4"], 0.5, 2, 0.55);
-    this.strew(90 * much, 0, 0, REACH * 0.8, ["log", "branch1", "branch2"], 0.8, 1.4, 0.4);
+    this.open();
   }
   /** 0 to 1: how thick the green stands at a place. */
   private grove(x: number, z: number): number {
@@ -88,11 +87,85 @@ export class Growth {
     // Close to the houses, or to the water.
     let by = town > 0.015 ? 1 : 0;
     if (!by) for (const r of [14, 30, 52, 80]) { let near = false; for (let a = 0; a < 8 && !near; a++) near = ground.town(x + Math.cos(a * 0.7854) * r, z + Math.sin(a * 0.7854) * r) > 0.05; if (near) { by = r === 14 ? 0.95 : r === 30 ? 0.8 : r === 52 ? 0.5 : 0.25; break; } }
-    by = Math.max(by, shore > -40 ? 0.86 * (1 - smooth(9, 34, -shore)) : 0, 0.12);
+    by = Math.max(by, shore > -40 ? 0.86 * (1 - smooth(9, 34, -shore)) : 0, 0.12, this.damp(x, z) * 0.62);
     const t = layered(x / 58 + this.start, z / 58 + 31, 2) + (layered(x / 13, z / 13 + this.start, 2) - 0.5) * 0.16, low = 0.86 - by * (0.25 + 0.27 * green);
     return smooth(low, low + 0.11, t) * (1 - smooth(0.12, 0.3, town));
   }
   private get start() { return this.ground.seed; }
+
+  /** How far each place lies under the land about it, and how steep it is. */
+  private readonly hollow = new Float32Array(NET * NET);
+  private readonly steep = new Float32Array(NET * NET);
+  private survey() {
+    const n = NET, cell = (2 * WIDTH) / n, high = new Float32Array(n * n), { hollow, steep } = this;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) high[j * n + i] = this.ground.surface((i + 0.5) * cell - WIDTH, (j + 0.5) * cell - WIDTH);
+    const broad = blur(high.slice(), n, 6), at = (i: number, j: number) => high[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { hollow[j * n + i] = broad[j * n + i] - high[j * n + i]; steep[j * n + i] = Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2 * cell); }
+  }
+  private of(field: Float32Array, x: number, z: number) { return Math.abs(x) >= WIDTH || Math.abs(z) >= WIDTH ? 0 : read(field, NET, WIDTH, x, z); }
+  /** 0 to 1: a dry wash, where water runs once a year: a winding band some metres wide. */
+  private wash(x: number, z: number) { return (1 - smooth(0.012, 0.045, Math.abs(layered(x / 150 + this.start * 1.7, z / 150 + 3, 2) - 0.5))) * (1 - smooth(0.02, 0.15, this.ground.town(x, z))); }
+  /** 0 to 1: how much water the sand keeps: in washes and hollows, not on the backs of dunes. */
+  private damp(x: number, z: number) { const hollow = this.of(this.hollow, x, z); return Math.max(0, Math.min(1, this.wash(x, z) * 0.85 + smooth(0.25, 1.6, hollow) * 0.55 - smooth(0.3, 1.5, -hollow) * 0.6)); }
+  /** A number about 0, mostly small, now and then large. */
+  private spread() { const { roll } = this; return (roll() + roll() + roll() - 1.5) * 1.25; }
+  /** The way the ground falls at a place, and how much. */
+  private falls(x: number, z: number): [number, number] { const { surface } = this.ground, e = 3; return [(surface(x - e, z) - surface(x + e, z)) / (2 * e), (surface(x, z - e) - surface(x, z + e)) / (2 * e)]; }
+
+  /** The open land: groups of bushes where the sand is damp, outcrops, grass, and much that stays bare. */
+  private open() {
+    const { roll, ground, green, much } = this, groups: [number, number, number][] = [], lone = (x: number, z: number, r: number) => !groups.some(([u, v, w]) => Math.hypot(u - x, v - z) < r + w), any = (from: number) => { const a = roll() * 6.2832, r = from + Math.sqrt(roll()) * (REACH * 1.2 - from); return [Math.cos(a) * r, Math.sin(a) * r] as const; };
+    // Of many places the better ones are taken.
+    const pick = (tries: number, from: number, good: (x: number, z: number) => number) => { let best: readonly [number, number] | null = null, most = 0.02; for (let i = 0; i < tries; i++) { const [x, z] = any(from); if (ground.town(x, z) > 0.06) continue; const v = good(x, z) * (0.7 + roll() * 0.6); if (v > most) { most = v; best = [x, z]; } } return best; };
+    const keeps = (x: number, z: number) => (0.1 + this.damp(x, z)) * (1 - smooth(0.25, 0.5, this.of(this.steep, x, z))) * (1 - ground.trodden(x, z));
+    for (let i = 0, n = Math.round((16 + 46 * green) * (0.5 + 0.5 * much)); i < n; i++) {
+      const at = pick(6, 60, keeps); if (!at) continue;
+      const big = roll() ** 1.6, r = 3 + big * 9; if (!lone(...at, r + 5)) continue;
+      groups.push([...at, r]); this.group(...at, r, big);
+    }
+    // Rock comes up in few places and is strewn about them.
+    const bony = (x: number, z: number) => 0.06 + ground.stony(x, z) * 0.9 + ground.rock(x, z) * 0.7 + this.wash(x, z) * 0.2 + smooth(0.12, 0.4, this.of(this.steep, x, z)) * 0.25;
+    for (let i = 0, n = Math.round(52 * much + 8); i < n; i++) { const at = pick(5, 50, bony); if (at && lone(...at, 1)) this.outcrop(...at, roll() ** 1.8); }
+    for (let i = 0; i < 700 * much; i++) { const x = (roll() * 2 - 1) * REACH, z = (roll() * 2 - 1) * REACH; if (roll() < Math.max(ground.stony(x, z), ground.rock(x, z) * 0.6) * 0.5) this.rubble(x, z, 2 + roll() * 3, 4 + roll() * 9, 0.9); }
+    // Dry grass in drifts: in the washes, on stony ground and along the roads, where nobody treads.
+    for (let i = 0; i < 620 * much; i++) {
+      const x = (roll() * 2 - 1) * REACH, z = (roll() * 2 - 1) * REACH, path = ground.trodden(x, z), side = smooth(0.02, 0.12, path) * (1 - smooth(0.2, 0.4, path));
+      if (ground.town(x, z) > 0.25 || roll() > Math.max(this.wash(x, z) * 0.8, ground.stony(x, z) * 0.45, side * 0.7, this.damp(x, z) * 0.5, 0.05)) continue;
+      const r = 1.2 + roll() * 3;
+      for (let k = 0, n = 3 + roll() * 9; k < n; k++) this.put(this.any(GRASS), x + this.spread() * r, z + this.spread() * r, 0.6 + roll() ** 1.5 * 0.9, 0);
+      // Stones that were thrown off the road lie along it.
+      if (side > 0.4 && roll() < 0.7) this.rubble(x, z, 1.4, 3 + roll() * 4, 0.8);
+    }
+    // What the last flood left in the washes.
+    for (let i = 0; i < 260 * much; i++) { const [x, z] = any(40); if (roll() > this.wash(x, z)) continue; if (roll() < 0.3) this.put(roll() < 0.3 ? "log" : this.any(["branch1", "branch2"]), x, z, 0.7 + roll() * 0.5, 0.4, undefined, 0.05); this.rubble(x, z, 2.5, 5 + roll() * 8, 1); if (roll() < 0.35 * green + 0.1) this.put(this.any(LOW), x + this.spread() * 2, z + this.spread() * 2, 0.6 + roll() * 0.6, 0.45, undefined, 0.04); }
+  }
+  /** Bushes that grew from one another: the oldest in the middle, the young ones about it, longer down the wind than across. */
+  private group(x: number, z: number, r: number, big: number) {
+    const { roll, green } = this, tree = big > 0.45 && roll() < 0.35 + green * 0.4, at = (far: number) => { const u = this.spread() * far * 1.35, v = this.spread() * far * 0.75; return [x + u * 0.82 - v * 0.57, z + u * 0.57 + v * 0.82] as const; };
+    const s = 0.8 + roll() * 0.5;
+    this.put(tree ? this.any(["acacia", "tamarisk", "olive", "orchard", "acacia"]) : big > 0.25 ? this.any(LARGE) : this.any(MIDDLE), x, z, [s, s * (0.85 + roll() * 0.25), s], 0.5, undefined, 0.06);
+    if (big > 0.6 && roll() < 0.6) this.put(roll() < 0.4 ? this.any(["tamarisk", "olive"]) : this.any(LARGE), ...at(r * 0.7), s * 0.85, 0.6, undefined, 0.06);
+    for (let k = 0, n = 2 + big * 7; k < n; k++) { const q = 0.65 + roll() * 0.5; this.put(this.any(MIDDLE), ...at(r * 0.62), [q, q * (0.8 + roll() * 0.35), q], 0.5, undefined, 0.05); }
+    for (let k = 0, n = 5 + big * 22; k < n; k++) this.put(roll() < 0.62 ? this.any(SMALL) : this.any(LOW), ...at(r), 0.45 + roll() ** 1.4 * 0.75, 0.42, undefined, 0.04);
+    for (let k = 0, n = 6 + big * 20; k < n; k++) this.put(this.any(GRASS), ...at(r * 1.15), 0.55 + roll() * 0.7, 0);
+    if (tree && roll() < 0.6) this.put(this.any(["log", "branch1", "branch2", "branch2"]), ...at(r * 0.6), 0.7 + roll() * 0.4, 0.3, undefined, 0.05);
+    if (roll() < 0.4) this.rubble(...at(r * 0.7), 1.5, 5, 1);
+  }
+  /** Rock that comes out of the ground: the large ones deep in it, their pieces about them, smaller the further they went, most of them downhill. */
+  private outcrop(x: number, z: number, big: number) {
+    const { roll } = this, [fx, fz] = this.falls(x, z), turn = roll() * 6.2832, n = 1 + Math.floor(big * 3.4 + roll());
+    for (let i = 0; i < n; i++) { const d = i ? 1.1 + roll() * 1.8 : 0, a = turn + (i % 2) * Math.PI + this.spread() * 0.6, s = (0.55 + big * 0.95) * (i ? 0.45 + roll() * 0.5 : 1); this.put(this.any(["rock1", "rock2", "rock3"]), x + Math.cos(a) * d * (0.6 + big), z + Math.sin(a) * d * (0.6 + big), [s * (0.9 + roll() * 0.3), s * (0.6 + roll() * 0.35), s * (0.9 + roll() * 0.3)], i ? 0.25 : 0.5, turn + this.spread() * 0.5, s * (0.2 + roll() * 0.16)); }
+    for (let i = 0, m = 3 + big * 8; i < m; i++) { const a = roll() * 6.2832, d = (0.9 + roll() ** 1.6 * 4) * (0.7 + big), s = 0.25 + roll() ** 2 * 0.55; this.put(this.any(["rock4", "rock4", "rock2", "rock3"]), x + Math.cos(a) * d + fx * d * 3, z + Math.sin(a) * d + fz * d * 3, [s, s * (0.6 + roll() * 0.4), s], 0.12, undefined, s * 0.15); }
+    this.rubble(x + fx * 4, z + fz * 4, 1.6 + big * 2.4, 12 + big * 26, 1.3);
+    // In their shade something grows.
+    if (this.green >= 0.05) for (let i = 0; i < 1 + big * 4; i++) { const a = roll() * 6.2832, d = 1.2 + big * 1.6 + roll() * 0.8; this.put(roll() < 0.5 ? this.any(SMALL) : this.any(LOW), x + Math.cos(a) * d, z + Math.sin(a) * d, 0.5 + roll() * 0.5, 0.3, undefined, 0.04); }
+    for (let i = 0; i < 3 + big * 6; i++) { const a = roll() * 6.2832, d = 0.9 + big + roll() * 1.4; this.put(this.any(GRASS), x + Math.cos(a) * d, z + Math.sin(a) * d, 0.5 + roll() * 0.6, 0); }
+  }
+  /** Small stones about a place, thinning out. */
+  private rubble(x: number, z: number, r: number, count: number, size: number) {
+    const { roll } = this; if (this.ground.town(x, z) > 0.25) return;
+    for (let i = 0; i < count; i++) this.put(this.any(["stone1", "stone2", "stone3", "stone4"]), x + this.spread() * r, z + this.spread() * r, size * (0.3 + roll() ** 2.4 * 1.5), 0, undefined, 0.02);
+  }
   /** Reeds stand in the shallows, and some way up the bank come bushes and trees that drink from it. */
   private shores() {
     const { roll, ground, green } = this;
@@ -113,7 +186,7 @@ export class Growth {
     const { ground, roll } = this, [sx, sy, sz] = typeof size === "number" ? [size, size, size] : size, wide = wideOf(kind) * sx, tree = TREES.includes(kind), room = wide * clear * (tree ? 0.42 : 0.7);
     if (this.bare && Math.hypot(x, z) < this.bare) return false;
     if (kind.startsWith("reed") ? ground.shore(x, z) > 1.4 : ground.shore(x, z) > -1.6) return false;
-    if (!LUMPS.includes(kind) && ground.rock(x, z) > 0.3) return false;
+    if (!LUMPS.includes(kind) && (ground.rock(x, z) > 0.3 || this.of(this.steep, x, z) > 0.62)) return false;
     if (wide > 0.4 && clear > 0 && (ground.trodden(x, z) > 0.4 || (wide > 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => ground.trodden(x + a * wide * 0.42, z + b * wide * 0.42) > 0.55)))) return false;
     if (clear > 0 && wide > 0.7) {
       const cell = (a: number, b: number) => `${a},${b}`, i = Math.floor(x / 9), j = Math.floor(z / 9);
@@ -123,17 +196,27 @@ export class Growth {
     }
     // Neighbours are often of one green, and now and then one is not.
     const green = GREENS[Math.floor((layered(x / 21, z / 21 + 40, 2) * 1.7 + roll() * 0.9) * GREENS.length) % GREENS.length], tint = TINT[kind.replace(/\d$/, "")] ?? (GROWN.test(kind) ? green : TINT[leafOf(kind)]) ?? [1, 1, 1, 1], light = 0.84 + roll() * 0.3, list = this.where.get(kind) ?? [];
-    list.push({ x, y: ground.height(x, z) - low - (tree ? 0.08 : 0.03), z, turn, size: [sx, sy, sz], luck: roll(), tint: [tint[0] * light, tint[1] * light, tint[2] * light, tint[3]] });
+    list.push({ x, y: 0, z, low: low + (tree ? 0.08 : 0.03), turn, size: [sx, sy, sz], luck: roll(), tint: [tint[0] * light, tint[1] * light, tint[2] * light, tint[3]] });
     this.where.set(kind, list);
     if (!LUMPS.includes(kind) && wide > 0.9) { ground.shed(x, z, wide * (tree ? 0.5 : 0.75)); this.bulks.push({ x, z, w: wide * 0.3, d: wide * 0.3, turn: 0, top: wide * (kind === "palm" ? 0.5 : 0.7), soft: 0.7 }); }
     return true;
   }
-  /** Rocks with their broken pieces about them. */
-  stones(x: number, z: number, much: number) {
-    const { roll } = this;
-    if (this.ground.town(x, z) > 0.1) return;
-    for (let i = 0, n = 1 + roll() * 4 * much; i < n; i++) { const a = roll() * 6.2832, d = roll() * 3.6, s = 0.5 + roll() ** 2 * 1.1; this.put(this.any(["rock1", "rock2", "rock3", "rock4"]), x + Math.cos(a) * d, z + Math.sin(a) * d, [s * (0.9 + roll() * 0.4), s * (0.55 + roll() * 0.4), s], 0.5, undefined, s * 0.16); }
-    for (let i = 0; i < 12 * much; i++) { const a = roll() * 6.2832, d = 1 + roll() * 5.5; this.put(this.any(["stone1", "stone2", "stone3", "stone4", "rock4"]), x + Math.cos(a) * d, z + Math.sin(a) * d, 0.45 + roll() * 1.1, 0, undefined, 0.02); }
+  /** Lays everything on the ground as it is drawn: each leans with the slope as far as its kind does, and goes down until no part of its foot is in the air. */
+  rest() {
+    const { surface } = this.ground;
+    for (const [kind, items] of this.where) {
+      const own = FOOTING[kind], trunk = TREES.includes(kind) || kind === "hero", r = trunk ? 0.34 : wideOf(kind) * 0.3, share = leans(kind);
+      for (const one of items) {
+        const [sx, , sz] = one.size, a = (own?.[0] ?? r) * sx, b = (own?.[1] ?? r) * sz, c = Math.cos(one.turn), s = Math.sin(one.turn), { x, z } = one, mid = surface(x, z);
+        const e = surface(x + a * c, z - a * s), w = surface(x - a * c, z + a * s), f = surface(x + b * s, z + b * c), g = surface(x - b * s, z - b * c);
+        // The slope along its own two sides, and how it takes it over.
+        let u = ((e - w) / (2 * a)) * share, v = ((f - g) / (2 * b)) * share; const much = Math.hypot(u, v); if (much > 0.8) { u *= 0.8 / much; v *= 0.8 / much; }
+        const gx = u * c + v * s, gz = v * c - u * s, l = Math.hypot(gx, 1, gz), low = Math.min(mid, e - u * a, w + u * a, f - v * b, g + v * b);
+        one.lie = [-gx / l, -gz / l];
+        // A bush has a skirt that hides a little of the slope.
+        one.y = (own || trunk ? low : Math.max(low, mid - 0.14 * Math.min(1.6, sx * wideOf(kind)))) - one.low;
+      }
+    }
   }
   /** What people plant between their houses: a palm, an olive, a few bushes by a wall, wherever the lanes leave room. */
   gardens(bulks: Bulk[], courts: [number, number, number][]) {
@@ -153,15 +236,6 @@ export class Growth {
       if (room > 3 && roll() < (thick - 0.36) * 0.9) this.put(this.any(["palm", "olive", "orchard", "palm", "tamarisk"]), x, z, 0.6 + roll() * 0.35, 0.8);
       else if (room < 2.2 && roll() < (thick - 0.36) * 0.75) { const s = 0.6 + roll() * 0.6; this.put(this.any(SMALL), x, z, [s, s * (0.8 + roll() * 0.4), s], 0.5); }
       else if (roll() < 0.05) this.put(this.any(["stone1", "stone2", "stone4", "grass1"]), x, z, 0.4 + roll() * 0.6, 0);
-    }
-  }
-  /** Small things thrown over the land, thick in some places and missing in others. */
-  strew(count: number, x0: number, z0: number, reach: number, kinds: string[], from: number, to: number, bare: number) {
-    const { roll } = this;
-    for (let i = 0; i < count; i++) {
-      const x = x0 + (roll() * 2 - 1) * reach, z = z0 + (roll() * 2 - 1) * reach, thick = layered(x / 26 + 5, z / 26 + 11, 3);
-      if (roll() > (thick - bare) * 7 || this.ground.town(x, z) > 0.3) continue;
-      this.put(this.any(kinds), x, z, from + roll() * (to - from), kinds[0].startsWith("grass") || kinds[0].startsWith("stone") ? 0 : 0.4);
     }
   }
   /** What stands before whoever stands at the edge of the town: a tree to look past, dead wood, stones, grass, and room between them. */

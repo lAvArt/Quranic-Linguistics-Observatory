@@ -58,6 +58,14 @@ const WARES = ["roof-mats", "roof-mats", "roof-jars", "roof-wood", "roof-shade",
 /** The clay of a house: its own earth, lime wash, grey earth, red earth. */
 const TONES: [number, number, number][] = [[1, 1, 1], [1.04, 1.0, 0.95], [1.2, 1.22, 1.24], [0.84, 0.85, 0.87], [1.06, 0.88, 0.76], [0.93, 0.86, 0.8], [1.12, 1.08, 0.98]];
 
+/** The lowest that the ground lies under something: at its corners, along its sides and in its middle. */
+function lowest(ground: Ground, x: number, z: number, w: number, d: number, turn: number): number {
+  const c = Math.cos(turn), s = Math.sin(turn), long = Math.max(1, Math.min(4, Math.round(w / 3))), deep = Math.max(1, Math.min(4, Math.round(d / 3)));
+  let low = Infinity;
+  for (let i = -long; i <= long; i++) for (let j = -deep; j <= deep; j++) { const u = (i / long) * w, v = (j / deep) * d; low = Math.min(low, ground.surface(x + u * c + v * s, z + v * c - u * s)); }
+  return low;
+}
+
 export class Built {
   /** Where a tree may stand in a court or a yard, and how large. */
   readonly courts: [x: number, z: number, size: number][] = [];
@@ -71,10 +79,10 @@ export class Built {
       if (/^(tree\d|palm)$/.test(part.piece)) return;
       part.at.decompose(spot, quat, size); turn.setFromQuaternion(quat, "YXZ"); tint.set(part.tint);
       let sy = size.y * METRES;
-      const x = spot.x * METRES, z = spot.z * METRES, [w, d] = FOOT[part.piece] ?? [0.46, 0.46], sx = size.x * METRES, sz = size.z * METRES * (part.piece === "wall" ? 0.55 : 1), lift = spot.y - plan.lie(spot.x, spot.z), reach = Math.max(sx * w, sz * d) * 0.7;
+      const x = spot.x * METRES, z = spot.z * METRES, [w, d] = FOOT[part.piece] ?? [0.46, 0.46], sx = size.x * METRES, sz = size.z * METRES * (part.piece === "wall" ? 0.55 : 1), lift = spot.y - plan.lie(spot.x, spot.z);
       // Boats and wheels are at the water, the piers of a bridge in it, and what stands on a rock in the sea keeps its height.
-      const at = /boats/.test(part.piece) ? ground.level - 0.1 : /wheel/.test(part.piece) ? ground.level - 0.7 : /bridge/.test(part.piece) ? ground.level - 1.6 : lift > 0.001 || /tell/.test(part.piece) ? Math.max(-0.4, ground.height(x, z)) : null;
-      const y = at !== null ? at + (/bridge|boats|wheel/.test(part.piece) ? 0 : lift * METRES) : Math.min(ground.height(x, z), ground.height(x + reach, z), ground.height(x - reach, z), ground.height(x, z + reach), ground.height(x, z - reach)) - 0.12 + lift * METRES;
+      const at = /boats/.test(part.piece) ? ground.level - 0.1 : /wheel/.test(part.piece) ? ground.level - 0.7 : /bridge/.test(part.piece) ? ground.level - 1.6 : lift > 0.001 || /tell/.test(part.piece) ? Math.max(-0.4, ground.surface(x, z)) : null;
+      const y = at !== null ? at + (/bridge|boats|wheel/.test(part.piece) ? 0 : lift * METRES) : lowest(ground, x, z, sx * w, sz * d, turn.y) - 0.12 + lift * METRES;
       const luck = hash(i * 7 + 3, Math.round(x * 13 + z)), house = /^house/.test(part.piece);
       // The houses are only a pattern: some are low, some high, each quarter in its own way, and no two of one clay.
       const tall = house ? 0.82 + 0.3 * hash(i + 11, 5) + 0.34 * Math.max(0, layered(x / 46 + 3, z / 46, 2) - 0.36) * (part.piece === "house4" ? 0.4 : 1.4) : 1;
@@ -130,7 +138,7 @@ export class Built {
         const d = deep + 2.55, x = h.x + Math.sin(turn) * d, z = h.z + Math.cos(turn) * d;
         if (!free(x, z, turn, own)) continue;
         // On a slope there is no room for one.
-        const c = Math.cos(turn), s = Math.sin(turn), rises = [[-3.2, -2.6], [3.2, -2.6], [-3.2, 2.7], [3.2, 2.7], [0, 0]].map(([u, v]) => ground.height(x + u * c + v * s, z + v * c - u * s)), low = Math.min(...rises);
+        const c = Math.cos(turn), s = Math.sin(turn), rises = [[-3.2, -2.6], [3.2, -2.6], [-3.2, 2.7], [3.2, 2.7], [0, 0]].map(([u, v]) => ground.surface(x + u * c + v * s, z + v * c - u * s)), low = Math.min(...rises);
         if (Math.max(...rises) - low > 0.8) continue;
         const b: Bulk = { x, z, w: 3.3, d: 2.8, turn, top: 1.4, soft: 0.5 };
         this.add("plot", { x, y: low - 0.05, z, turn, size: [1, 0.9 + hash(i, 12) * 0.25, 1], luck: h.luck, tint: h.tint });

@@ -1,6 +1,6 @@
 import type { Vector3 } from "three";
 import { HILL_REACH, type Plan } from "../cityplans";
-import { hash, layered, METRES, REACH, ridged, smooth } from "./land";
+import { hash, layered, METRES, REACH, ridged, sheetAt, smooth } from "./land";
 import type { Picture, Shape } from "./shape";
 import { blur, FAR, FOOT, FPX, read, Water, type Bank } from "./water";
 
@@ -210,6 +210,15 @@ export class Ground {
     return { data: out, side: FPX };
   }
 
+  /** The heights of the sheet that is drawn, and the trodden place at the feet of whoever stands here. */
+  private drawn: { line: Float32Array; high: Float32Array } | null = null;
+  private feet: { x: number; z: number; half: number } | null = null;
+  /** How high the land is drawn. Between its corners the sheet is flat, so this is not quite `height`: whatever lies on the ground has to lie on this. */
+  surface = (x: number, z: number): number => this.even(x, z) + (this.feet ? this.trod(x, z, this.feet) : 0);
+  private even(x: number, z: number) { const { drawn } = this; return drawn ? sheetAt(drawn.line, drawn.high, x, z) : this.height(x, z); }
+  /** How far the patch lies over the sheet: nothing outside of it. */
+  private trod(x: number, z: number, { x: x0, z: z0, half }: { x: number; z: number; half: number }) { const d = Math.hypot(x - x0, z - z0); if (d > half * 0.94) return 0; const rim = 1 - smooth(half * 0.78, half * 0.93, d); return 0.004 + (rim > 0 ? rim * dents(x, z) : 0); }
+
   /** One sheet, fine about the town and ever coarser to the horizon. */
   sheet(side: number): Shape & { line: Float32Array } {
     const n = side * side, at = new Float32Array(n * 3), way = new Float32Array(n * 3), order = new Uint32Array((side - 1) * (side - 1) * 6), line = Float32Array.from({ length: side }, (_, i) => { const t = (i / (side - 1)) * 2 - 1, a = Math.abs(t); return Math.sign(t) * (300 * a + 6700 * a ** 7); });
@@ -219,18 +228,18 @@ export class Ground {
       way[i * 3] = nx / len; way[i * 3 + 1] = 1 / len; way[i * 3 + 2] = nz / len;
     }
     for (let j = 0, o = 0; j < side - 1; j++) for (let k = 0; k < side - 1; k++) { const a = j * side + k; order[o++] = a; order[o++] = a + side; order[o++] = a + 1; order[o++] = a + 1; order[o++] = a + side; order[o++] = a + side + 1; }
+    // The sheet itself is handed away; its heights are kept.
+    this.drawn = { line: line.slice(), high: Float32Array.from({ length: n }, (_, i) => at[i * 3 + 1]) };
     return { rows: { position: [at, 3], normal: [way, 3] }, order, line };
   }
   /** A close patch for the feet of whoever stands there, so that footprints have their shade. */
   patch(x0: number, z0: number, half: number, side: number): Shape {
     // The dents are of a hand's or a foot's size, thick where many have walked.
     const n = side + 1, step = (half * 2) / side, at = new Float32Array(n * n * 3), way = new Float32Array(n * n * 3), order = new Uint32Array(side * side * 6);
-    // The land itself is smooth: every eighth point of it is enough.
-    const by = 8, m = Math.ceil(side / by) + 1, broad = new Float32Array(m * m);
-    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) broad[j * m + i] = this.height(x0 - half + i * by * step, z0 - half + j * by * step);
+    const feet = this.feet = { x: x0, z: z0, half };
     for (let i = 0; i < n * n; i++) {
-      const x = x0 - half + (i % n) * step, z = z0 - half + Math.floor(i / n) * step, rim = 1 - smooth(half * 0.78, half * 0.93, Math.hypot(x - x0, z - z0)), u = (i % n) / by, v = Math.floor(i / n) / by, a = Math.min(m - 2, Math.floor(u)), b = Math.min(m - 2, Math.floor(v)), k = b * m + a, s = u - a, t = v - b;
-      at[i * 3] = x; at[i * 3 + 1] = (broad[k] * (1 - s) + broad[k + 1] * s) * (1 - t) + (broad[k + m] * (1 - s) + broad[k + m + 1] * s) * t + 0.004 + (rim > 0 ? rim * dents(x, z) : 0); at[i * 3 + 2] = z;
+      const x = x0 - half + (i % n) * step, z = z0 - half + Math.floor(i / n) * step;
+      at[i * 3] = x; at[i * 3 + 1] = this.even(x, z) + Math.max(0.004, this.trod(x, z, feet)); at[i * 3 + 2] = z;
     }
     const high = (j: number, i: number) => at[(j * n + i) * 3 + 1];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 3, nx = (high(j, Math.max(0, i - 1)) - high(j, Math.min(n - 1, i + 1))) / (2 * step), nz = (high(Math.max(0, j - 1), i) - high(Math.min(n - 1, j + 1), i)) / (2 * step), l = Math.hypot(nx, 1, nz); way[k] = nx / l; way[k + 1] = 1 / l; way[k + 2] = nz / l; }

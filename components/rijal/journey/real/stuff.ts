@@ -165,13 +165,15 @@ export function landStuff(light: Light, sheets: Sheets, above: Above, patch: N, 
   return stuff;
 }
 
-/** Where each copy of a piece stands: `spot` is its place and turn, `size` its size to each side and its luck, `tint` its colour. */
+/** Where each copy of a piece stands: `spot` is its place and turn, `size` its size to each side and its luck, `tint` its colour, `lie` how it leans to the ground. */
 export function placed(lean = 0) {
-  const spot: N = attribute("spot", "vec4"), size: N = attribute("size", "vec4"), tint: N = attribute("tint", "vec4"), c = cos(spot.w), s = sin(spot.w);
-  const turn = (v: N) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
+  const spot: N = attribute("spot", "vec4"), size: N = attribute("size", "vec4"), tint: N = attribute("tint", "vec4"), lie: N = attribute("lie", "vec2"), c = cos(spot.w), s = sin(spot.w);
+  // Turned first, then tipped the shortest way, until its own up is the up of the ground.
+  const tip = (v: N, to: N) => { const y = float(1).sub(dot(to, to)).max(0.01).sqrt(), axis = vec3(to.y, 0, to.x.negate()); return v.mul(y).add(axis.cross(v)).add(axis.mul(dot(axis, v)).div(y.add(1))); };
+  const turn = (v: N) => tip(vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))), lie);
   const own = positionGeometry.mul(size.xyz), leaning = lean ? own.add(vec3(own.y.mul(size.w.sub(0.5)).mul(lean), 0, own.y.mul(size.w.mul(7.3).fract().sub(0.5)).mul(lean))) : own;
-  const vc = varying(c), vs = varying(s);
-  return { position: turn(leaning).add(spot.xyz), own: varying(own), size: varying(size), tint: varying(tint), foot: varying(spot.y), turned: (v: N) => vec3(v.x.mul(vc).add(v.z.mul(vs)), v.y, v.z.mul(vc).sub(v.x.mul(vs))), way: varying(normalGeometry.div(size.xyz)) };
+  const vc = varying(c), vs = varying(s), vl = varying(lie);
+  return { position: turn(leaning).add(spot.xyz), own: varying(own), size: varying(size), tint: varying(tint), foot: varying(spot.y), turned: (v: N) => tip(vec3(v.x.mul(vc).add(v.z.mul(vs)), v.y, v.z.mul(vc).sub(v.x.mul(vs))), vl), way: varying(normalGeometry.div(size.xyz)) };
 }
 
 export function wallStuff(light: Light, sheets: Sheets, above: Above): THREE.MeshStandardNodeMaterial {

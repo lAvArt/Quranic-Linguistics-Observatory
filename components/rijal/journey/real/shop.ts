@@ -65,9 +65,9 @@ export class Shop {
 
   /** The land of a town, with the houses and the plants already in their places. */
   async lay({ place, year, province, look, dry }: Asked, much: number, side: number): Promise<Lay> {
-    const { sun } = this, laid = this.laid = this.map().then((kit) => layOut({ place, year, province, look, dry: dryIn(dry) }, kit, much, sun as never)), { plan, ground, built, growth, stage, rocky, soil } = await laid;
+    const { sun } = this, laid = this.laid = this.map().then((kit) => layOut({ place, year, province, look, dry: dryIn(dry) }, kit, much, sun as never, side)), { plan, ground, sheet, built, growth, stage, rocky, soil } = await laid;
     const far = built.roofs.map(([x, , z]) => Math.hypot(x, z)).sort((a, b) => a - b).slice(0, Math.max(1, Math.floor(built.roofs.length * 0.92))).slice(-1);
-    return { stage, reach: Math.max(70, ...far), level: ground.level, middle: ground.height(0, 0), water: ground.hasWater, rocky, hills: !!plan.hills, soil, masks: ground.masks(), around: ground.around([...built.bulks, ...growth.bulks], sun as never), wide: ground.wide(), sheet: ground.sheet(side), roofs: Float32Array.from(built.roofs.flat()) };
+    return { stage, reach: Math.max(70, ...far), level: ground.level, middle: ground.height(0, 0), water: ground.hasWater, rocky, hills: !!plan.hills, soil, masks: ground.masks(), around: ground.around([...built.bulks, ...growth.bulks], sun as never), wide: ground.wide(), sheet, roofs: Float32Array.from(built.roofs.flat()) };
   }
   /** What is built. `much` as in Built.herds. */
   async houses(much: "plain" | "air" | "fine"): Promise<Load> {
@@ -78,6 +78,8 @@ export class Shop {
   /** What grows, and the stones. With `near` also the finest leaves, for whoever stands on the ground. */
   async plants(near: boolean): Promise<Load> {
     const packs = Promise.all([this.pack("growth"), near ? this.pack("near") : null]), { growth } = await this.laid!, [far, close] = await packs, from = (shape: string) => (far.has(shape) ? far : close!);
+    // The ground at one's feet has dents by now, and what lies there lies in them.
+    if (near) growth.rest();
     return this.load(growth.herds((shape) => from(shape).full(shape), near), (shape) => { const tufts = blades(shape); return tufts ? tuft(...tufts) : from(shape).get(shape); });
   }
   /** The ground at the feet of whoever stands there. */

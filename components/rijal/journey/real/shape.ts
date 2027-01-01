@@ -6,12 +6,12 @@ export interface Shape { rows: Record<string, [Float32Array, number]>; order: Ui
 export interface Picture { data: Uint8Array; side: number; /** How many lie one behind the other. */ deep?: number }
 
 /** One of many copies of a thing. */
-export interface Item { x: number; y: number; z: number; turn: number; size: [number, number, number]; luck: number; tint: [number, number, number, number] }
-/** How many numbers an item is once packed: where it stands and how it is turned, its size and its luck, its tint. */
-export const ROW = 12;
+export interface Item { x: number; y: number; z: number; turn: number; size: [number, number, number]; luck: number; tint: [number, number, number, number]; /** How it leans to the ground it lies on: the way up from it, to the east and to the south. */ lie?: [number, number] }
+/** How many numbers an item is once packed: where it stands and how it is turned, its size and its luck, its tint, how it leans. */
+export const ROW = 14;
 export function packed(items: readonly Item[]): Float32Array {
   const out = new Float32Array(items.length * ROW);
-  items.forEach((one, i) => out.set([one.x, one.y, one.z, one.turn, ...one.size, one.luck, ...one.tint], i * ROW));
+  items.forEach((one, i) => out.set([one.x, one.y, one.z, one.turn, ...one.size, one.luck, ...one.tint, ...(one.lie ?? [0, 0])], i * ROW));
   return out;
 }
 

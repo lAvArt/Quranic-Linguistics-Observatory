@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { CITIES, planOf, wayToMakka } from "../cityplans";
 import { readKit } from "../towns";
 import { filled } from "./eye";
-import { METRES } from "./land";
+import { METRES, sheetAt } from "./land";
 import { layOut } from "./town";
 
 const file = gunzipSync(readFileSync("public/rijal/world/kit.gz.bin")), kit = readKit(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
@@ -74,6 +74,23 @@ describe("the towns as real places", () => {
       expect(plan.parts.map((p) => p.piece).filter((p) => p.startsWith("rock"))).toEqual(piece);
       expect([...built.where.keys()].filter((k) => /^rock(-lead)?$/.test(k))).toEqual(piece);
     }
+  }, 60_000);
+
+  it("lets nothing hang over the ground as it is drawn: no stone, no bush, no tree, no house", () => {
+    const hanging: string[] = [];
+    for (const [place, year, province, side] of [["TOWN_A", 150, "خراسان", 460], ["DIMASHQ_363E335N_S", 150, "شام", 300], ["MAKKA_398E213N_S", 200, "حجاز", 460], ["MADINA_396E244N_S", 100, "حجاز", 300], ["FUSTAT_312E300N_S", 260, "مصر", 460]] as const) {
+      const { ground, growth, built, sheet: { line, rows: { position: [at] } }, stage } = layOut({ place, year, province, look: "town", dry: () => true }, kit, 1, sun, side), high = Float32Array.from({ length: at.length / 3 }, (_, i) => at[i * 3 + 1]), drawn = (x: number, z: number) => sheetAt(line, high, x, z);
+      // The feet of everything that grows or lies about: its middle, and a stone also at both its ends.
+      for (const [kind, items] of growth.where) for (const { x, y, z, turn, size: [sx], lie: [nx, nz] = [0, 0] } of items) {
+        const ends = kind === "log" ? [-1.5, 0, 1.5] : kind === "rock1" ? [-1.3, 0, 1.3] : [0], ny = Math.sqrt(1 - nx * nx - nz * nz);
+        for (const e of ends) { const dx = Math.cos(turn) * e * sx, dz = -Math.sin(turn) * e * sx, rise = -(nx * dx + nz * dz) / ny, over = y + rise * ny - drawn(x + dx, z + dz); if (over > 0.06) hanging.push(`${place} ${kind} ${Math.round(x)},${Math.round(z)} ${over.toFixed(2)}`); }
+      }
+      for (const [kind, items] of built.where) if (/^(house|wall$|tower|gate|plot|mosque|umayyad|palace)/.test(kind)) for (const { x, y, z } of items) if (y > drawn(x, z) + 0.25) hanging.push(`${place} ${kind} ${Math.round(x)},${Math.round(z)} ${(y - drawn(x, z)).toFixed(2)}`);
+      // Once the trodden ground lies at one's feet, things lie in its dents.
+      ground.patch(stage.x + Math.cos(stage.way) * 10, stage.z + Math.sin(stage.way) * 10, 16, 80); growth.rest();
+      for (const [kind, items] of growth.where) for (const { x, y, z } of items) if (y > ground.surface(x, z) + 0.005) hanging.push(`${place} ${kind} at the feet ${Math.round(x)},${Math.round(z)}`);
+    }
+    expect(hanging).toEqual([]);
   }, 60_000);
 
   it("keeps the hills off the houses of Makka and al-Madina", () => {

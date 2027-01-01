@@ -5,7 +5,7 @@ import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { Crowd, FAR_SHADE, NEAR_SHADE } from "./crowd";
 import { Eye, type View } from "./eye";
-import { METRES } from "./land";
+import { METRES, sheetAt } from "./land";
 import type { Asked, Herd, Load, Part, Picture, Shape } from "./shape";
 import type { Hand, Lay } from "./shop";
 import { type Above, landStuff, leafStuff, Light, Sheets, skyStuff, solidStuff, told, wallStuff, waterStuff } from "./stuff";
@@ -25,6 +25,8 @@ export const QUALITY: Record<"full" | "even" | "light", Quality> = {
 };
 export interface Told { frame?: () => void; slow?: () => void; lost?: () => void; view?: (view: View) => void }
 
+/** How far the sun's shadows reach, in metres. */
+const DEEP = 1400;
 const rest = () => new Promise<void>((go) => setTimeout(go, 0));
 /** One hand for the pictures, one for the towns. */
 export type Hands = [pictures: Hand, towns: Hand];
@@ -37,8 +39,8 @@ function drawn({ rows, order }: Shape): THREE.BufferGeometry {
 }
 /** How high the land lies, read from the sheet that is drawn. */
 function lie({ rows: { position: [at] }, line }: Lay["sheet"]): (x: number, z: number) => number {
-  const side = line.length, cell = (v: number) => { let a = 0, b = side - 1; while (b - a > 1) { const m = (a + b) >> 1; if (line[m] > v) b = m; else a = m; } return [a, Math.max(0, Math.min(1, (v - line[a]) / (line[b] - line[a])))]; };
-  return (x, z) => { const [i, u] = cell(x), [j, v] = cell(z), k = (j * side + i) * 3 + 1, d = side * 3; return (at[k] * (1 - u) + at[k + 3] * u) * (1 - v) + (at[k + d] * (1 - u) + at[k + d + 3] * u) * v; };
+  const high = Float32Array.from({ length: at.length / 3 }, (_, i) => at[i * 3 + 1]);
+  return (x, z) => sheetAt(line, high, x, z);
 }
 /** The base colour of stones and dead wood, before their picture is laid on. */
 const LUMP: Record<string, [number, number, number]> = { log: [0.21, 0.155, 0.11], branch: [0.21, 0.155, 0.11] };
@@ -111,15 +113,16 @@ export class Place {
     scene.environment = target.texture; scene.environmentIntensity = 0.42;
     this.drops.push(() => { target.dispose(); pm.dispose(); stuff.dispose(); ball.dispose(); (dome.material as THREE.Material).dispose(); });
     scene.fogNode = light.fog();
-    const { x, y, z } = light.sun, glow = light.glow.value as THREE.Color, shade = (of: THREE.DirectionalLight, reach: number, side: number, layer: number, radius: number) => {
+    const { x, y, z } = light.sun, glow = light.glow.value as THREE.Color, shade = (of: THREE.DirectionalLight, reach: number, tall: number, side: number, layer: number, radius: number) => {
       of.color.copy(glow); of.intensity = light.strength.value; of.castShadow = true;
-      const { camera } = of.shadow; camera.left = camera.bottom = -reach; camera.right = camera.top = reach; camera.near = 1; camera.far = 1400; camera.layers.set(layer);
-      of.shadow.mapSize.set(side, side); (of.shadow as N).filterNode = this.soft(side, radius); of.shadow.autoUpdate = false; of.shadow.needsUpdate = true; of.shadow.radius = radius; of.shadow.bias = -0.0004; of.shadow.normalBias = 0.12;
+      const { camera } = of.shadow; camera.left = -reach; camera.right = reach; camera.bottom = -tall; camera.top = tall; camera.near = 1; camera.far = 1 + DEEP; camera.layers.set(layer);
+      of.shadow.mapSize.set(side, side); (of.shadow as N).filterNode = this.soft(side, radius, reach, tall); of.shadow.autoUpdate = false; of.shadow.needsUpdate = true; of.shadow.radius = radius; of.shadow.bias = -0.00003; of.shadow.normalBias = 0.03;
       of.position.set(x, y, z).multiplyScalar(600); of.updateMatrixWorld(); of.target.updateMatrixWorld();
     };
-    shade(sun, 300, this.quality.shade, FAR_SHADE, 3.2);
-    shade(lamp, 44, 2048, NEAR_SHADE, 2.2);
-    lamp.shadow.normalBias = 0.03; lamp.shadow.bias = -0.0002;
+    // The sun is low, so the land is seen from it as a narrow band: no more is taken than that, and every shadow is the finer for it.
+    shade(sun, 300, 138, this.quality.shade, FAR_SHADE, 2.6);
+    shade(lamp, 44, 24, 2048, NEAR_SHADE, 2.2);
+    lamp.shadow.normalBias = 0.008; lamp.shadow.bias = -0.00001;
     const wide = T.shadow(sun, sun.shadow), sharp = T.shadow(lamp, lamp.shadow), { at, on } = this.nearBy;
     const k = T.smoothstep(26, 36, T.positionWorld.xz.sub(at).length()).max(on.oneMinus());
     (sun.shadow as N).shadowNode = T.mix(sharp, wide, k);
@@ -127,9 +130,14 @@ export class Place {
   }
   /** The edge of a shadow is tried at five places that turn with every frame, so that the frames together make it soft and no pattern is left. */
   private readonly turning: N = T.uniform(0);
-  private soft(side: number, radius: number) {
+  private soft(side: number, radius: number, reach: number, tall: number) {
+    // How the sun's own picture lies in the world: to its right, up, and towards the sun.
+    const to = this.light.sun, right = new THREE.Vector3(0, 1, 0).cross(to).normalize(), x = T.vec3(...right), y = T.vec3(...to.clone().cross(right)), z = T.vec3(...to), wide = T.vec2(1, Math.min(reach / tall, 1.6));
     return T.Fn(({ depthTexture, shadowCoord }: { depthTexture: THREE.DepthTexture; shadowCoord: N }) => {
-      const phi = T.interleavedGradientNoise(T.screenCoordinate.xy).add(this.turning).mul(Math.PI * 2).toVar(), at = (i: number) => T.texture(depthTexture, shadowCoord.xy.add(T.vogelDiskSample(i, 5, phi).mul(radius / side))).compare(shadowCoord.z);
+      // Each of the five is compared with the depth that the surface itself has there. So no shadow has to be pushed away from what throws it, and nothing seems to hang over the sand.
+      const P: N = T.positionWorld, n = T.cross(T.dFdx(P), T.dFdy(P)).toVar(), own = T.dot(n, z), steep = T.vec2(T.dot(n, x).mul(2 * reach), T.dot(n, y).mul(-2 * tall)).div(DEEP).toVar(), face = own.abs().max(n.length().mul(0.12)).mul(T.select(own.lessThan(0), -1, 1)), slope = steep.div(face.add(T.select(own.lessThan(0), -1e-12, 1e-12))).toVar();
+      const least = slope.x.abs().add(slope.y.abs()).mul(0.55 / side), phi = T.interleavedGradientNoise(T.screenCoordinate.xy).add(this.turning).mul(Math.PI * 2).toVar(), base = shadowCoord.z.sub(least).toVar();
+      const at = (i: number) => { const off = T.vogelDiskSample(i, 5, phi).mul(radius / side).mul(wide).toVar(); return T.texture(depthTexture, shadowCoord.xy.add(off)).compare(base.add(T.dot(off, slope))); };
       return at(0).add(at(1)).add(at(2)).add(at(3)).add(at(4)).mul(0.2);
     });
   }
@@ -189,6 +197,7 @@ export class Place {
     const { light, sheets, above } = this, [kind, of] = name.split("/");
     if (kind !== "land" && kind !== "water" && kind !== "wall") throw new Error(`no stuff ${name}`);
     const made = kind === "wall" ? wallStuff(light, sheets, above) : kind === "water" ? waterStuff(sheets, above) : landStuff(light, sheets, of?.startsWith("rocky") ? above : { ...above, rock: undefined }, this.patch, of?.endsWith("close"));
+    if (kind === "wall") made.shadowSide = THREE.FrontSide;
     this.stuffs.set(name, made);
     return made;
   }
@@ -198,6 +207,8 @@ export class Place {
     let made: THREE.Material;
     if (kind === "leaf") { const [map, tilts] = of === "twigs" ? await pair(of) : [of ? await sheets.one(of) : null, null]; made = leafStuff(light, map, above, tilts); }
     else { const key = kind === "lump" ? of : kind, [map, normals] = await pair(key); made = kind === "lump" ? solidStuff(light, map, normals, sheets.means[of], LUMP[of] ?? [0.42, 0.29, 0.195], above, "uv") : solidStuff(light, map, normals, sheets.means[key], key === "bark" ? [0.2, 0.145, 0.1] : [0.27, 0.2, 0.135], above, "place", key === "bark" ? 0.55 : 0.8); }
+    // The side that the sun sees throws the shadow: then it begins at the foot of the thing.
+    if (kind !== "leaf") made.shadowSide = THREE.FrontSide;
     if (this.stuffs.has(name)) made.dispose(); else this.stuffs.set(name, made);
   }
   /** Crowds from what the shop sends. */
@@ -436,15 +447,21 @@ function cut(root: THREE.Object3D) {
   for (const one of all) { one.clear(); if ((one as THREE.Mesh).isMesh) (one as THREE.Mesh).geometry = new THREE.BufferGeometry(); }
 }
 
-/** The Kaaba: plain, as on the map, and nothing added to it. */
+/** The Kaaba, plain as on the map: a black cloth with a band. Cloth gives back almost nothing of the sun, so it is black in full light too, and it hangs in long soft folds. */
 function kaaba(foot: number, drops: (() => void)[]): THREE.Group {
-  const group = new THREE.Group(), box = (w: number, h: number, d: number, y: number, paint: string) => {
-    const shape = new THREE.BoxGeometry(w * METRES, h * METRES, d * METRES).translate(0, (y + h / 2) * METRES, 0), stuff = new THREE.MeshStandardNodeMaterial({ color: paint, roughness: 0.92, metalness: 0 }), mesh = new THREE.Mesh(shape, stuff);
+  const group = new THREE.Group(), box = (w: number, h: number, d: number, y: number, paint: [number, number, number], shine: number) => {
+    const shape = new THREE.BoxGeometry(w * METRES, h * METRES, d * METRES).translate(0, (y + h / 2) * METRES, 0), stuff = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.9, metalness: 0, specularIntensity: shine }), P: N = T.positionGeometry, way: N = T.normalGeometry, side = T.step(0.5, way.x.abs()), along = T.mix(P.x, P.z, side), up = way.y.abs().lessThan(0.5), sway = T.sin(P.y.mul(0.32).add(along.mul(0.9))).mul(0.7);
+    const fold = T.select(up, T.cos(along.mul(5.2).add(sway)).mul(0.1).add(T.cos(along.mul(12.7).sub(sway.mul(1.7))).mul(0.045)), 0), weave = T.mx_noise_float(T.vec3(along.mul(3), P.y.mul(3), side.mul(9))).mul(0.14).add(1);
+    stuff.colorNode = T.vec4(T.vec3(...paint).mul(weave), 1);
+    stuff.normalNode = T.transformNormalToView(T.normalize(way.add(T.mix(T.vec3(1, 0, 0), T.vec3(0, 0, 1), side).mul(fold))));
+    stuff.shadowSide = THREE.FrontSide;
+    const mesh = new THREE.Mesh(shape, stuff);
     mesh.castShadow = mesh.receiveShadow = true; mesh.layers.enable(FAR_SHADE); mesh.layers.enable(NEAR_SHADE);
     drops.push(() => { shape.dispose(); stuff.dispose(); }); group.add(mesh);
   };
-  box(0.075, 0.09, 0.066, 0, "#1b1613");
-  box(0.0757, 0.007, 0.0667, 0.067, "#b98f45");
+  // It goes a little way into the ground, which is not quite level.
+  box(0.075, 0.093, 0.066, -0.003, [0.0045, 0.0042, 0.0042], 0.12);
+  box(0.0757, 0.007, 0.0667, 0.067, [0.36, 0.215, 0.05], 0.5);
   group.rotation.y = 0.75; group.position.y = foot;
   return group;
 }
