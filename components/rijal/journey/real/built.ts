@@ -29,7 +29,7 @@ export function fromKit(kit: Kit, piece: string): Shape | null {
 export const whitened = (shape: Shape): Shape => ({ ...shape, rows: { ...shape.rows, paint: [new Float32Array((shape.rows.position[0].length / 3) * 3).fill(1), 3] } });
 
 /** Great buildings that were modelled from what is recorded of them, each in a file of its own. */
-const GREAT = new Set(["mosque", "mosque-first", "enclosure", "temple", "umayyad", "hall", "palace", "dome-green", "dome-plain", "esplanade", "rock", "aqsa", "aisles", "yard", "towered", "spiral", "minaret3", "minaret4", "minaretr", "pharos", "porch", "porch-marble", "mosque-stone"]);
+const GREAT = new Set(["mosque", "mosque-first", "enclosure", "temple", "umayyad", "hall", "palace", "dome-green", "dome-plain", "esplanade", "rock", "rock-lead", "aqsa", "aisles", "yard", "towered", "spiral", "minaret3", "minaret4", "minaretr", "pharos", "porch", "porch-marble", "mosque-stone"]);
 /** The plan has one piece for things that were not alike in every town. Which of them stood here is in cities.json. */
 function kinds(piece: string, place: string, year: number): string[] {
   switch (piece) {
@@ -37,8 +37,6 @@ function kinds(piece: string, place: string, year: number): string[] {
     case "porch": return [/^MAKKA/.test(place) && year >= 169 ? "porch-marble" : /^MADINA/.test(place) ? "mosque-stone" : piece];
     // A green dome is told of in Baghdad and in Wasit, a dome in Marw and over the chamber in al-Madina; of other palaces no dome is.
     case "palace": return /^(BAGHDAD|WASIT)/.test(place) ? [piece, "dome-green"] : /^(MARW_|MADINA)/.test(place) ? [piece, "dome-plain"] : [piece];
-    // The round towers of its wall are those of Samarra; at Harran only a mosque with a large court is.
-    case "towered": return [/^HARRAN/.test(place) ? "mosque" : piece];
     default: return [piece];
   }
 }
@@ -87,7 +85,6 @@ export class Built {
         if (kind === "mosque-first") this.add(kind, { ...item, turn: 0, size: [(sz * 0.68) / 22, 1, (sx * 1.02) / 26] });
         // The map has a portico for each side of it; here it is one building.
         else if (kind === "mosque-stone") { if (!this.where.has(kind)) this.add(kind, { ...item, x: 0, z: 0, turn: 0, size: [1, 1, 1] }); }
-        else if (kind === "mosque" && part.piece === "towered") this.add(kind, { ...item, turn: item.turn + Math.PI, size: [sx, 38, sz * 0.68] });
         // On the map al-Aqsa opens at the back of its piece; this one was modelled with its arcade in front.
         else if (kind === "aqsa") this.add(kind, { ...item, turn: item.turn + Math.PI, y: item.y + 0.2, luck: 0.1 + hash(kind.length, place.length) * 0.45 });
         // The floor of a court lies a little over the land about it. What stands in several places of one town is of one clay.

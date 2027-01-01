@@ -245,11 +245,13 @@ p = Piece("esplanade"); court(p, -.31, .31, -.5, .5, .045, STONE, 6)
 p.box(-.02, .06, 0, .3, .36, .036, STONE, n=6)
 for x, y, w, d in ((-.02, -.135, .07, .03), (-.02, .255, .07, .03), (-.185, .06, .03, .07), (.145, .06, .03, .07)): p.box(x, y, 0, w, d, .02, STONE, n=1)
 p.done(reach=.12)
-p = Piece("rock"); p.drum(0, 0, 0, .5, .5, .3, STONE, 8, LEAD, 3)
-for i in range(8):
-    a = (i + .5) / 8 * math.tau; q = lambda u, z, r=.468: (math.cos(a) * r - math.sin(a) * u, math.sin(a) * r + math.cos(a) * u, z)
-    for u, w in ((-.13, .035), (-.065, .02), (0, .03), (.065, .02), (.13, .035)): p.face([q(u - w * .7, .06), q(u + w * .7, .06), q(u + w * .7, .19), q(u, .23), q(u - w * .7, .19)], DARK)
-p.drum(0, 0, .3, .25, .25, .16, BLUE, 20, rows=2); p.dome(0, 0, .46, .26, .32, HONEY, 24, 9); p.done(reach=.4, bend=.45)
+# Gilded until the dome fell in 407, then of lead.
+for name, top in (("rock", HONEY), ("rock-lead", LEAD)):
+    p = Piece(name); p.drum(0, 0, 0, .5, .5, .3, STONE, 8, LEAD, 3)
+    for i in range(8):
+        a = (i + .5) / 8 * math.tau; q = lambda u, z, r=.468: (math.cos(a) * r - math.sin(a) * u, math.sin(a) * r + math.cos(a) * u, z)
+        for u, w in ((-.13, .035), (-.065, .02), (0, .03), (.065, .02), (.13, .035)): p.face([q(u - w * .7, .06), q(u + w * .7, .06), q(u + w * .7, .19), q(u, .23), q(u - w * .7, .19)], DARK)
+    p.drum(0, 0, .3, .25, .25, .16, BLUE, 20, rows=2); p.dome(0, 0, .46, .26, .32, top, 24, 9); p.done(reach=.4, bend=.45)
 p = Piece("aqsa"); p.box(0, 0, 0, .8, 1, .2, STONE, ROOF, 4); p.arcade((.38, .53), (-.38, .53), .19, 7, .03)
 p.box(0, 0, .19, .26, 1, .06, WALL, n=3); gable(p, -.13, .13, -.5, .5, .25, .09, LEAD, "y")
 for s in (-1, 1): gable(p, s * .27 - .1, s * .27 + .1, -.5, .5, .2, .05, LEAD, "y")

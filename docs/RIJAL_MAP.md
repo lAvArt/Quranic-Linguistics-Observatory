@@ -219,10 +219,10 @@ What the models of the great buildings add to the paper ones, and on what ground
 |---|---|---|---|
 | `mosque-first` | al-Madina to 29 | Roof of palm leaves and clay on palm trunks | Clay walls, three doorways, hall to the south |
 | `mosque-stone` | al-Madina from 29 | Walls and pillars of stone, roof of teak | Three rows of pillars, as on the map |
-| `mosque` | al-Madina from 91, Basra, Kufa, Fustat and others | Only that it stood; four towers at the corners in al-Madina | Walled court, hall of arches on columns, flat roof. No dome, no towers but those recorded |
+| `mosque` | al-Madina from 91, Basra, Kufa, Fustat and others | Only that it stood; four towers at the corners in al-Madina | Walled court, hall of arches on columns, flat roof. No dome, no towers but those recorded. The hall is towards Makka (see below) |
 | `temple` | Damascus and Alexandria before the mosque | A walled temple ground | Bare walls and gates |
 | `umayyad` | Damascus from 96 | Court with porticoes, three long aisles crossed by a higher nave with the dome | Lead roofs, windows, doors. No towers, no mosaics |
-| `esplanade`, `rock`, `aqsa` | Jerusalem | An octagon under a dome (72); a mosque at the south (96) | Four doors, windows, a gilded dome; the hall of al-Aqsa as three plain roofs, no dome, its arcade to the north, towards the Rock |
+| `esplanade`, `rock`, `rock-lead`, `aqsa` | Jerusalem | An octagon under a dome (72), covered with gilded brass (writers of 290 to 375); it fell in 407 and was of lead when next described (438); a mosque at the south (96) | Four doors, windows; the gilding from the first year, the lead from 407; the hall of al-Aqsa as three plain roofs, no dome, its arcade to the north, towards the Rock |
 | `palace`, `dome-green` | Baghdad, Wasit | Brick, a green dome | The great arch of its front |
 | `dome-plain` | Marw, the chamber in al-Madina | A dome | Its colour |
 | `towered`, `spiral` | Samarra | Wall with round towers, the winding tower | Halls on plain piers |
@@ -230,6 +230,8 @@ What the models of the great buildings add to the paper ones, and on what ground
 | `minaret3` | Qayrawan | Three stages | No dome |
 | `pharos` | Alexandria | Square, then eight-sided, then round | |
 | `porch`, `porch-marble` | Makka, markets | Porticoes (26), with columns of marble (169) | Low piers before 169. The Kaaba and its court are as they were |
+
+**Which way the mosques face.** `faceMakka` in `cityplans.ts` turns every mosque of the plans towards Makka by the shortest line over the globe, from the place's own coordinates, or from the middle of its province where they are not known. Its towers turn with it, and houses it would then stand on are left out. This is today's reckoning: how each mosque was really laid out is mostly not recorded, and many old ones differ from it. These keep the direction they had: Makka, al-Madina, Jerusalem, Damascus and Cordoba, as recorded, and Seville, Fez and Marrakesh, whose halls are to the south.
 
 The citadel, tomb, bridges and wheels are still those of the paper map.
 

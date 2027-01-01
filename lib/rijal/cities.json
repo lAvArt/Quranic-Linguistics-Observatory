@@ -1534,6 +1534,18 @@
      ]
     },
     {
+     "id": "gilt",
+     "from": 290,
+     "ar": "ظاهر القبة مغشّى بصفائح النحاس المذهّبة، وصفها بذلك ابن عبد ربه نحو سنة 300 والمقدسي سنة 375",
+     "en": "The outside of the dome covered with gilded plates of brass, as Ibn Abd Rabbih (about 300) and al-Muqaddasi (375) describe it",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 120, 124, 162"
+      }
+     ]
+    },
+    {
      "id": "stone",
      "from": 375,
      "ar": "بنيانها كله من حجر، حسن متقن",
@@ -1542,6 +1554,18 @@
       {
        "id": "palestine",
        "at": "p. 85"
+      }
+     ]
+    },
+    {
+     "id": "lead",
+     "from": 407,
+     "ar": "سقطت القبة سنة 407 وأُعيد بناؤها سنة 413، ورآها ناصر خسرو سنة 438 مغطاة بالرصاص",
+     "en": "The dome fell in 407 and was rebuilt in 413; Nasir-i Khusraw saw it covered with lead in 438",
+     "sources": [
+      {
+       "id": "palestine",
+       "at": "pp. 101, 125, 129"
       }
      ]
     },
@@ -1573,6 +1597,11 @@
      "from": 96,
      "ar": "المسجَّل: قبة الصخرة على صحنها المرتفع، والمسجد الأقصى جنوبيها، والسور والبيوت من الحجر.",
      "en": "Recorded: the Dome of the Rock on its raised platform, the Aqsa mosque to the south of it, and walls and houses of stone."
+    },
+    {
+     "from": 407,
+     "ar": "المسجَّل: قبة الصخرة على صحنها المرتفع، والمسجد الأقصى جنوبيها، والسور والبيوت من الحجر. سقطت القبة المذهّبة سنة 407، ثم رُئيت بعد إعادة بنائها مغطاة بالرصاص.",
+     "en": "Recorded: the Dome of the Rock on its raised platform, the Aqsa mosque to the south of it, and walls and houses of stone. The gilded dome fell in 407; once rebuilt, it was seen covered with lead."
     },
     {
      "from": 616,
