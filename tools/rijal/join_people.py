@@ -45,7 +45,8 @@ Last come the books that name narrators in passing (SHORT): "سألته عن غ�
 
 Output, .rijal-sources/derived/:
   persons.jsonl       {id (the backbone's, or else his first entry's: a new run may
-                       move him, but the old id still leads to him through `entries` and `also`), person, chain, kunyas, nisbas, titles, female, died, years,
+                       move him, but the old id still leads to him through `entries` and `also`), person, chain, lines (other lines of fathers he goes by), kunyas, nisbas, once (those of them
+                       that one entry alone gives him), titles, female, died, years,
                        books, entries: [[entry id, how]], score}
                       how: backbone, companions, joined, read (joined by the
                       reading model), name (placed by name alone, see by_name), alone; score = the weakest
@@ -764,6 +765,7 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
             i = root[i]
         return i
     against: dict[int, set[int]] = defaultdict(set)
+    late = {(min(at[r["a"]], at[r["b"]]), max(at[r["a"]], at[r["b"]])) for r in said if r["kind"] == "namesake" and r["a"] in at and r["b"] in at}
     asked = [(r["v"], at[r["a"]], at[r["b"]]) for r in said if r["a"] in at and r["b"] in at and (r["kind"] in ("rival", "likely", "dates", "died", "line", "spelt", "life", "piece", "namesake") or r["v"] == "different")]
     n = Counter()
     sure = [(v, at[a], at[b]) for v, a, b in checked() if a in at and b in at]
@@ -775,7 +777,7 @@ def by_reading(people: list[Item], how: dict[str, str]) -> list[Item]:
                 against[a].add(b)
                 against[b].add(a)
     same = sorted({(min(a, b), max(a, b)) for v, a, b in asked if v == "same" and a != b},
-                  key=lambda p: (-len(people[p[0]].books | people[p[1]].books), p))
+                  key=lambda p: (p in late, -len(people[p[0]].books | people[p[1]].books), p))  # a small piece must not keep two large ones apart
     for a, b in sorted(certain) + [p for p in same if p not in certain]:
         i, j = find(a), find(b)
         if i == j:
@@ -1058,18 +1060,34 @@ def main() -> None:
     people = kept
     people.sort(key=lambda x: (-books(x), x.ids[0]))
     name = {r[0]: r for r in rows}
+    bear = defaultdict(set)
+    for n, x in enumerate(people):
+        bear[x.chain[:2]].add(n)
+
+    def other_lines(n: int, x: Item) -> list[list[str]]:
+        """What else he is called, "إسحاق بن راهويه", unless that is how somebody else is called:
+        then it is the slip of a book."""
+        return [list(c) for c in sorted(x.chains) if books(x) >= 3 and len(c) > 1 and c[0] == x.chain[0] and c[:2] != x.chain[:2]
+                and not is_subsequence(c, x.chain) and not bear[c[:2]] - {n}]
+
+    def once(x: Item) -> list[str]:
+        """Kunyas and nisbas that a single entry gives a man of six books or more: often a slip."""
+        if books(x) < 6:
+            return []
+        c = Counter(w for i in x.ids if i in name for w in {*name[i][4], *name[i][5]})
+        return sorted(w for w in {*x.kun, *x.nis} if c[w] == 1)
     with (D / "persons.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
-        for x in people:
+        for n, x in enumerate(people):
             alone = len(x.ids) == 1
             fh.write(json.dumps({
-                "id": x.person or min(x.ids, key=lambda i: (i.split("-")[0] in EXTRA, i)), "person": x.person, "also": sorted(x.also - {x.person}), "chain": list(x.chain), "kunyas": sorted(x.kun), "nisbas": sorted(x.nis), "titles": sorted(x.laq),
+                "id": x.person or min(x.ids, key=lambda i: (i.split("-")[0] in EXTRA, i)), "person": x.person, "also": sorted(x.also - {x.person}), "chain": list(x.chain), "lines": other_lines(n, x), "kunyas": sorted(x.kun), "nisbas": sorted(x.nis), "once": once(x), "titles": sorted(x.laq),
                 "female": x.female, "died": died(x.years), "years": sorted(set(x.years)), "books": books(x),
                 "entries": [[i, "alone" if alone and how[i] in ("joined", "read", "line", "name") else how[i]] for i in x.ids],
                 "score": None if x.low > 90 else x.low}, ensure_ascii=False) + "\n")
         for p in nameless:  # "أبو أحمد, عن …": nothing to join him by
             _, kun, nis, laq = names_of(p["name"], p["header"])
             fh.write(json.dumps({
-                "id": p["person"], "person": p["person"], "also": [], "chain": [], "kunyas": sorted(kun), "nisbas": sorted(nis), "titles": sorted(laq),
+                "id": p["person"], "person": p["person"], "also": [], "chain": [], "lines": [], "kunyas": sorted(kun), "nisbas": sorted(nis), "once": [], "titles": sorted(laq),
                 "female": p["female"], "died": died(tuple(p["years"])), "years": sorted(set(p["years"])), "books": 0, "entries": [], "score": None},
                 ensure_ascii=False) + "\n")
     of = {i: n for n, x in enumerate(people) for i in x.ids}
