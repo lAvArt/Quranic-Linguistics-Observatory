@@ -252,7 +252,7 @@ class GLTicks implements TickRenderer {
 
 class CanvasTicks implements TickRenderer {
   readonly kind = "canvas2d" as const;
-  private ticks = new Float32Array(0);
+  private ticks: Float32Array = new Float32Array(0);
 
   constructor(private ctx: CanvasRenderingContext2D) {}
 
