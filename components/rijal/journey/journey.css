@@ -290,7 +290,7 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 /* A telephone on its side, or a page much enlarged: the words take one half from top to bottom, and all of it scrolls. */
 @media (max-height: 520px) and (min-width: 560px) {
   .jr-sheet, .jr-sheet-first { inset-block: 0; inset-inline: 0 auto; inline-size: 50%; max-block-size: none; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); border-inline-end: 4px double var(--jr-ink); }
-  .jr-ruled { padding-block-start: 76px; }
+  .jr-ruled { padding-block-start: 68px; }
   .jr-sheet:not(.jr-ruled) .jr-body { padding-block-start: 76px; }
   .jr-sheet .jr-body, .jr .jr-sheet .dv { overflow: visible; max-block-size: none; block-size: auto; flex: none; }
   .jr .jr-sheet .dv { padding-block-start: 64px; }
@@ -303,7 +303,14 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
   .jr-top { inset-inline: 0 auto; inline-size: 50%; }
   .jr   .jr-stage[data-hour="night"] ~ .jr-top .jr-who:not(.jr-who-open) { --jr-ink: #25282a; --jr-soft: #565b5b; color: var(--jr-ink); }
   .jr-who-more { max-block-size: calc(100dvh - 96px); }
+  /* The bar keeps its two lines, or it would lie over the years. A name that is cut stands whole in what opens from it. */
+  .jr-who-name :is(b, b > span, small, em) { min-inline-size: 0; }
+  .jr-who-name :is(b > span, em) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jr .jr-who-name b { font-size: 1.125rem; }
+  .jr .jr-who-name small { flex-wrap: nowrap; }
   .jr-zoom { grid-auto-flow: column; inset-block: auto 12px; inset-inline-end: 12px; }
 }
+@media (max-height: 520px) and (min-width: 560px) and (max-width: 759px) { .jr .jr-who-name { gap: 0; } .jr-who-name > :first-child { display: none; } }
+@media (max-height: 385px) and (min-width: 560px) { .jr-top { padding-block: 4px; } .jr-ruled { padding-block-start: 60px; } }
 @media (max-width: 359px) { .jr-zoom { gap: 4px; } .jr .jr-zoom .jr-icon:nth-child(-n + 2) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .jr-body, .jr-who-more, .jr-passing, .jr-slip[open], .jr-fresh .jr-emblem, .jr-rim-life { animation: none; } .jr-gate { transition: none; } }

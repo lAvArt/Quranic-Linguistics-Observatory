@@ -106,6 +106,42 @@ test("on a telephone held sideways everything can be reached", async ({ page }) 
   await expect(page.getByText("New card · 1 of 3")).toBeVisible();
 });
 
+for (const [lang, go, whole, other] of [["en", "Set out", "See the whole journey", "Choose someone else"], ["ar", "ابدأ الرحلة", "شاهد الرحلة كلها", "اختر شخصًا آخر"]] as const) {
+  test(`on a telephone held sideways the end of the journey is seen without scrolling (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto(`/${lang}/rijal/journey`);
+    await setOut(page, go);
+    await page.locator(main).click();
+    await expect(page.locator(".jr-row .jr-side")).toHaveCount(0);
+    await page.locator(main).click();
+    for (const [width, height] of [[844, 390], [740, 360], [667, 375], [640, 360]]) {
+      await page.setViewportSize({ width, height });
+      for (const name of [whole, other]) {
+        const button = page.locator(".tl-plate").getByRole("button", { name });
+        await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await button.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.clientHeight >= 42)).toBe(true);
+      }
+    }
+  });
+}
+
+test("on a telephone held sideways a long name does not lie over the years, and can be read whole", async ({ page }) => {
+  const long = "Abu Abd Allah Muhammad ibn Ismail ibn Ibrahim ibn al-Mughira al-Jufi al-Bukhari";
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/en/rijal/journey");
+  await setOut(page);
+  const word = page.locator(".jr-who-name b > span");
+  await word.evaluate((e, to) => { e.firstChild!.nodeValue = to; }, long);
+  for (const [width, height] of [[844, 390], [740, 360], [667, 375], [640, 360]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => document.querySelector(".jr-top")!.getBoundingClientRect().bottom <= document.querySelector(".tl")!.getBoundingClientRect().top)).toBe(true);
+  }
+  // The name was cut, so what opens begins with the whole of it.
+  await page.locator(".jr-who-name").click();
+  await expect(page.locator(".jr-who-more > :first-child")).toHaveText("Invented Traveller");
+  await expect(page.locator(".jr-who-more")).toBeInViewport({ ratio: 1 });
+});
+
 test("starting over asks first", async ({ page }) => {
   await page.goto("/en/rijal/journey");
   await setOut(page);
@@ -131,6 +167,8 @@ test("the page stays out of search engines", async ({ page }) => {
 });
 
 test("where movement is not wanted the dive keeps the paper town, and nothing of the real one is fetched", async ({ page }) => {
+  // The travel map has its broken ground from the same folder (loadClose in earth.ts): those two files, and no others.
+  const ofTheMap = /\/rijal\/real\/rock(-n)?\.webp$/;
   const asked: string[] = [];
   page.on("request", (r) => { if (r.url().includes("/rijal/real/")) asked.push(r.url()); });
   await page.goto("/en/rijal/journey");
@@ -139,7 +177,7 @@ test("where movement is not wanted the dive keeps the paper town, and nothing of
   await expect(page.locator(".dv-scrub")).toBeVisible();
   await page.waitForTimeout(2500);
   await expect(page.locator(".jr-stand")).toHaveCount(0);
-  expect(asked).toEqual([]);
+  expect(asked.filter((url) => !ofTheMap.test(url))).toEqual([]);
 });
 
 test.describe("with movement", () => {

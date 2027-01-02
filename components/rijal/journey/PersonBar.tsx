@@ -37,6 +37,8 @@ export default function PersonBar({ lang, journey, words, color, year, age, doin
   const { say, life } = words;
   const game = useTranslations("Game");
   const [open, setOpen] = useState(false);
+  /** Whether the bar had no room for the whole name when it was opened. */
+  const [cut, setCut] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -55,10 +57,10 @@ export default function PersonBar({ lang, journey, words, color, year, age, doin
   return (
     <div className={open ? "jr-who jr-who-open" : "jr-who"} ref={root}>
       <div className="jr-who-line">
-        <button ref={toggle} className="jr-who-name" aria-expanded={open} aria-controls="jr-who-more" onClick={() => setOpen((x) => !x)}>
+        <button ref={toggle} className="jr-who-name" aria-expanded={open} aria-controls="jr-who-more" onClick={(e) => { const word = e.currentTarget.querySelector("b > span"); if (!open) setCut(Boolean(word && word.scrollWidth > word.clientWidth)); setOpen(!open); }}>
           <Emblem id={journey.id} color={color} size={44} />
           <span>
-            <b>{name}<i aria-hidden>{DOWN}</i></b>
+            <b><span>{name}</span><i aria-hidden>{DOWN}</i></b>
             <small>{year ? <><em>{year}</em>{age && <em>{age}</em>}</> : life(journey.born, journey.died)}</small>
           </span>
         </button>
@@ -66,6 +68,7 @@ export default function PersonBar({ lang, journey, words, color, year, age, doin
       </div>
       {open && (
         <div className="jr-who-more" id="jr-who-more">
+          {cut && <p className="jr-who-doing" aria-hidden>{name}</p>}
           <p className="jr-kicker"><span>{life(journey.born, journey.died)}</span>{stop && <span>{stop}</span>}<span>{people}</span></p>
           <p className="jr-who-doing">{doing}</p>
           {journey.about[lang] && <><p className="jr-text">{journey.about[lang]}</p><p className="jr-quiet">{say("person.unreviewed")}</p></>}
