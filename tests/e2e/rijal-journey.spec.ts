@@ -114,7 +114,7 @@ for (const [lang, go, whole, other] of [["en", "Set out", "See the whole journey
     await page.locator(main).click();
     await expect(page.locator(".jr-row .jr-side")).toHaveCount(0);
     await page.locator(main).click();
-    for (const [width, height] of [[844, 390], [740, 360], [667, 375], [640, 360]]) {
+    for (const [width, height] of [[844, 390], [740, 360], [667, 375], [640, 360], [776, 309], [640, 280]]) {
       await page.setViewportSize({ width, height });
       for (const name of [whole, other]) {
         const button = page.locator(".tl-plate").getByRole("button", { name });
@@ -132,7 +132,7 @@ test("on a telephone held sideways a long name does not lie over the years, and 
   await setOut(page);
   const word = page.locator(".jr-who-name b > span");
   await word.evaluate((e, to) => { e.firstChild!.nodeValue = to; }, long);
-  for (const [width, height] of [[844, 390], [740, 360], [667, 375], [640, 360]]) {
+  for (const [width, height] of [[844, 390], [740, 360], [667, 375], [640, 360], [776, 309], [640, 280]]) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => document.querySelector(".jr-top")!.getBoundingClientRect().bottom <= document.querySelector(".tl")!.getBoundingClientRect().top)).toBe(true);
   }

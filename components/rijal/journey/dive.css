@@ -37,6 +37,19 @@
 }
 @media (max-height: 520px) and (min-width: 560px) and (max-width: 759px) { .jr .tl-plate { padding-inline: 12px; } .jr .tl-go .jr-main { padding: 6px 8px; font-size: 1rem; } .jr[dir="rtl"] .tl-go .jr-main { font-size: 1.1875rem; } .jr .tl-plate .tl-dive { gap: 6px; padding: 0 4px; font-size: 1.0625rem; } .tl-dive svg { inline-size: 24px; } }
 @media (max-height: 385px) and (min-width: 560px) { .jr .tl-plate { row-gap: 0; padding-block: 25px 8px; } .jr .tl-now b { font-size: 1.625rem; line-height: 32px; } }
+/* What a browser's own bars leave of it is lower still, 280 to 330 pixels: the three things to do at the end share one line. */
+@media (max-height: 385px) and (min-width: 560px) {
+  .jr .tl-plate { padding-block-end: 6px; }
+  .jr .tl-plate .jr-main { padding: 2px 8px; font-size: 1.0625rem; line-height: 1.15; }
+  .jr .tl-plate:has(.jr-side) { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 4px; }
+  .jr .tl-plate:has(.jr-side) .jr-main { padding: 2px 4px; font-size: 1rem; }
+  .jr[dir="rtl"] .tl-plate .tl-go .jr-main { font-size: 1.1875rem; }
+  .jr .tl-plate:has(.jr-side) .tl-dive { gap: 6px; padding: 0 4px; font-size: 1.0625rem; }
+  .tl-plate:has(.jr-side) .tl-dive svg { inline-size: 22px; }
+  .jr .tl-plate .tl-go .jr-side { grid-column: auto; max-inline-size: calc(6.3em + 8px); margin: 0; padding: 0 4px; font-size: 1rem; line-height: 1.2; text-align: center; text-wrap: balance; text-underline-offset: 3px; }
+}
+@media (max-height: 385px) and (min-width: 560px) and (max-width: 759px) { .jr .tl-plate:has(.jr-side) .tl-dive svg { display: none; } .jr .tl-plate:has(.jr-side) .jr-main { font-size: .9375rem; } .jr .tl-plate .tl-go .jr-side { padding: 0 2px; font-size: .9375rem; } .jr[dir="rtl"] .tl-plate .tl-go .jr-main { font-size: 1.0625rem; } }
+@media (max-height: 300px) and (min-width: 560px) { .jr .tl-plate { padding-block: 23px 4px; } .jr .tl-now b { line-height: 30px; } }
 @media (max-width: 359px) { .jr .tl-plate { padding: 18px 12px 8px; } .jr .tl-go .jr-main { padding: 6px 10px; font-size: 1.0625rem; } .jr .tl-plate .tl-dive { gap: 6px; padding: 0 4px; font-size: 1.0625rem; } }
 .jr .tl-dive { order: 2; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-block-size: 48px; padding: 0 10px; font-family: var(--jr-serif); font-size: 1.1875rem; font-weight: 600; line-height: 1.2; color: var(--jr-ink); }
 .jr[dir="rtl"] .tl-dive { font-size: 1.375rem; }
