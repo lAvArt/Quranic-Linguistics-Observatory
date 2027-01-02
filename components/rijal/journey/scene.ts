@@ -6,6 +6,7 @@ import { CITIES, phaseOf } from "./cityplans";
 import { Daylight, EARTH_PARTS, earthStuff, cloudStuff, closeOf, FAR, Film, loadClose, loadEarth, sheetOf, skyStuff, unevenness, type EarthSheet } from "./earth";
 import { Painting } from "./painting";
 import type { RealDive } from "./real/dive";
+import { GIVING, Tiles } from "./tiles";
 import { buildTown, clearTown, dress, loadPictures, readKit, type Pictures, type Kit, type Roofs } from "./towns";
 
 export interface Lettering { text: string; at: [number, number]; size: number; sea: boolean; bend?: number; turn?: number }
@@ -114,9 +115,9 @@ async function loadSheet(src: string): Promise<ImageBitmap> {
 /** `real`: the land as the real earth. The painted sheet then only says where water and green are. */
 export async function loadAssets(small: boolean, real: boolean): Promise<Assets> {
   const [ground, earth, close, height, near, kit, roads] = await Promise.all([
-    loadSheet(`/rijal/world/ground${small || real ? "-small" : ""}.webp`),
-    real ? loadEarth("base") : null,
-    real ? loadClose() : null,
+    loadSheet(small && real ? "/rijal/world/real/small-sort.webp" : `/rijal/world/ground${small || real ? "-small" : ""}.webp`),
+    real ? loadEarth(small ? "small" : "base") : null,
+    real ? loadClose(small) : null,
     loadImage("/rijal/world/height.png"),
     fetch("/rijal/world/near.json").then((r) => (r.ok ? r.json() : {})),
     fetch("/rijal/world/kit.gz.bin").then((r) => { if (!r.ok || !r.body) throw new Error(`kit ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }).then(readKit),
@@ -198,6 +199,8 @@ export class JourneyScene {
   /** What the camera has moved over for so far, on its way to `inset`. */
   private held = { bottom: 0, side: 0 };
   private easing = 0;
+  /** How much of the foot of the picture lies under paper and is not drawn, and since when that is so. */
+  private under = { rows: 0, since: 0 };
   private frameId = 0;
   private last = 0;
   /** Frames still owed when nothing moves by itself. */
@@ -220,10 +223,10 @@ export class JourneyScene {
     // The browser's own smoothing drops whole objects from some frames on NVIDIA's OpenGL
     // driver, so the picture is drawn into a smoothed target of ours and copied across.
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-    this.sharpness = Math.min(window.devicePixelRatio, options.small ? 1.75 : 2);
+    this.sharpness = Math.min(window.devicePixelRatio, !options.small ? 2 : assets.earth ? 1.5 : 1.75);
     this.renderer.setPixelRatio(this.sharpness);
     if (assets.earth) { this.shared.uUneven.value.dispose(); this.shared.uUneven.value = unevenness(); this.shared.uEarthly.value = 1; this.shared.uLeafy.value.set(6, 9); }
-    this.drawing = assets.earth ? new Film(this.picture, this.shared.uUneven.value) : new Painting(this.picture, options.small, this.wake);
+    this.drawing = assets.earth ? new Film(this.picture, this.shared.uUneven.value, options.small) : new Painting(this.picture, options.small, this.wake);
     if (options.still) this.wet.now = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -321,7 +324,9 @@ export class JourneyScene {
 
   // ---- what the page may ask for
 
-  setInset(bottom: number, side: number) {
+  /** `under`: of the height, what nobody can see. */
+  setInset(bottom: number, side: number, under = 0) {
+    if (this.under.rows !== under) { this.under = { rows: under, since: performance.now() }; this.wake(); }
     if (this.inset.bottom === bottom && this.inset.side === side) return;
     this.inset = { bottom, side };
     this.real?.setInset(bottom, this.options.rtl ? -side : side);
@@ -770,21 +775,31 @@ export class JourneyScene {
   }
 
   private land: THREE.Texture[] = [];
+  /** The land of a phone is laid in tiles. */
+  private tiles?: Tiles;
 
   private addGround(image: ImageBitmap | EarthSheet) {
-    const geometry = new THREE.PlaneGeometry(WIDE, DEEP, this.gridX, this.gridZ).rotateX(-Math.PI / 2);
-    const position = geometry.attributes.position;
-    for (let i = 0; i < position.count; i++) position.setY(i, this.heights[i]);
-    geometry.deleteAttribute("normal");
-    this.draped.push(position as THREE.BufferAttribute);
-    geometry.computeBoundingSphere();
+    const lay = (stuff: THREE.Material) => {
+      if (this.options.small) {
+        this.tiles = new Tiles(WIDE, DEEP, this.gridX, this.gridZ, this.heights, stuff);
+        this.draped.push(...this.tiles.positions);
+        this.scene.add(this.tiles.group);
+        return;
+      }
+      const geometry = new THREE.PlaneGeometry(WIDE, DEEP, this.gridX, this.gridZ).rotateX(-Math.PI / 2), position = geometry.attributes.position;
+      for (let i = 0; i < position.count; i++) position.setY(i, this.heights[i]);
+      geometry.deleteAttribute("normal");
+      this.draped.push(position as THREE.BufferAttribute);
+      geometry.computeBoundingSphere();
+      this.scene.add(new THREE.Mesh(geometry, stuff));
+    };
     if ("land" in image) {
       const sharp = Math.min(16, this.renderer.capabilities.getMaxAnisotropy()), [land, form, wet, ...close] = this.land = [...EARTH_PARTS.map((part) => sheetOf(image[part], part, sharp)), ...this.assets.close!.map((one, i) => closeOf(one, !i, sharp))];
-      this.scene.add(new THREE.Mesh(geometry, earthStuff(this.shared, { close, land: { value: land }, form: { value: form }, wet: { value: wet }, near: this.sheets.map(({ map, ...rest }) => ({ ...rest, land: map })) }, this.heightMap, AIR, MARKS, LIFT)));
+      lay(earthStuff(this.shared, { close, land: { value: land }, form: { value: form }, wet: { value: wet }, near: this.sheets.map(({ map, ...rest }) => ({ ...rest, land: map })) }, this.heightMap, AIR, MARKS, LIFT, this.options.small));
       return;
     }
     const map = this.painting(image);
-    this.scene.add(new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    lay(new THREE.ShaderMaterial({
       uniforms: {
         ...this.shared, uMap: { value: map }, uHeights: { value: this.heightMap },
         uNearA: this.sheets[0].map, uBoxA: this.sheets[0].box, uOnA: this.sheets[0].on, uNearB: this.sheets[1].map, uBoxB: this.sheets[1].box, uOnB: this.sheets[1].on,
@@ -792,7 +807,8 @@ export class JourneyScene {
       defines: { CAST: this.options.small ? 5 : 9 },
       vertexShader: /* glsl */ `
         varying vec2 vUv; varying vec3 vAt;
-        void main() { vUv = uv; vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        ${this.options.small ? GIVING : ""}
+        void main() { vUv = uv; vAt = position; gl_Position = ${this.options.small ? "giving(position)" : "projectionMatrix * modelViewMatrix * vec4(position, 1.0)"}; }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D uMap, uNearA, uNearB; uniform vec4 uBoxA, uBoxB; uniform float uOnA, uOnB;
         uniform sampler2D uHeights, uRealmA, uRealmB; uniform vec4 uWeather, uEvent; uniform float uRealmMix, uRealms;
@@ -856,7 +872,7 @@ export class JourneyScene {
           gl_FragColor = vec4(mix(c, uSky, clamp(max(haze, 1.0 - edge), 0.0, 1.0)), 1.0);
           #include <colorspace_fragment>
         }`,
-    })));
+    }));
   }
 
   /** Brings the closer sheet for a town, and lets go of the one longest behind. */
@@ -913,7 +929,7 @@ export class JourneyScene {
 
   /** A little weather, drifting over the parts he is not in. */
   private addClouds() {
-    if (this.assets.earth) { this.scene.add(skyStuff(this.shared, AIR), cloudStuff(this.shared, AIR, WIDE, DEEP)); return; }
+    if (this.assets.earth) { this.scene.add(skyStuff(this.shared, AIR), cloudStuff(this.shared, AIR, WIDE, DEEP, this.options.small)); return; }
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, DEEP).rotateX(-Math.PI / 2).translate(0, 3.4, 0), new THREE.ShaderMaterial({
       uniforms: this.shared, transparent: true, depthWrite: false, depthTest: false,
       vertexShader: "varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -1443,6 +1459,13 @@ export class JourneyScene {
     }
     // Under a real town the map is not seen, and rests.
     if (this.covered) return;
+    // While the paper over the land still moves, all of the land is drawn.
+    this.tiles?.tend(this.camera, this.picture.height);
+    const { w: across, h: tall } = this.size, sharp = this.renderer.getPixelRatio(), foot = clock - this.under.since > 2600 ? Math.min(this.under.rows, tall - 60) : 0;
+    this.picture.scissorTest = foot > 0;
+    this.picture.scissor.set(0, Math.floor(foot * sharp), this.picture.width, this.picture.height);
+    this.renderer.setScissorTest(foot > 0);
+    this.renderer.setScissor(0, foot, across, tall);
     this.renderer.setRenderTarget(this.picture);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
@@ -1480,10 +1503,13 @@ export class JourneyScene {
     if (this.fine) {
       // One slow moment may be a town being built or another program at work.
       if (each < 60 && !this.slowed) { this.slowed = true; return true; }
-      this.fine = false;
+      this.fine = this.slowed = false;
       if (each < 60) return true;
     }
     if (this.assets.earth && this.events.paper && (this.sharpness <= 1 || each > 80)) {
+      // The painted sheet is hardly faster than this on such a device, so the real land stays until it is clearly too much, and not for a moment only.
+      if (each < 45) { this.slowed = false; return true; }
+      if (each < 80 && !this.slowed) { this.slowed = true; return true; }
       const flight = this.flight;
       cancelAnimationFrame(this.frameId);
       this.flight = null;

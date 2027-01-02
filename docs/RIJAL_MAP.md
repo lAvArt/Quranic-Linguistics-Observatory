@@ -184,8 +184,18 @@ The land in `public/rijal/world` holds no narrator data. `scripts/rijal/make-wor
 
 The travel map is drawn in one of two ways, by the same scene (`scene.ts`):
 
-- **The real land** (`earth.ts`), for computers with a graphics card: relief with the sun's shadows, sea, snow, dunes, clouds and haze, lit by the hour of the journey, and shown as a camera would show it (`Film`: depth of field, glow, film tones). On while `assets.earth` is there.
-- **The painted sheet** (`painting.ts`), for small screens, data saving, and machines that prove too slow: `keepPace` in `scene.ts` sends the event `paper`, and the scene is built anew as a sheet of paper. It asks for none of the files in `public/rijal/world/real`.
+- **The real land** (`earth.ts`), for computers with a graphics card and for phones: relief with the sun's shadows, sea, snow, dunes, clouds and haze, lit by the hour of the journey, and shown as a camera would show it (`Film`: depth of field, glow, film tones). On while `assets.earth` is there.
+- **The painted sheet** (`painting.ts`), for data saving, phones with little memory (`carries` in `useScene.ts`), and machines that prove too slow: `keepPace` in `scene.ts` sends the event `paper`, and the scene is built anew as a sheet of paper. It asks for none of the files in `public/rijal/world/real`.
+
+**On a phone** the same land is made lighter (`small` in `earth.ts` and `scene.ts`):
+
+- Sheets of half the size, `public/rijal/world/real/small-*.webp`, made from the finished large ones by `scripts/rijal/real_small.py`. The closer sheets of the towns are the same for all.
+- The shader looks less often: 11 steps to the sun instead of 30, one layer of rock and of bushes instead of two, fewer steps through the clouds, 7 points of blur instead of 16, and 1.5 dots to a point of the screen at most.
+- **What lies under the panel is not drawn.** `covered` in `useScene.ts` says how much of the foot of the page is surely paper, and `scene.ts` leaves it out once the panel has stood still for 2.6 seconds. Whoever changes the shape of the panel, the dial or the round opening has to change `covered` too. To check: put a loud colour behind `.jr-stage` and look for it.
+- A dive shows the model town, in the light of the real land. The town as a real place stays with computers.
+- The land is laid in 40 tiles (`tiles.ts`), on both maps: tiles outside the picture are not drawn, and far ones take larger triangles. As one sheet it was 330,000 triangles, most a dot wide, and a phone's graphics chip pays the full price of the shader for each. `tiles.test.ts` checks that no gap opens between tiles.
+- `keepPace` gives the real land up only when it stays under about 22 frames a second at the lowest sharpness, twice in a row: the painted sheet is hardly faster there.
+- Measured on a Redmi Note 8 Pro (2019, Mali-G76 MC4), development build: opening 32 frames a second, then 38 to 40 at a stop, on the road and in a dive, with the real land throughout. With nothing drawn at all the same page reaches 40.
 
 What to know before changing the real land:
 
