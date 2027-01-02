@@ -437,3 +437,58 @@ test("zooming the surah ring keeps the ayah that is under the mouse", async ({ p
   await page.waitForTimeout(400);
   await expect(title).toHaveText(ayah);
 });
+
+// The card of the view's column stands between the title row and the legend strip, whatever
+// their heights are, and a long ayah scrolls inside it. 2:282 is the longest ayah there is.
+for (const locale of ["en", "ar"]) {
+  test(`the surah ring's card for a long ayah is not covered and scrolls (${locale})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 760 });
+    await page.goto(`/${locale}?viz=radial-sura&surah=2&ayah=282`);
+    const card = page.getByTestId("ring-ayah-card");
+    const title = card.locator(".viz-tooltip-title");
+    const lastRoot = card.locator("button").last();
+    await expect(card.locator("p")).toBeVisible({ timeout: 60_000 });
+    await expect(lastRoot).toBeAttached({ timeout: 60_000 });
+    await expect(page.locator(".status-bar .thread")).toBeVisible();
+    // The column follows the title row once its height is known.
+    await page.waitForTimeout(600);
+
+    // The title is there to be read: nothing lies over it.
+    const covered = await title.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const points = [0.04, 0.25, 0.5, 0.75, 0.96].flatMap((x) => [0.2, 0.5, 0.8].map((y) => [box.left + box.width * x, box.top + box.height * y]));
+      return points.filter(([x, y]) => !el.closest('[data-testid="ring-ayah-card"]')!.contains(document.elementFromPoint(x, y))).length;
+    });
+    expect(covered).toBe(0);
+
+    const boxes = async () => ({
+      card: (await card.boundingBox())!,
+      row: (await page.locator(".status-bar").boundingBox())!,
+      legend: (await page.locator(".viz-sidebar-stack .viz-legend").boundingBox())!,
+    });
+    const { card: at, row, legend } = await boxes();
+    expect(at.y).toBeGreaterThanOrEqual(row.y + row.height + 7.5);
+    expect(at.y + at.height).toBeLessThanOrEqual(legend.y - 7.5);
+    // The legend is at the foot, under the card, not somewhere it cannot be overlapped.
+    expect(legend.y).toBeGreaterThan(at.y);
+
+    // Too long for the room it has: the wheel moves the card's text, down to its last root.
+    expect(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(card).toBeVisible();
+    await expect(async () => {
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(150);
+      const seen = await lastRoot.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const frame = el.closest('[data-testid="ring-ayah-card"]')!.getBoundingClientRect();
+        return box.top >= frame.top && box.bottom <= frame.bottom && el === document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      });
+      expect(seen).toBe(true);
+    }).toPass({ timeout: 15_000 });
+    // It is the same card in the same place, still clear of the strip.
+    const after = await boxes();
+    expect(after.card.y).toBeCloseTo(at.y, 0);
+    expect(after.card.y + after.card.height).toBeLessThanOrEqual(after.legend.y - 7.5);
+  });
+}

@@ -1236,6 +1236,28 @@ html:has(.locale-shell[lang="ar"]) {
     display: none;
   }
 
+  /* Closed, the column is the room between the title row and the legend strip,
+     both as tall as they really are (components/shell/useChromeClearance.ts;
+     the values here are for the first paint: a title row of two lines, a
+     legend of one). A card that is taller than that room scrolls inside. */
+  .viz-sidebar-stack[data-open="false"] {
+    top: calc(var(--header-clearance) + var(--title-row-h, 90px) + 8px);
+    bottom: calc(var(--footer-height) + 8px + var(--viz-legend-clearance, 48px));
+    max-height: none;
+  }
+
+  .viz-sidebar-stack[data-open="false"] :is(.viz-sidebar-content, .viz-left-stack) {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  .viz-sidebar-stack[data-open="false"] .viz-left-panel:not(.viz-zoom-panel) {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   /* Inside the open panel the cards are its sections, not boxes in a box. */
   .viz-sidebar-stack[data-open="true"] .viz-left-panel {
     padding: 8px 4px;
@@ -1261,13 +1283,14 @@ html:has(.locale-shell[lang="ar"]) {
     width: 100%;
   }
 
-  /* Beside the panel rather than inside it: it is as tall as the panel. */
+  /* Beside the panel rather than inside it, where the title row stands while
+     the options are open: so it starts under that row, whatever its height. */
   .sheet-tools .display-settings-panel {
     position: fixed;
-    top: calc(var(--header-clearance) + 56px);
+    top: calc(var(--header-clearance) + var(--title-row-h, 90px) + 8px);
     inset-inline-start: calc(var(--shell-rail-edge) + var(--shell-options-w) + 8px);
     width: 320px;
-    max-height: calc(100dvh - var(--header-clearance) - var(--footer-height) - 72px);
+    max-height: calc(100dvh - var(--header-clearance) - var(--title-row-h, 90px) - var(--footer-height) - 24px);
     box-sizing: border-box;
   }
 

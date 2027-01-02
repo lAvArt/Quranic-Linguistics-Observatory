@@ -10,6 +10,7 @@ import ContextDrawer from "@/components/shell/ContextDrawer";
 import ViewTools, { type VizControlsProps } from "@/components/shell/ViewTools";
 import ThreadBar, { ThreadSteps } from "@/components/shell/ThreadBar";
 import { useThread } from "@/components/shell/useThread";
+import { useChromeClearance } from "@/components/shell/useChromeClearance";
 import VisualizationViewport from "@/components/home/VisualizationViewport";
 import DisplaySettingsPanel from "@/components/ui/DisplaySettingsPanel";
 import CommandBar from "@/components/search/CommandBar";
@@ -327,6 +328,8 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
 
   const [wantsTable, setWantsTable] = useState(false);
   const controlsSheetRef = useRef<HTMLElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  useChromeClearance(shellRef);
   const vizControls: VizControlsProps = {
     lexicalColorMode: c.lexicalColorMode,
     setLexicalColorMode: c.setLexicalColorMode,
@@ -353,6 +356,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
 
   return (
     <div
+      ref={shellRef}
       className="immersive-dashboard"
       data-theme={c.theme}
       data-view={c.vizMode}
