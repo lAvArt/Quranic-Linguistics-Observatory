@@ -243,6 +243,17 @@ are drawn as strokes and the text images are made once, near the reading end
   strip along the foot at the start side (`.viz-legend` with a `.viz-legend-title`), and
   the **zoom buttons**, at the foot on the end side, moving aside for the drawer.
   `fitToView` counts the open panel, the legend strip and the title row as covered.
+  Closed, the column holds only the cards of what the pointer chose (`.viz-left-panel`
+  that is not a `.viz-option`), in the room between the title row and the legend strip:
+  8px under the one and 8px over the other, as tall as each really is. The shell measures
+  both (`shell/useChromeClearance.ts`, a ResizeObserver that writes `--title-row-h` and
+  `--viz-legend-clearance` on `.immersive-dashboard`, no React state); never write a fixed
+  height for the title row again, it has one or two lines and wraps. A card taller than
+  the room scrolls inside itself; the rest of the column lets the pointer through. A view
+  whose card shows one thing after another gives it a `key`, so that it opens at its top
+  (the ring: `key={cardAyah}`), and keeps it while the pointer is on it. The display
+  settings, beside the open panel, start under the title row by the same variable. The
+  closed column is not counted by `fitToView`.
   Below 1200px only one of options and details is open at a time. Below 981px the panel
   is a sheet.
 - **Right ContextDrawer** (`shell/ContextDrawer.tsx`) — tabs Inspect (Details) / Explain / Index.

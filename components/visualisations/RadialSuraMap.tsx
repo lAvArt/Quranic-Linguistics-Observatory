@@ -359,6 +359,17 @@ export default function RadialSuraMap({
     paint();
   }, [emitHover, settleHover, paint]);
 
+  /** The pointer came onto the card: the ayah it shows stays in hand, whatever the way there passed over. */
+  const holdHover = useCallback(
+    (ayah: number) => {
+      stateRef.current = { ...stateRef.current, hoverAyah: ayah, hoverWord: null, hoverRoot: null };
+      settleHover(`${ayah}|`);
+      emitHover(ayahFocusId(suraId, ayah));
+      paint();
+    },
+    [emitHover, settleHover, paint, suraId]
+  );
+
   const chooseAyah = useCallback(
     (ayah: number) => {
       setSelectedAyah(ayah);
@@ -521,19 +532,23 @@ export default function RadialSuraMap({
       };
       flight.current = requestAnimationFrame(glide);
     };
+    // The card lies over the picture: going onto it keeps the ayah it shows, so that a long one can be scrolled.
+    const onLeave = (event: PointerEvent) => {
+      if (!(event.relatedTarget as Element | null)?.closest?.('[data-testid="ring-ayah-card"]')) clearHover();
+    };
     canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointercancel", onUp);
-    canvas.addEventListener("pointerleave", clearHover);
+    canvas.addEventListener("pointerleave", onLeave);
     return () => {
       canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
-      canvas.removeEventListener("pointerleave", clearHover);
+      canvas.removeEventListener("pointerleave", onLeave);
     };
   }, [clearHover, halt, hoverAt, paint, tapAt]);
 
@@ -636,7 +651,7 @@ export default function RadialSuraMap({
               </div>
             </div>
             {cardAyah && (
-              <div className="viz-left-panel" data-testid="ring-ayah-card">
+              <div key={cardAyah} className="viz-left-panel" data-testid="ring-ayah-card" onPointerEnter={(event) => event.pointerType === "mouse" && holdHover(cardAyah)} onPointerLeave={clearHover}>
                 <div className="viz-tooltip-title">{surahName} {cardAyah}</div>
                 {ayahText?.ayah === cardAyah && <p className="arabic-text" lang="ar" dir="rtl" style={{ margin: "8px 0", fontSize: "1.3rem", lineHeight: 1.9 }}>{ayahText.text}</p>}
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
