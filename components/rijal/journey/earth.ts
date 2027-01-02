@@ -2,11 +2,14 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { NOISE, type Uniforms } from "./atmosphere";
 import { layered } from "./real/land";
+import { GIVING } from "./tiles";
 
 /**
  * The travel map as the real earth, for a device that can carry it: unlit ground, its slopes and
- * its water (scripts/rijal/real_world.py), lit here by the sun of the hour. Phones and weak
- * machines keep the painted sheet of painting.ts. What is told on the map is the same on both.
+ * its water (scripts/rijal/real_world.py), lit here by the sun of the hour. Weak machines keep the
+ * painted sheet of painting.ts. What is told on the map is the same on both.
+ * A phone (`small`) gets sheets of half the size, and a shader that looks less often at each thing:
+ * the same land, light and water, with less to fetch and less to work out.
  */
 
 const DIR = "/rijal/world/real/";
@@ -37,8 +40,8 @@ export function sheetOf(image: ImageBitmap, part: Part, sharp: number): THREE.Te
 }
 
 /** Photographs of broken ground, for what the survey does not know: its colour divided by its mean, and how it leans. */
-export async function loadClose(): Promise<[ImageBitmap, ImageBitmap]> {
-  const one = async (name: string) => { const file = await fetch(`/rijal/real/${name}.webp`); if (!file.ok) throw new Error(`${name} ${file.status}`); return createImageBitmap(await file.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); };
+export async function loadClose(small: boolean): Promise<[ImageBitmap, ImageBitmap]> {
+  const one = async (name: string) => { const file = await fetch(small ? `${DIR}small-${name}.webp` : `/rijal/real/${name}.webp`); if (!file.ok) throw new Error(`${name} ${file.status}`); return createImageBitmap(await file.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); };
   return Promise.all([one("rock"), one("rock-n")]);
 }
 export function closeOf(image: ImageBitmap, paint: boolean, sharp: number): THREE.Texture {
@@ -149,7 +152,8 @@ const CLOUDS = /* glsl */ `
 export interface EarthInputs { close: THREE.Texture[]; land: THREE.IUniform; form: THREE.IUniform; wet: THREE.IUniform; near: { box: THREE.IUniform; on: THREE.IUniform; land: THREE.IUniform; form: THREE.IUniform; wet: THREE.IUniform }[] }
 
 /** `marks`: what the page draws on the land, the same as on the painted sheet. `lift`: scene units for a metre. */
-export function earthStuff(shared: Uniforms, { close, land, form, wet, near }: EarthInputs, heights: THREE.Texture, air: string, marks: string, lift: number): THREE.ShaderMaterial {
+export function earthStuff(shared: Uniforms, { close, land, form, wet, near }: EarthInputs, heights: THREE.Texture, air: string, marks: string, lift: number, small: boolean): THREE.ShaderMaterial {
+  const casts = small ? 11 : 30;
   return new THREE.ShaderMaterial({
     uniforms: {
       ...shared, uHeights: { value: heights }, uLand: land, uForm: form, uWet: wet, uStone: { value: close[0] }, uStoneN: { value: close[1] },
@@ -158,7 +162,8 @@ export function earthStuff(shared: Uniforms, { close, land, form, wet, near }: E
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv; varying vec3 vAt;
-      void main() { vUv = uv; vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      ${small ? GIVING : ""}
+      void main() { vUv = uv; vAt = position; gl_Position = ${small ? "giving(position)" : "projectionMatrix * modelViewMatrix * vec4(position, 1.0)"}; }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uStone, uStoneN, uLand, uForm, uWet, uLandA, uFormA, uWetA, uLandB, uFormB, uWetB; uniform vec4 uBoxA, uBoxB; uniform float uOnA, uOnB;
       uniform sampler2D uHeights, uRealmA, uRealmB; uniform vec4 uWeather, uEvent; uniform float uRealmMix, uRealms;
@@ -183,8 +188,8 @@ export function earthStuff(shared: Uniforms, { close, land, form, wet, near }: E
       /* Whether the sun comes over the land between: a soft edge, the softer the farther off the ridge is. */
       float shone(vec2 p, float here) {
         float flatly = length(uSun.xz), climb = uSun.y / flatly, open = 1.0; vec2 way = uSun.xz / flatly;
-        for (int i = 0; i < 30; i++) {
-          float d = 0.08 + 5.0 * pow((float(i) + 0.5) / 30.0, 1.5);
+        for (int i = 0; i < ${casts}; i++) {
+          float d = 0.08 + 5.0 * pow((float(i) + 0.5) / ${casts}.0, 1.5);
           open = min(open, 0.5 + (here + d * climb - tall(p + way * d)) / (0.045 + d * 0.085));
         }
         return smoothstep(0.0, 1.0, open);
@@ -232,9 +237,12 @@ export function earthStuff(shared: Uniforms, { close, land, form, wet, near }: E
         float where = texture2D(uUneven, vAt.xz / 29.0).r, near_ = 1.0 - smoothstep(9.0, 26.0, eye), stony = mix(0.45, 1.0, max(rock, smoothstep(0.5, 0.75, texture2D(uUneven, vAt.zx / 6.7).r)));
         vec3 tone = vec3(1.0);
         if (near_ > 0.01) {
+          ${small ? /* glsl */ `
+          tone = mix(vec3(1.0), pow(strewn(uStone, vAt.xz / 1.7, where).rgb / vec3(0.226, 0.141, 0.081), vec3(1.25)), near_ * stony * 0.75);
+          slope -= (strewn(uStoneN, vAt.xz / 1.7, where).rg - 0.5) * 2.1 * near_ * stony;` : /* glsl */ `
           vec4 s1 = strewn(uStone, vAt.xz / 2.3, where), s2 = strewn(uStone, vAt.zx / 0.61, where + 0.37); vec2 t1 = strewn(uStoneN, vAt.xz / 2.3, where).rg - 0.5, t2 = strewn(uStoneN, vAt.zx / 0.61, where + 0.37).gr - 0.5;
           tone = mix(vec3(1.0), pow(s1.rgb / vec3(0.226, 0.141, 0.081), vec3(0.95)) * pow(s2.rgb / vec3(0.226, 0.141, 0.081), vec3(0.8)), near_ * stony * 0.75);
-          slope -= (t1 * 1.5 + t2 * 1.1) * near_ * stony;
+          slope -= (t1 * 1.5 + t2 * 1.1) * near_ * stony;`}
         }
         // Seas of sand here and there, with their crests across the wind; plains of gravel elsewhere.
         float sands = smoothstep(0.50, 0.72, texture2D(uUneven, vAt.zx / 41.0 + 0.13).r) * (1.0 - green) * (1.0 - rock) * smoothstep(0.12, 0.30, paint.r);
@@ -252,7 +260,7 @@ export function earthStuff(shared: Uniforms, { close, land, form, wet, near }: E
         // Scrub: thick where the land is green, thin on sand, none on bare rock.
         float fine_ = 1.0 - smoothstep(0.004, 0.012, dot_), grown = (1.0 - rock * 0.7) * (0.06 + 0.85 * green) * smoothstep(0.38, 0.70, texture2D(uUneven, vAt.xz / 5.9 + 0.4).g);
         if (fine_ > 0.01) {
-          vec2 b1 = bushes(vAt.xz, 0.062, grown), b2 = bushes(mat2(0.8, 0.6, -0.6, 0.8) * vAt.xz + 3.1, 0.037, grown * 0.8); float leaf_ = max(b1.x, b2.x), under = max(b1.y, b2.y);
+          vec2 b1 = bushes(vAt.xz, 0.062, grown), b2 = ${small ? "vec2(0.0)" : "bushes(mat2(0.8, 0.6, -0.6, 0.8) * vAt.xz + 3.1, 0.037, grown * 0.8)"}; float leaf_ = max(b1.x, b2.x), under = max(b1.y, b2.y);
           c *= 1.0 - under * 0.62 * fine_ * (1.0 - uNight * 0.6);
           c = mix(c, vec3(0.085, 0.092, 0.042) * (0.7 + 0.8 * t3), leaf_ * fine_ * 0.92);
         }
@@ -326,8 +334,8 @@ export function earthStuff(shared: Uniforms, { close, land, form, wet, near }: E
 }
 
 /** Heaps of cloud with a lit and a shaded side. They keep clear of what is looked at. */
-export function cloudStuff(shared: Uniforms, air: string, wide: number, deep: number): THREE.Mesh {
-  const LOW = 2.9, HIGH = 4.5;
+export function cloudStuff(shared: Uniforms, air: string, wide: number, deep: number, small: boolean): THREE.Mesh {
+  const LOW = 2.9, HIGH = 4.5, most = small ? 24 : 34, least = small ? 10 : 12;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2).translate(0, HIGH, 0), new THREE.ShaderMaterial({
     uniforms: shared, transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
     vertexShader: "varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -337,26 +345,27 @@ export function cloudStuff(shared: Uniforms, air: string, wide: number, deep: nu
       ${LIGHT}
       ${CLOUDS}
       float thick(vec3 p) {
-        float h = (p.y - ${LOW.toFixed(1)}) / ${(HIGH - LOW).toFixed(1)}, a = heap(p.xz, uTime, 1.0);
+        float h = (p.y - ${LOW.toFixed(1)}) / ${(HIGH - LOW).toFixed(1)}, a = heap(p.xz, uTime, ${small ? "0.0" : "1.0"});
         // Heaps are round: they draw in as they rise, and their billows are not the same at every height.
-        a += (texture2D(uUneven, p.xz / 5.3 + vec2(p.y * 0.21, -p.y * 0.17)).g + texture2D(uUneven, p.zx / 2.3 + vec2(-p.y * 0.33, p.y * 0.29)).g * 0.5 - 0.75) * 0.13;
-        return clamp((a - 0.42 - 0.36 * h * sqrt(max(h, 0.0)) - 0.08 * smoothstep(0.25, 0.0, h)) * 8.0, 0.0, 1.0);
+        // On a small screen the finest of them would only be grain.
+        ${small ? "a += (texture2D(uUneven, p.xz / 5.3 + vec2(p.y * 0.21, -p.y * 0.17)).g - 0.5) * 0.11;" : "a += (texture2D(uUneven, p.xz / 5.3 + vec2(p.y * 0.21, -p.y * 0.17)).g + texture2D(uUneven, p.zx / 2.3 + vec2(-p.y * 0.33, p.y * 0.29)).g * 0.5 - 0.75) * 0.13;"}
+        return clamp((a - 0.42 - 0.36 * h * sqrt(max(h, 0.0)) - 0.08 * smoothstep(0.25, 0.0, h)) * ${small ? "5.5" : "8.0"}, 0.0, 1.0);
       }
       void main() {
         float aside = aloof(vAt.xz) * smoothstep(${(HIGH + 0.2).toFixed(1)}, ${(HIGH + 2.6).toFixed(1)}, cameraPosition.y);
         vec2 edge = smoothstep(vec2(0.0), vec2(14.0), vec2(${(wide / 2).toFixed(1)}, ${(deep / 2).toFixed(1)}) - abs(vAt.xz));
         aside *= edge.x * edge.y;
-        if (aside < 0.004) discard;
-        vec3 way = normalize(vAt - cameraPosition); float down = max(-way.y, 0.2), steps = floor(mix(34.0, 12.0, smoothstep(0.5, 0.88, down))), pace = ${(HIGH - LOW).toFixed(4)} / steps / down;
+        if (aside < ${small ? "0.04" : "0.004"}) discard;
+        vec3 way = normalize(vAt - cameraPosition); float down = max(-way.y, 0.2), steps = floor(mix(${most}.0, ${least}.0, smoothstep(0.5, 0.88, down))), pace = ${(HIGH - LOW).toFixed(4)} / steps / down;
         // Where the whole way through holds no cloud, nothing is looked for.
         vec2 through = way.xz / down * ${(HIGH - LOW).toFixed(1)}; float most = max(max(heap(vAt.xz, uTime, 0.0), heap(vAt.xz + through * 0.33, uTime, 0.0)), max(heap(vAt.xz + through * 0.66, uTime, 0.0), heap(vAt.xz + through, uTime, 0.0)));
         if (most < 0.27) discard;
         float jag = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), clear_ = 1.0;
         vec3 sum = vec3(0.0), p = vAt + way * pace * jag * 0.7;
-        for (int i = 0; i < 34; i++) {
+        for (int i = 0; i < ${most}; i++) {
           float d = thick(p);
           if (d > 0.01) {
-            float shut = thick(p + uSun * 0.32) * 0.9 + thick(p + uSun * 0.85) * 1.1, h = (p.y - ${LOW.toFixed(1)}) / ${(HIGH - LOW).toFixed(1)};
+            float shut = ${small ? "thick(p + uSun * 0.55) * 2.0" : "thick(p + uSun * 0.32) * 0.9 + thick(p + uSun * 0.85) * 1.1"}, h = (p.y - ${LOW.toFixed(1)}) / ${(HIGH - LOW).toFixed(1)};
             vec3 c = uSunlight * (0.10 + 0.62 * exp(-shut * 1.7)) * (0.75 + 0.35 * h) + uSkylight * (0.85 + 0.75 * h);
             float a = 1.0 - exp(-d * pace * 8.0);
             sum += c * a * clear_; clear_ *= 1.0 - a;
@@ -446,7 +455,8 @@ export class Film {
   private readonly quad: FullScreenQuad;
   private readonly glow = new Glow();
 
-  constructor(private readonly target: THREE.WebGLRenderTarget, uneven: THREE.Texture) {
+  constructor(private readonly target: THREE.WebGLRenderTarget, uneven: THREE.Texture, small: boolean) {
+    const looks = small ? 7 : 16;
     this.material = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: {
@@ -468,8 +478,8 @@ export class Film {
           vec3 c = seen(vUv);
           if (uSoft > 0.01) {
             float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832, many = 1.0; vec3 sum = c;
-            for (int i = 0; i < 16; i++) {
-              float r = sqrt((float(i) + 0.5) / 16.0), a = float(i) * 2.39996 + turn; vec2 at = vUv + vec2(cos(a), sin(a)) * r * max(wide, uSoft * 0.35) * one;
+            for (int i = 0; i < ${looks}; i++) {
+              float r = sqrt((float(i) + 0.5) / ${looks}.0), a = float(i) * 2.39996 + turn; vec2 at = vUv + vec2(cos(a), sin(a)) * r * max(wide, uSoft * 0.35) * one;
               float zz = far(at), theirs = spread(zz), k = smoothstep(0.0, 1.0, (zz > z ? min(theirs, wide) : theirs) - r * max(wide, uSoft * 0.35) + 1.0);
               sum += seen(at) * k; many += k;
             }
