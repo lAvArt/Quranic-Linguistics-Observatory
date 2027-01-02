@@ -15,8 +15,8 @@ import { ayahFocusId } from "@/lib/viz/focusId";
 import { motionSafeDuration, prefersReducedMotion } from "@/lib/viz/motionPrefs";
 import { useVisibleArea } from "@/lib/viz/useVisibleArea";
 import VizHelpNotes from "@/components/ui/VizHelpNotes";
-import { dragBy, EDGE_ROOM, keepInView, mix, nearestTurn, zoomAt, type Camera } from "./radialSura/camera";
-import { drawFar, drawRing, keepLines, TEXT_FROM, type FarPicture, type LineImages, type RingScene, type RingState } from "./radialSura/draw";
+import { dragBy, easeWheel, EDGE_ROOM, keepInView, mix, nearestTurn, WHEEL_DIRECT, zoomAt, type Camera, type ZoomLimits } from "./radialSura/camera";
+import { drawFar, drawRing, keepLines, LANDING_FROM, TEXT_FROM, type FarPicture, type LineImages, type RingScene, type RingState } from "./radialSura/draw";
 import { backgroundWeb, buildRing, hitRing, rootLinks, type RingWord, type RootLink } from "./radialSura/layout";
 
 interface RadialSuraMapProps {
@@ -158,6 +158,14 @@ export default function RadialSuraMap({
   const flight = useRef(0);
   /** The reading-size end of a long flight under way: its text is made once, for that size. */
   const flightK = useRef<number | null>(null);
+  /** A wheel notch on its way: `done` of `goal` (logs of the zoom factor) applied to `from`, about the pointer. */
+  const glide = useRef<{ from: Camera; x: number; y: number; done: number; goal: number; speed: number; at: number } | null>(null);
+  /** Whatever moves the camera next stops a flight, a flick or a wheel notch at once. */
+  const halt = useCallback(() => {
+    cancelAnimationFrame(flight.current);
+    flightK.current = null;
+    glide.current = null;
+  }, []);
   const sceneRef = useRef<RingScene | null>(null);
   const stateRef = useRef<RingState>({ pinnedRoot: null, hoverRoot: null, selectedAyah: null, hoverAyah: null, hoverWord: null });
 
@@ -165,6 +173,8 @@ export default function RadialSuraMap({
   const lines = useRef<LineImages | null>(null);
   const settled = useRef<number | undefined>(undefined);
   const lastView = useRef<Camera | null>(null);
+  /** The frame to come was asked for by a wheel or a pinch. */
+  const zooming = useRef(false);
 
   const paint = useCallback(() => {
     if (frame.current) return;
@@ -182,11 +192,14 @@ export default function RadialSuraMap({
       }
       // A changed camera means a gesture or a flight; draw it sharp once it rests.
       const moving = lastView.current !== null && lastView.current !== camera.current;
+      // A zoom passes reading size as a flight lands: strokes below it, the text coming in just above.
+      const nearing = moving && zooming.current && camera.current.k < TEXT_FROM * 1.15;
+      zooming.current = false;
       lastView.current = camera.current;
-      far.current = drawFar(far.current, ratio, camera.current, sceneRef.current, stateRef.current, moving);
+      far.current = drawFar(far.current, ratio, camera.current, sceneRef.current, stateRef.current, moving, nearing);
       const landing = moving ? flightK.current : null;
       lines.current = keepLines(lines.current, camera.current, sceneRef.current, stateRef.current, moving, landing);
-      drawRing(ctx, width, height, ratio, camera.current, sceneRef.current, stateRef.current, far.current, lines.current, landing);
+      drawRing(ctx, width, height, ratio, camera.current, sceneRef.current, stateRef.current, far.current, lines.current, landing ?? (nearing ? TEXT_FROM / LANDING_FROM : null));
       if (moving) {
         window.clearTimeout(settled.current);
         settled.current = window.setTimeout(() => paintRef.current(), 90);
@@ -197,12 +210,14 @@ export default function RadialSuraMap({
   useEffect(
     () => () => {
       cancelAnimationFrame(frame.current);
-      cancelAnimationFrame(flight.current);
+      halt();
       window.clearTimeout(settled.current);
       frame.current = 0;
     },
-    []
+    [halt]
   );
+  // A notch still on its way belongs to the surah it was turned on.
+  useEffect(() => halt, [halt, suraId]);
 
   useEffect(() => {
     sceneRef.current = scene;
@@ -235,11 +250,10 @@ export default function RadialSuraMap({
 
   const flyTo = useCallback(
     (to: Camera, ms: number) => {
-      cancelAnimationFrame(flight.current);
+      halt();
       const from = camera.current;
       const target = { ...to, turn: from.turn + nearestTurn(to.turn - from.turn) };
       const duration = motionSafeDuration(ms);
-      flightK.current = null;
       if (duration <= 0) {
         camera.current = to;
         paint();
@@ -259,7 +273,7 @@ export default function RadialSuraMap({
       };
       flight.current = requestAnimationFrame(tick);
     },
-    [paint]
+    [halt, paint]
   );
 
   const showAll = useCallback(
@@ -395,23 +409,56 @@ export default function RadialSuraMap({
     };
     const zoom = (x: number, y: number, factor: number) => {
       if (!limitsRef.current) return;
-      cancelAnimationFrame(flight.current);
-      flightK.current = null;
-      camera.current = zoomAt(camera.current, x, y, factor, limitsRef.current);
-      mode.current = camera.current.k <= limitsRef.current.fit.k * 1.001 ? "fit" : "free";
+      halt();
+      zoomed(zoomAt(camera.current, x, y, factor, limitsRef.current), limitsRef.current);
+    };
+    const zoomed = (to: Camera, at: ZoomLimits) => {
+      camera.current = to;
+      mode.current = to.k <= at.fit.k * 1.001 ? "fit" : "free";
+      zooming.current = true;
       paint();
+    };
+    const easeOn = (now: number) => {
+      const on = glide.current;
+      const at = limitsRef.current;
+      if (!on || !at) return;
+      const { left, speed } = easeWheel(on.goal - on.done, on.speed, Math.min(50, Math.max(0, now - on.at)));
+      on.done = on.goal - left;
+      on.speed = speed;
+      on.at = now;
+      // Always one zoom from where the notch began: many small ones could end elsewhere.
+      zoomed(zoomAt(on.from, on.x, on.y, Math.exp(on.done), at), at);
+      if (left === 0) glide.current = null;
+      else flight.current = requestAnimationFrame(easeOn);
     };
 
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      const at = limitsRef.current;
+      if (!at) return;
       const unit = event.deltaMode === 1 ? 16 : 1;
       const { x, y } = place(event);
-      zoom(x, y, Math.exp(-Math.max(-240, Math.min(240, event.deltaY * unit)) * (event.ctrlKey ? 0.01 : 0.0018)));
+      const step = -Math.max(-240, Math.min(240, event.deltaY * unit)) * (event.ctrlKey ? 0.01 : 0.0018);
+      const on = glide.current;
+      // A pinch and a trackpad's small steps are smooth as they come; a wheel's notch is
+      // eased. Only a wheel counts in lines (Firefox: three a notch).
+      if (event.ctrlKey || prefersReducedMotion() || (!on && event.deltaMode === 0 && Math.abs(step) < WHEEL_DIRECT)) return zoom(x, y, Math.exp(step));
+      const same = on && Math.hypot(on.x - x, on.y - y) < 1;
+      const from = same ? on.from : camera.current;
+      const left = (on ? on.goal - on.done : 0) + step;
+      // Past either end there is nothing to ease towards.
+      const goal = Math.max(Math.log(at.fit.k / from.k), Math.min(Math.log(at.max / from.k), (same ? on.done : 0) + left));
+      if (on) {
+        glide.current = { ...on, from, x, y, done: same ? on.done : 0, goal };
+        return;
+      }
+      halt();
+      glide.current = { from, x, y, done: 0, goal, speed: 0, at: performance.now() };
+      flight.current = requestAnimationFrame(easeOn);
     };
     const onDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
-      cancelAnimationFrame(flight.current);
-      flightK.current = null;
+      halt();
       canvas.setPointerCapture(event.pointerId);
       down.set(event.pointerId, place(event));
       travelled = down.size > 1 ? TAP_SLOP + 1 : 0;
@@ -488,7 +535,7 @@ export default function RadialSuraMap({
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("pointerleave", clearHover);
     };
-  }, [clearHover, hoverAt, paint, tapAt]);
+  }, [clearHover, halt, hoverAt, paint, tapAt]);
 
   const zoomIn = useCallback(() => {
     const at = limitsRef.current;

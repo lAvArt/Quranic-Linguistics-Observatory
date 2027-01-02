@@ -193,6 +193,21 @@ test.describe("on a phone", () => {
     expect(await size()).toBe(after);
   });
 
+  test("shows the text whatever the link says, and its address never names the words", async ({ page }) => {
+    await openReader(page, "/ar?viz=dependency-tree&surah=2&ayah=255&view=words");
+    await expect(page.getByTestId("ayah-words")).toHaveCount(0);
+    await expect(page.locator('[data-ayah="255"]')).toBeInViewport();
+    await page.waitForTimeout(800);
+    await expectParams(page, { ayah: "255", view: null });
+    // A tapped word opens its sheet over the text, as before.
+    const point = await wordPoint(page, 255, 1);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(page.getByTestId("word-sheet")).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expectParams(page, { view: null });
+  });
+
   test("the text never runs wider than the screen", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("quran-reader-text-size", "5"));
     await openReader(page, "/ar?viz=dependency-tree&surah=2");
@@ -263,10 +278,206 @@ test.describe("on a wide screen", () => {
     await page.locator('[data-ayah-end="10"]').click();
     await expect(page.getByTestId("ayah-words")).toBeVisible();
     await page.waitForTimeout(600);
+    // First out of the ayah's words, then out of the surah.
+    await page.goBack();
+    await expectParams(page, { surah: "18", ayah: "10", view: null });
+    await expect(page.locator("[data-ayah]")).toHaveCount(110);
     await page.goBack();
     await expectParams(page, { surah: "2" });
     await expect(page.locator("[data-ayah]")).toHaveCount(286);
     await expect(shell(page)).toHaveAttribute("data-drawer", "closed");
+  });
+
+  const entries = (page: Page) => page.evaluate(() => history.length);
+  const stops = (page: Page) => page.locator(".thread-stop");
+
+  test("Back steps from an ayah's words to the text at that ayah, Forward returns, and a reload keeps the words", async ({ page }) => {
+    await openReader(page, "/en?viz=dependency-tree&surah=2&ayah=255");
+    await page.waitForTimeout(600);
+    const before = await entries(page);
+    const point = await wordPoint(page, 255, 3);
+    await page.mouse.click(point.x, point.y);
+    await expect(words(page)).toHaveCount(50);
+    await expectParams(page, { ayah: "255", view: "words" });
+    expect(await entries(page)).toBe(before + 1);
+    await expect(stops(page)).toHaveText(["Reading text · Al-Baqarah 255", "Word by word · Al-Baqarah 255"]);
+
+    // From ayah to ayah inside the words is the same entry.
+    await page.getByRole("button", { name: "Next ayah" }).click();
+    await page.getByRole("button", { name: "Next ayah" }).click();
+    await expectParams(page, { ayah: "257", view: "words" });
+    await page.waitForTimeout(500);
+    expect(await entries(page)).toBe(before + 1);
+
+    await page.goBack();
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expect(page.getByTestId("ayah-words")).toHaveCount(0);
+    await expect(page.locator('[data-ayah="257"]')).toBeInViewport();
+    await expectParams(page, { ayah: "257", view: null });
+    await expect(shell(page)).toHaveAttribute("data-drawer", "closed");
+    await expect(stops(page).and(page.locator('[aria-current="step"]'))).toHaveText("Reading text · Al-Baqarah 257");
+    await page.waitForTimeout(600);
+    expect(await entries(page)).toBe(before + 1);
+
+    await page.goForward();
+    await expect(page.getByTestId("ayah-words")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2 }).first()).toContainText("257");
+    await expectParams(page, { ayah: "257", view: "words" });
+    await expect(stops(page).and(page.locator('[aria-current="step"]'))).toHaveText("Word by word · Al-Baqarah 257");
+
+    await page.reload();
+    await expect(page.getByTestId("ayah-words")).toBeVisible();
+    await expect(pressed(page)).toHaveCount(0);
+    await page.waitForTimeout(800);
+    await expectParams(page, { ayah: "257", view: "words" });
+    await expect(shell(page)).toHaveAttribute("data-drawer", "closed");
+    await page.goBack();
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expect(page.locator('[data-ayah="257"]')).toBeInViewport();
+    await expectParams(page, { ayah: "257", view: null });
+  });
+
+  test("Escape and the view switch each add an entry, which Back undoes", async ({ page }) => {
+    await openReader(page, "/en?viz=dependency-tree&surah=2&ayah=255");
+    await page.waitForTimeout(600);
+    const before = await entries(page);
+    await page.getByRole("button", { name: "Word by word" }).click();
+    await expectParams(page, { view: "words" });
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expectParams(page, { ayah: "255", view: null });
+    await page.getByRole("button", { name: "Word by word", exact: true }).click();
+    await expectParams(page, { view: "words" });
+    await page.getByRole("button", { name: "Reading text", exact: true }).click();
+    await expectParams(page, { view: null });
+    expect(await entries(page)).toBe(before + 4);
+
+    for (const shown of ["ayah-words", "surah-text", "ayah-words", "surah-text"]) {
+      await page.goBack();
+      await expect(page.getByTestId(shown)).toBeVisible();
+      await expectParams(page, { ayah: "255", view: shown === "ayah-words" ? "words" : null });
+    }
+    await page.goForward();
+    await expect(page.getByTestId("ayah-words")).toBeVisible();
+    await expect(stops(page)).toHaveCount(5);
+    // A walk along the trail is the same walk.
+    await stops(page).first().click();
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expectParams(page, { view: null });
+    await expect(stops(page).and(page.locator('[aria-current="step"]'))).toHaveAttribute("data-testid", "thread-stop-0");
+  });
+
+  test("Back from a picked word returns to the text, and Forward shows the ayah's words without it", async ({ page }) => {
+    await openReader(page, "/en?viz=dependency-tree&surah=2&ayah=255");
+    await page.waitForTimeout(600);
+    const before = await entries(page);
+    const point = await wordPoint(page, 255, 3);
+    await page.mouse.click(point.x, point.y);
+    await expectParams(page, { view: "words" });
+    // Picking a word in the reader chooses no root, so it is no entry of its own, as before.
+    await words(page).nth(6).click();
+    await expect(pressed(page)).toHaveCount(1);
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(600);
+    expect(await entries(page)).toBe(before + 1);
+
+    await page.goBack();
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expect(page.locator('[data-ayah="255"]')).toBeInViewport();
+    await expectParams(page, { ayah: "255", view: null });
+    await page.goForward();
+    await expect(words(page)).toHaveCount(50);
+    await expect(pressed(page)).toHaveCount(0);
+    await expectParams(page, { ayah: "255", view: "words" });
+    // Escape still lets go of one thing per press: here, the words.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+  });
+
+  test("turning a tablet upright shows the text without adding an entry, and Back still works", async ({ page }) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await openReader(page, "/en?viz=dependency-tree&surah=112&ayah=2");
+    await page.waitForTimeout(600);
+    await page.locator('[data-ayah-end="3"]').click();
+    await expectParams(page, { ayah: "3", view: "words" });
+    const before = await entries(page);
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expectParams(page, { ayah: "3", view: null });
+    await page.waitForTimeout(500);
+    expect(await entries(page)).toBe(before);
+  });
+
+  test("a quick press and Back, before the address was written, goes where Back went and stays", async ({ page }) => {
+    await skipWelcome(page);
+    await blockPaidSearch(page);
+    await page.goto("/en?viz=radial-sura&surah=112&ayah=2");
+    await page.waitForTimeout(1500);
+    await page.getByTestId("thread-step-ayahRead").click();
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expectParams(page, { viz: "dependency-tree", ayah: "2", view: null });
+    const before = await entries(page);
+
+    // Press and Back within the 300 ms the address waits: there is no entry for the words yet.
+    await page.locator('[data-ayah-end="3"]').click();
+    await expect(page.getByTestId("ayah-words")).toBeVisible();
+    await page.goBack();
+    await expectParams(page, { viz: "radial-sura", ayah: "2", view: null });
+    await expect(page.locator("canvas.radial-sura-map")).toBeVisible();
+    await page.waitForTimeout(800);
+    await expectParams(page, { viz: "radial-sura", view: null });
+    expect(await entries(page)).toBe(before);
+
+    // Nothing is stuck: Forward is the text, and the words open and close as before.
+    await page.goForward();
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expectParams(page, { viz: "dependency-tree", view: null });
+    await page.locator('[data-ayah-end="3"]').click();
+    await expectParams(page, { ayah: "3", view: "words" });
+    await page.goBack();
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expectParams(page, { viz: "dependency-tree", ayah: "3", view: null });
+    await page.goBack();
+    await expect(page.locator("canvas.radial-sura-map")).toBeVisible();
+  });
+
+  test("the address says which: a link to the words opens them, older links open as they did", async ({ page }) => {
+    await openReader(page, "/en?viz=dependency-tree&surah=2&ayah=255");
+    await page.waitForTimeout(800);
+    await expectParams(page, { ayah: "255", view: null });
+
+    // A shared link to an ayah's words.
+    await page.goto("/ar?viz=dependency-tree&surah=2&ayah=255&view=words");
+    await expect(words(page)).toHaveCount(50);
+    await expect(pressed(page)).toHaveCount(0);
+    await page.waitForTimeout(800);
+    await expectParams(page, { ayah: "255", view: "words" });
+    await expect(shell(page)).toHaveAttribute("data-drawer", "closed");
+
+    // A link that names a word opens the words with it picked, and now says so.
+    await page.goto("/en?viz=dependency-tree&token=2:255:3");
+    await expect(pressed(page)).toHaveCount(1);
+    await page.waitForTimeout(800);
+    await expectParams(page, { token: "2:255:3", view: "words" });
+
+    // A value it does not know is not one.
+    await page.goto("/en?viz=dependency-tree&surah=2&ayah=255&view=tree");
+    await expect(page.getByTestId("surah-text")).toBeVisible();
+    await expect(page.locator('[data-ayah="255"]')).toBeInViewport();
+    await page.waitForTimeout(800);
+    await expectParams(page, { ayah: "255", view: null });
+
+    // It belongs to the reader alone.
+    await page.goto("/en?viz=radial-sura&surah=112&view=words");
+    await expect(page.locator("canvas.radial-sura-map")).toBeVisible();
+    await page.waitForTimeout(1200);
+    await expectParams(page, { viz: "radial-sura", view: null });
+
+    // An embed starts on the words and writes nothing.
+    await page.goto("/embed/dependency-tree?surah=112");
+    await expect(page.getByTestId("ayah-words")).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(new URL(page.url()).search).toBe("?surah=112");
   });
 
   test("the keyboard walks the ayahs, opens their words and picks one", async ({ page }) => {

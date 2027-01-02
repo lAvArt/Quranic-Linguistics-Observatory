@@ -49,7 +49,7 @@ const FAR_LIMIT = 2600;
 /** How far the kept picture is stretched or shrunk within one gesture before it is drawn again. */
 const FAR_STRETCH = 2.4;
 
-export function drawFar(kept: FarPicture | null, ratio: number, camera: Camera, scene: RingScene, state: RingState, moving: boolean): FarPicture | null {
+export function drawFar(kept: FarPicture | null, ratio: number, camera: Camera, scene: RingScene, state: RingState, moving: boolean, strokes = false): FarPicture | null {
   const same = !!kept && kept.scene === scene && sameState(kept.state, state);
   // A little soft while the hand moves, and sharp again as soon as it rests: all
   // the strokes and the web, drawn anew at every step of a zoom, cannot keep up.
@@ -57,7 +57,9 @@ export function drawFar(kept: FarPicture | null, ratio: number, camera: Camera, 
     const scale = camera.k / kept.camera.k;
     if (scale > 1 / FAR_STRETCH && scale < FAR_STRETCH) return kept;
   }
-  if (camera.k >= STROKE_UNTIL) return null;
+  // A zoom on its way to reading size keeps its strokes until there: writing
+  // every word at each step between the two sizes took a tenth of a second a frame.
+  if (camera.k >= (strokes ? TEXT_FROM : STROKE_UNTIL)) return null;
   const half = (scene.ring.outer + 1) * camera.k + 4;
   const side = Math.ceil(half * 2 * ratio);
   if (side > FAR_LIMIT) return null;
@@ -67,7 +69,7 @@ export function drawFar(kept: FarPicture | null, ratio: number, camera: Camera, 
   canvas.height = side;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  drawWords(ctx, half * 2, half * 2, ratio, { ...camera, x: half, y: half }, scene, state);
+  drawWords(ctx, half * 2, half * 2, ratio, { ...camera, x: half, y: half }, scene, state, true, strokes ? 0 : undefined);
   return { canvas, camera, half, scene, state };
 }
 
@@ -148,7 +150,9 @@ function paintWord(ctx: CanvasRenderingContext2D, word: RingWord, k: number, rea
  * gesture runs each line is painted once, level, and that image is turned.
  */
 export interface LineImages {
-  images: Map<number, HTMLCanvasElement>;
+  /** Each line's image and the size it was written at. */
+  images: Map<number, { canvas: HTMLCanvasElement; k: number }>;
+  /** The size new images are written at. */
   k: number;
   scene: RingScene;
   state: RingState;
@@ -156,19 +160,22 @@ export interface LineImages {
 const LINE_ABOVE = 1.35;
 const LINE_BELOW = 1.05;
 const LINE_SIDE = 0.4;
+/** Ms a frame may spend writing again lines it already has at another size; the rest wait a frame, stretched. */
+const LINE_TIME = 6;
 
 /** How much of the text shows, 0 to 1, at size `k` of a flight whose reading end is `landing`. */
 function landed(k: number, landing: number): number {
   return clamp((k / landing - LANDING_FROM) / 0.12, 0, 1);
 }
 /** The share of its reading size at which a flight's text begins to show. */
-const LANDING_FROM = 0.8;
+export const LANDING_FROM = 0.8;
 
 function drawMovingLines(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, camera: Camera, lines: LineImages, alpha = 1) {
   const { scene, state } = lines;
   ctx.globalAlpha = alpha;
   const { ring } = scene;
-  const scale = camera.k / lines.k;
+  const began = performance.now();
+  let late = false;
   for (const ayah of ring.ayahs) {
     if (!sliceVisible(ayah, ring, camera, width, height)) continue;
     const left = isLeft(ayah, camera.turn);
@@ -182,9 +189,9 @@ function drawMovingLines(ctx: CanvasRenderingContext2D, width: number, height: n
       const ys = [camera.y + Math.sin(angle) * near, camera.y + Math.sin(angle) * far];
       const pad = 2 * camera.k;
       if (Math.max(...xs) < -pad || Math.min(...xs) > width + pad || Math.max(...ys) < -pad || Math.min(...ys) > height + pad) continue;
-      let image = lines.images.get(index);
-      if (!image) {
-        image = document.createElement("canvas");
+      let kept = lines.images.get(index);
+      if (!kept || (kept.k !== lines.k && !late)) {
+        const image = kept?.canvas ?? document.createElement("canvas");
         image.width = Math.ceil((line.length + 2 * LINE_SIDE) * lines.k * ratio);
         image.height = Math.ceil((LINE_ABOVE + LINE_BELOW) * lines.k * ratio);
         const pen = image.getContext("2d");
@@ -197,14 +204,17 @@ function drawMovingLines(ctx: CanvasRenderingContext2D, width: number, height: n
           pen.setTransform(ratio, 0, 0, ratio, middle * lines.k * ratio, LINE_ABOVE * lines.k * ratio);
           paintWord(pen, word, lines.k, 1, lookOf(word, isActive, scene, state), scene);
         }
-        lines.images.set(index, image);
+        lines.images.set(index, (kept = { canvas: image, k: lines.k }));
+        late = performance.now() - began > LINE_TIME;
       }
+      const image = kept.canvas;
+      const scale = camera.k / kept.k;
       const w = (image.width / ratio) * scale;
       const h = (image.height / ratio) * scale;
       const c = Math.cos(left ? angle + Math.PI : angle) * ratio;
       const s = Math.sin(left ? angle + Math.PI : angle) * ratio;
       ctx.setTransform(c, s, -s, c, ((xs[0] + xs[1]) / 2) * ratio, ((ys[0] + ys[1]) / 2) * ratio);
-      ctx.drawImage(image, -w / 2, -LINE_ABOVE * lines.k * scale, w, h);
+      ctx.drawImage(image, -w / 2, -LINE_ABOVE * kept.k * scale, w, h);
     }
   }
   ctx.globalAlpha = 1;
@@ -213,14 +223,12 @@ function drawMovingLines(ctx: CanvasRenderingContext2D, width: number, height: n
 
 export function keepLines(kept: LineImages | null, camera: Camera, scene: RingScene, state: RingState, moving: boolean, landing?: number | null): LineImages | null {
   if (!moving || camera.k < TEXT_FROM) return null;
-  if (landing) {
-    // One set of images, at the size the flight ends or began at.
-    if (landed(camera.k, landing) === 0) return null;
-    if (kept && kept.scene === scene && sameState(kept.state, state) && kept.k === landing) return kept;
-    return { images: new Map(), k: landing, scene, state };
-  }
-  if (kept && kept.scene === scene && sameState(kept.state, state) && camera.k / kept.k > 0.8 && camera.k / kept.k < 1.25) return kept;
-  return { images: new Map(), k: camera.k, scene, state };
+  // One set of images at the size a flight ends or began at; otherwise new ones at each scale band.
+  if (landing && landed(camera.k, landing) === 0) return null;
+  if (!kept || kept.scene !== scene || !sameState(kept.state, state)) return { images: new Map(), k: landing || camera.k, scene, state };
+  const k = landing || (camera.k / kept.k > 0.8 && camera.k / kept.k < 1.25 ? kept.k : camera.k);
+  // The images of the last band stay, stretched, until their turn comes to be written again.
+  return k === kept.k ? kept : { ...kept, k };
 }
 
 function drawWords(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, camera: Camera, scene: RingScene, state: RingState, withWords = true, written?: number) {

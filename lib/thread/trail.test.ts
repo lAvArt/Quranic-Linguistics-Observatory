@@ -51,7 +51,36 @@ describe("trail", () => {
   });
 
   it("reads what a stop is about", () => {
-    expect(stopOf(D)).toEqual({ mode: "collocation-network", surahId: 2, ayah: null, root: "رحم" });
+    expect(stopOf(D)).toEqual({ mode: "collocation-network", surahId: 2, ayah: null, root: "رحم", words: false });
     expect(stopOf(C).ayah).toBe(255);
+  });
+
+  describe("the reader's text and an ayah's words", () => {
+    const text = "viz=dependency-tree&surah=2&ayah=3";
+    const words = "viz=dependency-tree&surah=2&ayah=5&view=words";
+
+    it("are two stops, told apart by what the address says", () => {
+      expect(stopOf(words).words).toBe(true);
+      expect(stopOf(text).words).toBe(false);
+      expect(stopOf(`${text}&view=anything`).words).toBe(false);
+    });
+
+    it("Back from the words lands on the text, and Forward on the words again", () => {
+      const back = arrived(walk(B, text, words), text);
+      expect(back.index).toBe(1);
+      expect(arrived(back, words).index).toBe(2);
+    });
+
+    it("finds the right one of the two when the ayah has moved on since", () => {
+      // text, its words, the text again (Escape), then another view.
+      const trail = walk(text, words, "viz=dependency-tree&surah=2&ayah=5", B);
+      // The words were stepped to ayah 9 before leaving: the entry was rewritten in place.
+      const stepped = { ...replaced({ ...trail, index: 1 }, words.replace("ayah=5", "ayah=9")), index: 3 };
+      // Back twice in one go (history.go(-2)) from the last stop.
+      expect(arrived(stepped, "viz=dependency-tree&surah=2&ayah=9&view=words").index).toBe(1);
+      // The text's address with an ayah the trail has not seen is still a text stop, the nearer one.
+      expect(arrived(stepped, "viz=dependency-tree&surah=2&ayah=7").index).toBe(2);
+      expect(arrived({ ...stepped, index: 1 }, "viz=dependency-tree&surah=2&ayah=7").index).toBe(0);
+    });
   });
 });

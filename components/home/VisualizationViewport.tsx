@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { VizErrorBoundary } from "@/components/ErrorBoundary";
+import type { ReaderView } from "@/components/reader/ReaderBar";
 import VizDataTable from "@/components/viz/VizDataTable";
 import type { ConcordanceSelection } from "@/lib/corpus/concordanceClient";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
@@ -72,6 +73,9 @@ interface VisualizationViewportProps {
   onExploreRoots?: () => void;
   /** The reader asked for the numbers instead of the picture. */
   wantsTable: boolean;
+  /** The reader on a wide screen: the surah's text or an ayah's words. */
+  readerView: ReaderView;
+  setReaderView: (view: ReaderView) => void;
 }
 
 export default function VisualizationViewport({
@@ -97,6 +101,8 @@ export default function VisualizationViewport({
   handleSurahSelect,
   onExploreRoots,
   wantsTable,
+  readerView,
+  setReaderView,
 }: VisualizationViewportProps) {
   const t = useTranslations("VizTable");
   const tm = useTranslations("VizCatalog");
@@ -181,6 +187,8 @@ export default function VisualizationViewport({
             // A whole ayah stands for no particular word: none is pressed.
             focusedTokenId={parseAyahFocusId(focusedTokenId) ? null : focusedToken?.id ?? null}
             opensAsText
+            wideView={readerView}
+            onWideView={setReaderView}
             highlightRoot={selectedRoot}
             theme={theme}
             lexicalColorMode={lexicalColorMode}

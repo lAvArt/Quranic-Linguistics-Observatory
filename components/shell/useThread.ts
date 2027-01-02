@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { READER_MODE } from "@/lib/config/siteNav";
 import { vizCatalogEntry } from "@/lib/config/vizCatalog";
 import { surahDisplayName } from "@/lib/data/surahData";
 import { renderableVizMode } from "@/lib/hooks/useVizModeState";
@@ -38,6 +39,7 @@ type Pressed = "focus" | "root" | "surah";
 export function useThread({ vizMode, selectedSurahId, selectedRoot, focusedToken, focusedTokenId, focusedAyah, allTokens, takeStep, viewport }: ThreadInput) {
   const t = useTranslations("Thread");
   const tCatalog = useTranslations("VizCatalog");
+  const tReader = useTranslations("Visualizations.AyahDependency.Reader");
   const locale = useLocale();
 
   /* ── The thing: whatever was pressed last ── */
@@ -186,7 +188,8 @@ export function useThread({ vizMode, selectedSurahId, selectedRoot, focusedToken
         const mode = renderableVizMode(stop.mode);
         const entry = mode ? vizCatalogEntry(mode) : undefined;
         if (!mode || !entry) return { label: t("stopUnknown") };
-        const view = tCatalog(`${mode}.name` as "radial-sura.name");
+        // The reader has two faces, each a stop of its own: they are named as its own switch names them.
+        const view = mode === READER_MODE ? tReader(stop.words ? "showWords" : "showText") : tCatalog(`${mode}.name` as "radial-sura.name");
         const place =
           entry.group === "surah" && stop.surahId
             ? entry.needs === "ayah" && stop.ayah
@@ -197,7 +200,7 @@ export function useThread({ vizMode, selectedSurahId, selectedRoot, focusedToken
         const about = [place, stop.root].filter(Boolean).join(" · ") || null;
         return { label: about ? t("stop", { view, about }) : view };
       }),
-    [trail.stops, locale, t, tCatalog],
+    [trail.stops, locale, t, tCatalog, tReader],
   );
 
   const invite = t(`invite.${vizMode}` as "invite.radial-sura");

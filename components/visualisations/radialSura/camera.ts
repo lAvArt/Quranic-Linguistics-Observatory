@@ -108,3 +108,22 @@ export function mix(a: Camera, b: Camera, t: number): Camera {
   const s = Math.abs(b.k - a.k) < 1e-6 ? t : (k - a.k) / (b.k - a.k);
   return { k, x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s, turn: a.turn + (b.turn - a.turn) * t };
 }
+
+/** A wheel step smaller than this (the log of its factor) is applied as it comes: a
+ *  trackpad sends many. A notch is 100 px, or as little as 33 on a screen scaled up threefold. */
+export const WHEEL_DIRECT = 0.055;
+/** The pull of a wheel notch towards its target, per ms: it arrives in about 150 ms. */
+const WHEEL_PULL = 1 / 26;
+
+/**
+ * A wheel notch on its way: `left` is what remains of it (the log of the zoom
+ * factor), `speed` how fast it is being applied, per ms. It starts and ends
+ * gently, further notches only add to `left`, and it never passes its target.
+ */
+export function easeWheel(left: number, speed: number, ms: number): { left: number; speed: number } {
+  const fade = Math.exp(-WHEEL_PULL * ms);
+  const drift = left * WHEEL_PULL - speed;
+  const next = { left: (left + drift * ms) * fade, speed: (speed + drift * WHEEL_PULL * ms) * fade };
+  // Less than half a percent to go, and slower than that per frame: it has arrived.
+  return Math.abs(next.left) < 0.004 && Math.abs(next.speed) < 0.0003 ? { left: 0, speed: 0 } : next;
+}
