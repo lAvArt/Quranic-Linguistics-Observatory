@@ -31,6 +31,8 @@ if [[ -n ${names[0]:-} ]]; then
   if [[ ${names[0]} == base ]]; then names=("${names[@]:1}"); fi
   for ((i = 0; i < ${#names[@]}; i += 8)); do real "${names[@]:i:8}"; done
 fi
+# And once more at half the size, for small screens.
+if [[ ! -f $out/real/small-land.webp || $out/real/base-land.webp -nt $out/real/small-land.webp ]]; then "$python" -I "$here/real_small.py" "$(dirname "$out")"; fi
 # Where the water lies about each city, read from the finished map.
 "$python" -I "$here/town_shores.py"
 # Named .bin at the end so that proxy.ts lets it through.

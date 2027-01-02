@@ -5,6 +5,11 @@ import type { Journey, World } from "@/lib/rijal/journey";
 import { lettering } from "./lettering";
 import type { JourneyScene, Placed, SceneEvents } from "./scene";
 
+/** What a browser tells of the device and the line. Not all of them do. */
+type Device = Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+/** The real earth is for everyone but those who save data, and phones with little memory. Whoever proves too slow for it gets the painted sheet: `keepPace` in scene.ts. */
+const carries = (small: boolean) => { const { connection, deviceMemory = 4, hardwareConcurrency = 4 } = navigator as Device; return !connection?.saveData && !(small && (deviceMemory < 3 || hardwareConcurrency < 4)); };
+
 const LOW = "(max-height: 520px) and (min-width: 560px)";
 
 /** The real earth was too much for this device once: from then on the land is the painted sheet. */
@@ -23,6 +28,16 @@ function drawLead(svg: SVGSVGElement | null, spot: Placed | undefined) {
   path.setAttribute("d", `M${from.x} ${from.y}L${spot.left.toFixed(1)} ${(spot.top + 6).toFixed(1)}`);
   dot.setAttribute("cx", spot.left.toFixed(1));
   dot.setAttribute("cy", spot.top.toFixed(1));
+}
+
+/** How much of the foot of a narrow page is paper, whatever is under it. The dial is round: at its sides the land is seen further down than in the middle. */
+function covered(sheet: HTMLElement, first: boolean) {
+  const spare = 12;
+  // The round opening ends at 38% of the height: `.jr-gate`.
+  if (first) return window.innerHeight * 0.62 - spare;
+  if (sheet.querySelector<HTMLElement>("[data-raised]")?.offsetHeight) return 0;
+  const round = (sheet.querySelector<HTMLElement>(".tl-face")?.offsetWidth ?? 0) / 2, half = sheet.offsetWidth / 2;
+  return sheet.offsetHeight - (round ? round - Math.sqrt(Math.max(0, round ** 2 - half ** 2)) : 0) - spare;
 }
 
 /** The 3D library and the land load after the words, and the page works without them. */
@@ -52,7 +67,7 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
     const at = canvas.current;
     import("./scene").then(async ({ JourneyScene, loadAssets }) => {
       const style = getComputedStyle(document.documentElement), font = `${style.getPropertyValue(lang === "ar" ? "--font-arabic" : "--font-display")}, serif`;
-      const [assets] = await Promise.all([loadAssets(small, !small && !paper && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData), document.fonts.load(`700 80px ${font}`, lang === "ar" ? "بحر" : "Sea").catch(() => [])]);
+      const [assets] = await Promise.all([loadAssets(small, !paper && carries(small)), document.fonts.load(`700 80px ${font}`, lang === "ar" ? "بحر" : "Sea").catch(() => [])]);
       if (gone) return;
       scene.current = new JourneyScene(at, assets, data.journey, data.world, {
         frame: (placed: Placed[]) => {
@@ -88,11 +103,11 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
     const raised = Math.min(node.querySelector<HTMLElement>("[data-raised]")?.offsetHeight ?? 0, window.innerHeight * 0.5);
     // A low screen: the words take one half, from top to bottom.
     if (!wide && window.matchMedia(LOW).matches) scene.current?.setInset(0, node.offsetWidth);
-    else if (first) scene.current?.setInset(wide ? 0 : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? 440 : 0);
+    else if (first) scene.current?.setInset(wide ? 0 : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? 440 : 0, wide ? 0 : covered(node, true));
     else {
       // The leaf at the side, and the dial or the disc below: the land is seen in what they leave.
       const leaf = node.querySelector<HTMLElement>(".jr-body, .dv")?.offsetWidth ?? 0;
-      scene.current?.setInset(wide ? raised || (node.querySelector<HTMLElement>(".tl")?.offsetHeight ?? 0) : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide && leaf < window.innerWidth / 2 ? leaf : 0);
+      scene.current?.setInset(wide ? raised || (node.querySelector<HTMLElement>(".tl")?.offsetHeight ?? 0) : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide && leaf < window.innerWidth / 2 ? leaf : 0, wide ? 0 : covered(node, false));
     }
   }, [sheet, first]);
   useEffect(() => {
