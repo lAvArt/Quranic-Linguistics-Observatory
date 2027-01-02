@@ -30,6 +30,14 @@ function drawLead(svg: SVGSVGElement | null, spot: Placed | undefined) {
   dot.setAttribute("cy", spot.top.toFixed(1));
 }
 
+/** How far a name must slide to stand clear of the buttons on the map. `null`: its place is behind them, and it has to wait. */
+function clear(node: HTMLElement, spot: Placed, zoom: DOMRect | undefined) {
+  const half = node.offsetWidth / 2, gap = 6;
+  if (!zoom?.width || spot.top < zoom.top || spot.top - node.offsetHeight > zoom.bottom || spot.left + half + gap < zoom.left || spot.left - half - gap > zoom.right) return 0;
+  const slide = zoom.left + zoom.width / 2 > window.innerWidth / 2 ? zoom.left - gap - half - spot.left : zoom.right + gap + half - spot.left;
+  return Math.abs(slide) > half ? null : slide;
+}
+
 /** How much of the foot of a narrow page is paper, whatever is under it. The dial is round: at its sides the land is seen further down than in the middle. */
 function covered(sheet: HTMLElement, first: boolean) {
   const spare = 12;
@@ -73,10 +81,15 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
         frame: (placed: Placed[]) => {
           const shown = new Map(placed.map((p) => [p.key, p]));
           drawLead(lead.current, shown.get("@"));
-          for (const node of (names.current?.children ?? []) as HTMLCollectionOf<HTMLElement>) {
-            const spot = shown.get(node.dataset.key!);
-            node.style.visibility = spot ? "visible" : "hidden";
-            if (spot) node.style.transform = `translate(${spot.left.toFixed(1)}px, ${spot.top.toFixed(1)}px) translate(-50%, -100%)`;
+          const zoom = document.querySelector(".jr-zoom")?.getBoundingClientRect();
+          // All are measured before any is moved, or the page would be laid out again for each.
+          const all = ([...(names.current?.children ?? [])] as HTMLElement[]).map((node) => { const spot = shown.get(node.dataset.key!); return { node, spot, slide: spot ? clear(node, spot, zoom) : null }; });
+          for (const { node, spot, slide } of all) {
+            node.style.visibility = slide !== null ? "visible" : "hidden";
+            if (!spot || slide === null) continue;
+            // The pin stays on the town when its name steps aside.
+            node.style.setProperty("--aside", `${(-slide).toFixed(1)}px`);
+            node.style.transform = `translate(${(spot.left + slide).toFixed(1)}px, ${spot.top.toFixed(1)}px) translate(-50%, -100%)`;
           }
         },
         year: (year) => heard.current.year(year),
@@ -99,6 +112,14 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
     const node = sheet.current;
     if (!node) return;
     const wide = window.matchMedia("(min-width: 900px) and (min-height: 521px)").matches;
+    // The bar grows with what is written in it. Where the land has the page to itself at the top there is none.
+    const page = node.closest<HTMLElement>(".jr");
+    // Opened for the rest of his life it lies over the land, and nothing makes way for it.
+    if (!page?.querySelector(".jr-who-open")) {
+      const head = wide || first || window.matchMedia(LOW).matches ? 0 : page?.querySelector<HTMLElement>(".jr-top")?.offsetHeight ?? 0;
+      page?.style.setProperty("--head", `${head}px`);
+      scene.current?.setHead(head);
+    }
     // A disc that rises as high as what lies on it. Where the words are one leaf it has no height of its own.
     const raised = Math.min(node.querySelector<HTMLElement>("[data-raised]")?.offsetHeight ?? 0, window.innerHeight * 0.5);
     // A low screen: the words take one half, from top to bottom.
@@ -114,6 +135,8 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
     if (!sheet.current || drawn !== "yes") return;
     const observer = new ResizeObserver(fit);
     observer.observe(sheet.current);
+    const bar = sheet.current.closest(".jr")?.querySelector(".jr-top");
+    if (bar) observer.observe(bar);
     window.addEventListener("resize", fit);
     return () => { observer.disconnect(); window.removeEventListener("resize", fit); };
   }, [drawn, sheet, fit]);
