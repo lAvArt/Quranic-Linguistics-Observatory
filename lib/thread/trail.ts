@@ -20,6 +20,8 @@ export interface Stop {
   surahId: number | null;
   ayah: number | null;
   root: string | null;
+  /** The reader's stop shows one ayah's words, not the surah's text. */
+  words: boolean;
 }
 
 /** Stops kept; older ones fall off the start, where Back still reaches them. */
@@ -46,7 +48,7 @@ export function replaced(trail: Trail, query: string): Trail {
 
 const place = (query: string) => {
   const params = new URLSearchParams(query);
-  return `${params.get("viz")}|${params.get("surah")}|${params.get("root")}`;
+  return `${params.get("viz")}|${params.get("surah")}|${params.get("root")}|${params.get("view")}`;
 };
 
 /**
@@ -70,5 +72,5 @@ export function stopOf(query: string): Stop {
     const value = Number(params.get(key));
     return params.get(key) && Number.isInteger(value) && value > 0 ? value : null;
   };
-  return { mode: params.get("viz"), surahId: number("surah"), ayah: number("ayah"), root: params.get("root") };
+  return { mode: params.get("viz"), surahId: number("surah"), ayah: number("ayah"), root: params.get("root"), words: params.get("view") === "words" };
 }

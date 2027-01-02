@@ -116,4 +116,52 @@ describe("planUrlSync", () => {
     const off = planUrlSync(linked, { ...at, ayah: 256, focusedTokenId: "2:256:0" }, false);
     expect(params(off?.query).token).toBeUndefined();
   });
+
+  describe("the reader's text and an ayah's words", () => {
+    const text: UrlSelection = { ...at, vizMode: "dependency-tree", ayah: 3, focusedTokenId: "2:3:0" };
+    const textUrl = "?viz=dependency-tree&surah=2&ayah=3";
+    const wordsUrl = "?viz=dependency-tree&surah=2&ayah=5&view=words";
+
+    it("adds a history entry from the text to an ayah's words, and says so in the address", () => {
+      const plan = planUrlSync(textUrl, { ...text, ayah: 5, focusedTokenId: "2:5:0", readerWords: true }, false);
+      expect(plan?.method).toBe("push");
+      expect(params(plan?.query)).toEqual({ viz: "dependency-tree", surah: "2", ayah: "5", view: "words" });
+    });
+
+    it("adds one from the words back to the text", () => {
+      const plan = planUrlSync(wordsUrl, { ...text, ayah: 5, focusedTokenId: "2:5:0" }, false);
+      expect(plan?.method).toBe("push");
+      expect(params(plan?.query)).toEqual({ viz: "dependency-tree", surah: "2", ayah: "5" });
+    });
+
+    it("edits the entry in place from ayah to ayah inside the words", () => {
+      const plan = planUrlSync(wordsUrl, { ...text, ayah: 6, focusedTokenId: "2:6:0", readerWords: true }, false);
+      expect(plan?.method).toBe("replace");
+      expect(params(plan?.query).view).toBe("words");
+    });
+
+    it("writes nothing when the address already says which", () => {
+      expect(planUrlSync(wordsUrl, { ...text, ayah: 5, focusedTokenId: "2:5:0", readerWords: true }, false)).toBeNull();
+      expect(planUrlSync(textUrl, text, false)).toBeNull();
+    });
+
+    it("keeps the words of a link it opened with, without a new entry", () => {
+      const plan = planUrlSync("?viz=dependency-tree&token=2:255:3", { ...text, ayah: 255, focusedTokenId: "2:255:3", readerWords: true }, true);
+      expect(plan?.method).toBe("replace");
+      expect(params(plan?.query)).toMatchObject({ token: "2:255:3", view: "words" });
+    });
+
+    it("adds no entry when a tablet is turned upright and the words give way to the text", () => {
+      const plan = planUrlSync(wordsUrl, { ...text, ayah: 5, focusedTokenId: "2:5:0", isPhone: true }, false);
+      expect(plan?.method).toBe("replace");
+      expect(params(plan?.query).view).toBeUndefined();
+      // Another surah is still a step.
+      expect(planUrlSync(wordsUrl, { ...text, surahId: 3, isPhone: true }, false)?.method).toBe("push");
+    });
+
+    it("drops the word from any other view, and a value it does not know", () => {
+      expect(params(planUrlSync(wordsUrl, { ...at, readerWords: true }, false)?.query).view).toBeUndefined();
+      expect(params(planUrlSync(`${textUrl}&view=tree`, text, false)?.query).view).toBeUndefined();
+    });
+  });
 });

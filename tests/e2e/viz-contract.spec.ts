@@ -128,14 +128,20 @@ test("hovering and stepping through ayahs leave the history alone", async ({ pag
   await page.getByTestId("inspector-surahs-toggle").click();
   const ayahs = page.locator(".mi-root button").filter({ hasText: /^\d+/ });
   const seen = new Set<string | null>([param(page, "ayah")]);
+  const entries: number[] = [];
   for (const at of [0, 1, 2]) {
     await ayahs.nth(at).click();
     await page.waitForTimeout(600);
     seen.add(param(page, "ayah"));
+    entries.push(await page.evaluate(() => history.length));
   }
   expect(seen.size).toBeGreaterThan(1);
   expect(param(page, "surah")).toBe("2");
-  expect(await page.evaluate(() => history.length)).toBe(before);
+  // Opening the surah's list adds nothing. The first ayah pressed leaves the running
+  // text for a word among its ayah's words: one entry, so that Back returns to the
+  // text. From ayah to ayah adds none.
+  expect(entries).toEqual([before, before + 1, before + 1]);
+  expect(param(page, "view")).toBe("words");
 });
 
 test("Escape lets go of the ayah, then the root, then nothing", async ({ page }) => {

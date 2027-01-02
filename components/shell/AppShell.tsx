@@ -206,6 +206,16 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     // Only honour ?viz= when it names a real, renderable mode — an unknown
     // value must not steer navigation.
     const viz = renderableVizMode(vizParam);
+    // The reader shows an ayah's words only where the address says so (or names a word).
+    const isReader = (viz ?? c.vizMode) === READER_MODE;
+    const showsWords = isReader && sp.get("view") === "words";
+    // Back from an ayah's words to the text: the text stands at that ayah,
+    // wherever it stood when the words were opened.
+    const ayahOfWords =
+      !isArrival && isReader && !showsWords && !token && c.readerShowsWords && c.focusedAyah && c.focusedAyah.sura === validSurahId(surah)
+        ? c.focusedAyah.ayah
+        : undefined;
+    c.followReaderLink(showsWords ? "words" : "text", validSurahId(surah), isReader);
     navigateToResult({
       id: "deeplink",
       kind: "ayah",
@@ -215,7 +225,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         visualizationMode: viz ?? undefined,
         selection: {
           surahId: validSurahId(surah),
-          ayah: ayah && /^[1-9]\d*$/.test(ayah) ? Number(ayah) : undefined,
+          ayah: ayahOfWords ?? (ayah && /^[1-9]\d*$/.test(ayah) ? Number(ayah) : undefined),
           root: root || undefined,
           lemma: lemma || undefined,
           tokenId: validSurahId(focusIdAyah(token)?.sura) ? token! : undefined,
@@ -425,6 +435,8 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
           handleSurahSelect={c.handleSurahSelect}
           onExploreRoots={() => c.handleVizModeChange("root-network")}
           wantsTable={wantsTable && !(c.isMobileViewport && c.vizMode === READER_MODE)}
+          readerView={c.readerView}
+          setReaderView={c.setReaderView}
         />
       </main>
 

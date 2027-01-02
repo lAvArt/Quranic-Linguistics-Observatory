@@ -34,6 +34,9 @@ interface AyahDependencyGraphProps {
   focusedTokenId?: string | null;
   /** A wide screen starts on the running text, and a press on an ayah opens its words. */
   opensAsText?: boolean;
+  /** Text or words on a wide screen, when the app keeps it (for the address and Back); an embed keeps its own. */
+  wideView?: ReaderView;
+  onWideView?: (view: ReaderView) => void;
   highlightRoot?: string | null;
   onTokenHover: (tokenId: string | null) => void;
   onTokenFocus: (tokenId: string) => void;
@@ -76,6 +79,8 @@ export default function AyahDependencyGraph({
   selectedAyah,
   focusedTokenId = null,
   opensAsText = false,
+  wideView: givenView,
+  onWideView,
   highlightRoot = null,
   onTokenHover,
   onTokenFocus,
@@ -92,14 +97,16 @@ export default function AyahDependencyGraph({
   const portalTarget = usePortalTarget("viz-sidebar-portal");
   const area = useVisibleArea(wrapperRef);
   const { isMobileViewport: isPhone, isRightSidebarOpen, setRightSidebarOpen } = useVizControl();
-  const [wideView, setWideView] = useState<ReaderView>(opensAsText && !focusedTokenId ? "text" : "words");
+  const [ownView, setOwnView] = useState<ReaderView>(opensAsText && !focusedTokenId ? "text" : "words");
+  const wideView = givenView ?? ownView;
+  const setWideView = onWideView ?? setOwnView;
   // A word picked elsewhere (search, the details panel, a link naming it) is
   // shown among its words; another surah opens as its text.
   const [seen, setSeen] = useState({ surah: selectedSurahId, word: focusedTokenId });
   if (seen.surah !== selectedSurahId || seen.word !== focusedTokenId) {
     setSeen({ surah: selectedSurahId, word: focusedTokenId });
-    if (focusedTokenId && focusedTokenId !== seen.word) setWideView("words");
-    else if (opensAsText && seen.surah !== selectedSurahId) setWideView("text");
+    if (focusedTokenId && focusedTokenId !== seen.word) setOwnView("words");
+    else if (opensAsText && seen.surah !== selectedSurahId) setOwnView("text");
   }
   const view = isPhone ? "text" : wideView;
   const [isPicking, setIsPicking] = useState(false);
@@ -172,7 +179,7 @@ export default function AyahDependencyGraph({
       setWideView("words");
       goToAyah(next);
     },
-    [goToAyah]
+    [goToAyah, setWideView]
   );
 
   const changeView = (next: ReaderView) => {
@@ -209,7 +216,7 @@ export default function AyahDependencyGraph({
       window.removeEventListener("keydown", look, true);
       document.removeEventListener("keydown", back);
     };
-  }, [closesOnEscape]);
+  }, [closesOnEscape, setWideView]);
 
   const pickPlace = ({ surah, ayah: picked }: { surah: number; ayah: number | null }) => {
     setIsPicking(false);
