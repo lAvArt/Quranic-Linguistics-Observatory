@@ -156,11 +156,22 @@ The words of the surah written around a circle, drawn on one canvas. Three modul
   `hitRing` turns a pointer position back into an ayah and a word.
 - `camera.ts` holds scale, centre and turn. Zooming keeps what is under the
   pointer in place and does not turn the ring; choosing an ayah brings its lines level at
-  the free edge; dragging at reading size turns it like a dial.
+  the free edge; dragging at reading size turns it like a dial. A wheel notch is not one
+  jump of a fifth in size: `easeWheel` takes it to its target in about 150 ms, a few percent
+  a frame, starting and ending gently, and further notches only add to what is left, so a
+  burst is one movement. Each frame is one `zoomAt` from where the notch began (`glide` in
+  `RadialSuraMap.tsx`), so the end is the same as before and the point under the mouse
+  holds throughout. A trackpad's small steps (under `WHEEL_DIRECT`, and in pixels: only a wheel counts in lines), a ctrl-wheel pinch, a
+  two-finger pinch and reduced motion are applied as they come. A press, a key, a button or
+  a flight stops a notch at once (`halt`).
 - `draw.ts` draws a word as a stroke below `STROKE_UNTIL` px/em and as text above
   `TEXT_FROM`. Slices off screen are skipped. While a gesture runs, the whole-surah
   picture (`FarPicture`) and the lines of text (`LineImages`) are moved as images, then
-  redrawn sharp 90 ms after the hand rests.
+  redrawn sharp 90 ms after the hand rests. When the scale leaves a band the lines are
+  written again at the new size, but only for `LINE_TIME` ms a frame: the rest stay a frame
+  or two longer, stretched. A wheel or pinch zoom below `TEXT_FROM` shows strokes (the kept
+  picture, or the visible ones), and the text comes in just above it as at the end of a
+  flight; between `STROKE_UNTIL` and `TEXT_FROM` every word used to be written at each step.
 
 The web inside shows at most `WEB_CAP` arcs, the rarest repeated roots first: the
 commonest join each ayah to the next, which left a long surah with a fringe and an empty
@@ -190,8 +201,12 @@ are drawn as strokes and the text images are made once, near the reading end
 - **Reader on a desk** (`dependency-tree`, wider than 980px) opens as the phone's does: the
   surah as running text at the linked ayah, nothing picked, the drawer closed. Pressing an
   ayah shows its words (the word-by-word picture); pressing a word selects it and opens
-  the details. Escape lets go of the word, then returns to the text. Browser Back does not
-  step from the words back to the text (no history entry for it).
+  the details. Escape lets go of the word, then returns to the text. Text and words are two
+  history entries: Back steps from the words to the text, which then stands at the ayah
+  whose words were open, and Forward returns. The address says which (`view=words`, written
+  only for the reader's words on a wide screen), so a reload or a shared link keeps the
+  words. The controller holds it (`readerView`, `readerShowsWords`); an embed keeps its own
+  and writes nothing; a phone always shows the text and never has the parameter.
 - **Study** for a guest starts with one word to learn and a short quiz on it; statistics
   show only once there are some; sign-in, export and import sit under one closed section.
 - **Frequency** starts with the list of commonest words; bands, charts and names are under
@@ -283,7 +298,8 @@ One way through the views instead of a menu of pages.
   surah, its roots, its first ayah. `takeStep` in `useHomePageController` sets the selection
   and the view in one transition; nothing else changes the view.
 - **The trail** (`lib/thread/trail.ts`) is one stop per pushed history entry (view, surah or
-  root changed: `planUrlSync`), kept as query strings, at most 12. Walking to a stop is
+  root changed, or the reader's text and an ayah's words: `planUrlSync`), kept as query
+  strings, at most 12. The reader's two stops are named as its own switch names them. Walking to a stop is
   `history.go(n)`, so Back and Forward move along the same trail and each stop returns with
   its own selection. A step from the middle drops what lay ahead. It is not kept over a reload.
 - **The line** is always there, one height, so a press never moves the picture: at rest one
@@ -387,8 +403,9 @@ One way through the views instead of a menu of pages.
 - **Changing the view changes nothing else.** Surah, ayah, root and lemma all carry over;
   a view that has no use for one leaves it in the chips. There is no "context adjusted"
   notice and nothing to restore.
-- **The URL and history.** The URL mirrors `{viz, surah, ayah, root, lemma}`. `planUrlSync`
-  (`useHomePageController.ts`, unit-tested) decides how: a changed viz, surah or root adds a
+- **The URL and history.** The URL mirrors `{viz, surah, ayah, root, lemma}`, and `view=words`
+  for the reader showing an ayah's words. `planUrlSync`
+  (`useHomePageController.ts`, unit-tested) decides how: a changed viz, surah, root or `view` adds a
   history entry, an ayah or lemma edits the current one, hover writes nothing, and the first
   write after arriving only completes the address. `token` is kept from a link until the
   reader leaves that word. Next echoes each write back through `useSearchParams`, sometimes late;

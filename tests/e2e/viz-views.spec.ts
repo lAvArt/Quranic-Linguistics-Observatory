@@ -359,6 +359,20 @@ test.describe("table view", () => {
 
 test("zooming the surah ring keeps the ayah that is under the mouse", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 860 });
+  // Each drawing of the whole-surah picture: where its centre is and how large it is, in CSS px.
+  await page.addInitScript(() => {
+    const drawn: { x: number; y: number; size: number }[] = [];
+    (window as unknown as { __ring: typeof drawn }).__ring = drawn;
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+      if (this.canvas.isConnected && args.length === 5 && args[3] === args[4]) {
+        const ratio = this.canvas.width / this.canvas.clientWidth;
+        const at = this.getTransform();
+        drawn.push({ x: at.e / ratio, y: at.f / ratio, size: args[3] as number });
+      }
+      return (draw as (...a: unknown[]) => void).apply(this, args);
+    } as typeof draw;
+  });
   await page.goto("/en?viz=radial-sura&surah=2");
   const box = (await page.locator(".viz-canvas-stage canvas, canvas").first().boundingBox())!;
   const title = page.locator(".viz-tooltip-title");
@@ -376,6 +390,46 @@ test("zooming the surah ring keeps the ayah that is under the mouse", async ({ p
   await page.mouse.move((x -= 30), y);
   await page.waitForTimeout(400);
   const ayah = await title.innerText();
+
+  // One notch of the wheel is one movement, drawn in small steps, about the mouse.
+  const drawings = () => page.evaluate(() => (window as unknown as { __ring: { x: number; y: number; size: number }[] }).__ring.splice(0));
+  let rest = { x: 0, y: 0, size: 0 };
+  for (const [delta, grows] of [[-100, Math.exp(0.18)], [100, Math.exp(-0.18)]] as const) {
+    await page.waitForTimeout(300);
+    rest = (await drawings()).pop() ?? rest;
+    expect(rest.size).toBeGreaterThan(0);
+    await page.mouse.wheel(0, delta);
+    await page.waitForTimeout(450);
+    const drawn = await drawings();
+    // The sharp drawing at rest is a new picture, a pixel or two off in size: it is not a step.
+    const steps = drawn.filter((step, i, all) => Math.abs(Math.log(step.size / (all[i - 1] ?? rest).size)) > 0.003);
+    expect(steps.length).toBeGreaterThanOrEqual(5);
+    let last = rest;
+    for (const step of steps) {
+      // A few percent a drawing, always the same way, never the notch's fifth in one go.
+      expect(Math.abs(Math.log(step.size / last.size))).toBeLessThan(0.07);
+      expect(step.size > last.size).toBe(delta < 0);
+      // What was under the mouse is still under it.
+      const scale = step.size / rest.size;
+      expect(Math.abs(step.x + (x - box.x - rest.x) * scale - (x - box.x))).toBeLessThan(1);
+      expect(Math.abs(step.y + (y - box.y - rest.y) * scale - (y - box.y))).toBeLessThan(1);
+      last = step;
+    }
+    // And it is the same notch as ever.
+    expect(drawn[drawn.length - 1].size / rest.size).toBeCloseTo(grows, 2);
+    rest = drawn[drawn.length - 1];
+  }
+  // Firefox counts a notch in lines, and a screen scaled up gives fewer pixels: eased too. A trackpad's small step is not.
+  for (const [deltaY, deltaMode, eased] of [[-3, 1, true], [3, 1, true], [-40, 0, true], [40, 0, true], [-8, 0, false], [8, 0, false]] as const) {
+    await page.locator("canvas.radial-sura-map").dispatchEvent("wheel", { deltaY, deltaMode, clientX: x, clientY: y, bubbles: true, cancelable: true });
+    await page.waitForTimeout(400);
+    const drawn = await drawings();
+    const steps = drawn.filter((step, i, all) => Math.abs(Math.log(step.size / (all[i - 1] ?? rest).size)) > 0.003);
+    rest = drawn.pop() ?? rest;
+    if (eased) expect(steps.length).toBeGreaterThanOrEqual(3);
+    else expect(steps.length).toBe(1);
+  }
+
   for (let i = 0; i < 16; i++) await page.mouse.wheel(0, -100);
   await page.waitForTimeout(300);
   await page.mouse.move(x + 1, y);

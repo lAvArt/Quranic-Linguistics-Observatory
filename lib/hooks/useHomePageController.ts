@@ -35,6 +35,7 @@ import type { VisualizationMode } from "@/lib/schema/visualizationTypes";
 import { SURAH_NAMES } from "@/lib/data/surahData";
 import { ayahFocusId, parseAyahFocusId } from "@/lib/viz/focusId";
 import type { Step } from "@/lib/thread/steps";
+import type { ReaderView } from "@/components/reader/ReaderBar";
 import { READER_MODE } from "@/lib/config/siteNav";
 import type { SearchResultItem } from "@/lib/search/searchTypes";
 
@@ -82,10 +83,14 @@ export interface UrlSelection {
   root: string | null;
   lemma: string | null;
   focusedTokenId: string | null;
+  /** The reader shows one ayah's words, on a wide screen, and not the surah's text. */
+  readerWords?: boolean;
+  /** A phone, or a tablet held upright: always the text, so losing the words is no step of the reader's. */
+  isPhone?: boolean;
 }
 
 /** A change to one of these is a step the reader would expect Back to undo. */
-const HISTORY_PARAMS = ["viz", "surah", "root"] as const;
+const HISTORY_PARAMS = ["viz", "surah", "root", "view"] as const;
 
 /**
  * What the address bar should say for this selection, and whether getting
@@ -111,13 +116,14 @@ export function planUrlSync(
   setOrDelete("ayah", selection.ayah);
   setOrDelete("root", selection.root);
   setOrDelete("lemma", selection.lemma);
+  setOrDelete("view", selection.vizMode === READER_MODE && selection.readerWords ? "words" : null);
   // A link may name a word. It outranks `ayah` on read, so once the reader
   // moves on it has to go or a reload would jump back to that word.
   if (next.get("token") !== selection.focusedTokenId) next.delete("token");
 
   const query = next.toString();
   if (query === current.toString()) return null;
-  const isStep = HISTORY_PARAMS.some((key) => next.get(key) !== current.get(key));
+  const isStep = HISTORY_PARAMS.some((key) => next.get(key) !== current.get(key) && !(key === "view" && selection.isPhone));
   return { query, method: isStep && !isFirstSync ? "push" : "replace" };
 }
 
@@ -209,6 +215,35 @@ export function useHomePageController(
     handleDismissVizSuggestion,
     suggestVisualization,
   } = useVizModeState();
+
+  // ---------------------------------------------------------------------------
+  // The reader on a wide screen: the surah's text, or one ayah's words. Kept
+  // here and not in the reader so that the address can say which, and Back and
+  // Forward can step between the two.
+  // ---------------------------------------------------------------------------
+  const isReading = vizMode === READER_MODE;
+  // A whole ayah stands for no particular word.
+  const readerWord = parseAyahFocusId(focusedTokenId) ? null : (focusedToken?.id ?? null);
+  const [reader, setReader] = useState<{ view: ReaderView; on: boolean; surah: number; word: string | null }>({
+    view: readerWord ? "words" : "text",
+    on: isReading,
+    surah: selectedSurahId,
+    word: readerWord,
+  });
+  if (reader.on !== isReading || reader.surah !== selectedSurahId || reader.word !== readerWord) {
+    // A word picked anywhere is shown among its words; another surah, and the
+    // reader come to from another view, open as text.
+    const fresh = !reader.on || reader.surah !== selectedSurahId;
+    const view = readerWord && (fresh || readerWord !== reader.word) ? "words" : fresh ? "text" : reader.view;
+    setReader({ view, on: isReading, surah: selectedSurahId, word: readerWord });
+  }
+  const setReaderView = useCallback((view: ReaderView) => setReader((now) => ({ ...now, view })), []);
+  /** A link, Back or Forward says what the reader shows: the rules above then have nothing to add. */
+  const followReaderLink = useCallback(
+    (view: ReaderView, surahId: number | undefined, on: boolean) => setReader((now) => ({ ...now, view, surah: surahId ?? now.surah, on })),
+    []
+  );
+  const readerShowsWords = isReading && !isMobileViewport && reader.view === "words";
 
   // ---------------------------------------------------------------------------
   // Domain: Onboarding & mission
@@ -420,6 +455,8 @@ export function useHomePageController(
           root: selectedRoot,
           lemma: selectedLemma,
           focusedTokenId,
+          readerWords: readerShowsWords,
+          isPhone: isMobileViewport,
         },
         isFirstSync
       );
@@ -432,7 +469,7 @@ export function useHomePageController(
     }, 300);
 
     return () => window.clearTimeout(timeoutId);
-  }, [isDeepLinkHydrated, vizMode, selectedSurahId, focusedAyah, focusedTokenId, selectedRoot, selectedLemma, onUrlSynced]);
+  }, [isDeepLinkHydrated, vizMode, selectedSurahId, focusedAyah, focusedTokenId, selectedRoot, selectedLemma, readerShowsWords, isMobileViewport, onUrlSynced]);
 
   // ---------------------------------------------------------------------------
   // Cross-cutting handlers (touch multiple domain hooks)
@@ -798,6 +835,10 @@ export function useHomePageController(
     handleSearchQuerySubmitted,
     handleSearchResultSelected: handleSearchResultSelectedWrapped,
     handleSearchResultNavigate,
+    readerView: reader.view,
+    setReaderView,
+    followReaderLink,
+    readerShowsWords,
     handleFirstTaskFeedback,
     handleDismissFirstTaskFeedback,
     vizSuggestion,
