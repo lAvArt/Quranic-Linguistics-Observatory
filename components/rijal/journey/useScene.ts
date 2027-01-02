@@ -103,7 +103,7 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
     const raised = Math.min(node.querySelector<HTMLElement>("[data-raised]")?.offsetHeight ?? 0, window.innerHeight * 0.5);
     // A low screen: the words take one half, from top to bottom.
     if (!wide && window.matchMedia(LOW).matches) scene.current?.setInset(0, node.offsetWidth);
-    else if (first) scene.current?.setInset(wide ? 0 : Math.min(node.offsetHeight, window.innerHeight * 0.62), wide ? 440 : 0, wide ? 0 : covered(node, true));
+    else if (first) scene.current?.setInset(wide ? 0 : window.innerHeight * 0.62, wide ? 440 : 0, wide ? 0 : covered(node, true));
     else {
       // The leaf at the side, and the dial or the disc below: the land is seen in what they leave.
       const leaf = node.querySelector<HTMLElement>(".jr-body, .dv")?.offsetWidth ?? 0;

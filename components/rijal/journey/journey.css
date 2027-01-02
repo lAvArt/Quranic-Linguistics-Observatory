@@ -134,6 +134,10 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 
 /* On a narrow screen the words stand on the disc itself. Its edge is an edge: nothing fades into the map. */
 .jr-sheet { position: absolute; z-index: 1; inset-inline: 0; inset-block-end: 0; max-block-size: 62dvh; display: flex; flex-direction: column; }
+/* The scale of years hangs under the round opening: the lowest figure stands 62.8vw under its middle, which is 14.8vw under its edge. The words begin below it. */
+.jr-sheet-first { max-block-size: calc(62dvh - 14.8vw - 14px); }
+/* A narrow page that is not tall has no room for the scale, only for the ring. */
+@media (max-width: 899px) and (min-aspect-ratio: 4/5) { .jr-rim-narrow { display: none; } .jr-sheet-first { max-block-size: calc(62dvh + 4vw - 40px); } }
 .jr-sheet:not(.jr-ruled, .jr-sheet-first) { background: var(--paper); border-block-start: 3px double var(--jr-ink); }
 .jr-slip::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); border: 3px double var(--jr-ink); pointer-events: none; }
 .jr-ruled .jr-body { position: relative; background: var(--paper); }
@@ -149,6 +153,7 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 .jr[dir="rtl"] :is(.jr-name, .jr-title) { line-height: 1.05; letter-spacing: 0; }
 .jr-name span { white-space: nowrap; }
 .jr .jr-name-long { font-size: 2rem; }
+@media (max-width: 559px) { .jr .jr-first .jr-name { font-size: 2.25rem; } .jr .jr-first .jr-name-long { font-size: 1.75rem; } .jr .jr-first { gap: 10px; } }
 .jr .jr-sub { font-size: var(--jr-xs); font-weight: 500; color: var(--jr-soft); }
 .jr .jr-quiet { font-size: var(--jr-xs); color: var(--jr-soft); }
 .jr .jr-green { color: var(--jr-teal); }

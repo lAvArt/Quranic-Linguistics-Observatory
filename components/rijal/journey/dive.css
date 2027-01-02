@@ -23,6 +23,13 @@
 .jr .tl-now span.closed { color: var(--jr-soft); }
 .jr .tl .tl-go { position: static; order: 1; margin: 0; padding: 0; background: none; }
 .jr .tl-go .jr-main { min-inline-size: 0; }
+/* At the last stop there are two things to do beside the dive. On a narrow page the second has a line of its own. */
+@media (max-width: 899px), (max-height: 520px) {
+  .jr .tl .tl-go:has(.jr-side) { display: contents; }
+  .jr .tl-go:has(.jr-side) .jr-main { order: 1; }
+  .jr .tl-go .jr-side { order: 3; grid-column: 1 / -1; justify-self: center; min-block-size: 44px; margin-block: -6px -8px; padding: 0 12px; border: 0; font-size: 1.0625rem; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+}
+@media (max-width: 359px) { .jr .tl-plate { padding: 18px 12px 8px; } .jr .tl-go .jr-main { padding: 6px 10px; font-size: 1.0625rem; } .jr .tl-plate .tl-dive { gap: 6px; padding: 0 4px; font-size: 1.0625rem; } }
 .jr .tl-dive { order: 2; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-block-size: 48px; padding: 0 10px; font-family: var(--jr-serif); font-size: 1.1875rem; font-weight: 600; line-height: 1.2; color: var(--jr-ink); }
 .jr[dir="rtl"] .tl-dive { font-size: 1.375rem; }
 .tl-dive svg { flex: none; fill: none; stroke: var(--jr-rust); stroke-width: 1.3; transition: rotate .7s cubic-bezier(.2, .7, .2, 1); }
