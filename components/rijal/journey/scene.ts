@@ -196,8 +196,11 @@ export class JourneyScene {
   private flight: Flight | null = null;
   private drift = true;
   private inset = { bottom: 0, side: 0 };
+  private head = 0;
   /** What the camera has moved over for so far, on its way to `inset`. */
-  private held = { bottom: 0, side: 0 };
+  private held = { bottom: 0, side: 0, head: 0 };
+  /** How far down the middle has gone to come out from behind the bar. */
+  private sunk = 0;
   private easing = 0;
   /** How much of the foot of the picture lies under paper and is not drawn, and since when that is so. */
   private under = { rows: 0, since: 0 };
@@ -324,20 +327,30 @@ export class JourneyScene {
 
   // ---- what the page may ask for
 
+  /** How far down the bar at the top of a narrow page reaches: no name goes under it. */
+  setHead(rows: number) { if (this.head !== rows) { this.head = rows; this.makeWay(); } }
+
   /** `under`: of the height, what nobody can see. */
   setInset(bottom: number, side: number, under = 0) {
     if (this.under.rows !== under) { this.under = { rows: under, since: performance.now() }; this.wake(); }
     if (this.inset.bottom === bottom && this.inset.side === side) return;
     this.inset = { bottom, side };
     this.real?.setInset(bottom, this.options.rtl ? -side : side);
+    this.makeWay();
+    // Before he sets out the whole world should fit beside the panel, whatever its size.
+    if (!this.setOut && !this.flight) this.pose(this.overview());
+  }
+
+  /** The land makes way for what lies over it. */
+  private makeWay() {
+    const { inset: { bottom, side }, head } = this;
     cancelAnimationFrame(this.easing);
-    if (!this.setOut || this.options.still) { this.held = this.inset; this.aside(); } else {
-      // The land makes way for what rises over it.
+    if (!this.setOut || this.options.still) { this.held = { bottom, side, head }; this.aside(); } else {
       const old = { ...this.held }, start = performance.now();
       const step = () => {
         if (this.gone) return;
         const e = ease(Math.min(1, (performance.now() - start) / 700));
-        this.held = { bottom: THREE.MathUtils.lerp(old.bottom, bottom, e), side: THREE.MathUtils.lerp(old.side, side, e) };
+        this.held = { bottom: THREE.MathUtils.lerp(old.bottom, bottom, e), side: THREE.MathUtils.lerp(old.side, side, e), head: THREE.MathUtils.lerp(old.head, head, e) };
         this.aside();
         this.wake();
         if (e < 1) this.easing = requestAnimationFrame(step);
@@ -345,8 +358,6 @@ export class JourneyScene {
       step();
     }
     this.wake();
-    // Before he sets out the whole world should fit beside the panel, whatever its size.
-    if (!this.setOut && !this.flight) this.pose(this.overview());
   }
 
   setLabels(labels: { key: string; place: string; rank: number; far?: boolean; rise?: number; turn?: number }[]) {
@@ -1262,7 +1273,10 @@ export class JourneyScene {
     const { w, h } = this.size;
     if (!w || !h) return;
     // What the panel covers does not count: the middle of the free part is the middle.
-    this.camera.setViewOffset(w, h, (this.options.rtl ? 1 : -1) * (this.held.side / 2), this.held.bottom / 2, w, h);
+    // On a short screen that middle is behind the bar above: the town comes down to where it is seen, with room for a name over it.
+    const { bottom, side, head } = this.held, free = h - bottom;
+    this.sunk = head ? Math.max(0, Math.min(head + 70, (free + head) / 2) - free / 2) : 0;
+    this.camera.setViewOffset(w, h, (this.options.rtl ? 1 : -1) * (side / 2), bottom / 2 - this.sunk, w, h);
     this.camera.updateProjectionMatrix();
   }
 
@@ -1470,7 +1484,7 @@ export class JourneyScene {
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
     const view = this.view(), { w, h } = this.size, side = (this.options.rtl ? -1 : 1) * this.held.side;
-    const middle = { x: 0.5 + side / 2 / w, y: 0.5 + this.held.bottom / 2 / h }, night = this.air.uniforms.uNight.value, open = this.setOut ? 0 : 1;
+    const middle = { x: 0.5 + side / 2 / w, y: 0.5 + (this.held.bottom / 2 - this.sunk) / h }, night = this.air.uniforms.uNight.value, open = this.setOut ? 0 : 1;
     if (this.drawing instanceof Film) this.drawing.show(this.renderer, middle, { night, wet: this.wet.now, open, away, soft: this.fine ? this.picture.height / 900 * 3.4 * (1 - THREE.MathUtils.smoothstep(away, 14, 60)) : 0, ...this.glare() });
     else this.drawing.show(this.renderer, this.size, middle, view, night, this.wet.now, open);
     this.events.frame(this.place());
@@ -1559,12 +1573,12 @@ export class JourneyScene {
       if (at.z > 1 || (this.assets.earth && this.lost(label))) continue;
       const left = (at.x * 0.5 + 0.5) * w;
       let top = (0.5 - at.y * 0.5) * h;
-      if (left < start + 24 || left > start + view.width - 24 || top < 70 || top > view.height - 8) continue;
+      if (left < start + 24 || left > start + view.width - 24 || top < Math.max(70, this.head + 6) || top > view.height - 8) continue;
       if (label.rank > 1 && taken.some((other) => Math.abs(other.left - left) < 84 && Math.abs(other.top - top) < 30)) continue;
       // Pins of people in one town stand clear of each other, and of the bar above.
       if (label.rank === 0) {
+        top = Math.max(top, 132, this.head + 66);
         while (taken.some((other) => Math.abs(other.left - left) < 150 && Math.abs(other.top - top) < 36)) top += 38;
-        top = Math.max(top, 132);
       }
       taken.push({ left, top });
       out.push({ key: label.key, left, top });
@@ -1593,7 +1607,7 @@ export class JourneyScene {
         left = (at.x * 0.5 + 0.5) * w; top = (0.5 - at.y * 0.5) * h;
       }
       const ease = shown.has(id) ? 0.86 : 1;
-      if (left < start + edge || left > start + view.width - edge || top < 150 || top > view.height - 12) continue;
+      if (left < start + edge || left > start + view.width - edge || top < Math.max(150, this.head + 66) || top > view.height - 12) continue;
       if (out.some((other) => Math.abs(other.left - left) < wide * ease && Math.abs(other.top - top) < 46 * ease)) continue;
       out.push({ key: `d:${id}`, left, top });
     }

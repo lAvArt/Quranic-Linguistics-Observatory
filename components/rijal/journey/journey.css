@@ -28,7 +28,7 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 .jr-stage .jr-real { pointer-events: none; }
 .jr-stage .jr-real-on { pointer-events: auto; cursor: grab; }
 .jr-stage .jr-real-on:active { cursor: grabbing; }
-.jr .jr-stand { position: absolute; z-index: 2; inset-inline-end: 66px; inset-block-start: calc(82px + env(safe-area-inset-top)); min-block-size: 46px; padding-inline: 14px 18px; font-size: 1.0625rem; color: var(--jr-ink); animation: jr-in .6s ease; }
+.jr .jr-stand { position: absolute; z-index: 2; inset-inline-end: 66px; inset-block-start: max(calc(82px + env(safe-area-inset-top)), calc(var(--head, 0px) + 10px)); min-block-size: 46px; padding-inline: 14px 18px; font-size: 1.0625rem; color: var(--jr-ink); animation: jr-in .6s ease; }
 .jr-names { position: absolute; inset: 0; pointer-events: none; direction: ltr; }
 /* A name on the land is written on a slip of the same paper. */
 .jr .jr-label { --pin: 7px; position: absolute; inset-block-start: 0; left: 0; visibility: hidden; white-space: nowrap; padding: 1px 8px calc(var(--pin) + 2px); font-family: var(--jr-serif); font-size: var(--jr-s); line-height: 1.3; color: var(--jr-ink); will-change: transform; }
@@ -42,7 +42,7 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 .jr .jr-label.thread { color: var(--jr-teal); font-weight: 600; }
 /* A person's name stands on a pin. */
 .jr .jr-label.person { --pin: 26px; pointer-events: auto; min-block-size: 58px; padding: 3px 11px calc(var(--pin) + 3px); font-size: var(--jr-l); font-weight: 500; }
-.jr .jr-label.person::after { content: ""; position: absolute; left: 50%; inset-block-end: 0; inline-size: 1px; block-size: 26px; background: var(--jr-ink); }
+.jr .jr-label.person::after { content: ""; position: absolute; left: clamp(6px, calc(50% + var(--aside, 0px)), calc(100% - 7px)); inset-block-end: 0; inline-size: 1px; block-size: 26px; background: var(--jr-ink); }
 .jr .jr-label.person.met { color: var(--jr-teal); }
 
 .jr-top { position: absolute; inset-block-start: 0; inset-inline: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(6px + env(safe-area-inset-top)) 10px 6px; pointer-events: none; }
@@ -56,7 +56,7 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 [dir="rtl"] .jr-back svg { transform: scaleX(-1); }
 .jr .jr-lang { font-family: var(--jr-latin), var(--jr-arabic), serif; font-size: 1.125rem; font-weight: 600; line-height: 1; }
 .jr-top:has(.jr-who-open) { z-index: 4; }
-.jr-zoom { position: absolute; z-index: 2; inset-inline-end: 10px; inset-block-start: calc(82px + env(safe-area-inset-top)); display: grid; }
+.jr-zoom { position: absolute; z-index: 2; inset-inline-end: 10px; inset-block-start: max(calc(82px + env(safe-area-inset-top)), calc(var(--head, 0px) + 10px)); display: grid; }
 .jr .jr-zoom .jr-icon + .jr-icon { margin: -1px 0 0; }
 
 /* Before he sets out the world is seen through one round opening in the plaster. Setting out is coming through it. */
@@ -191,7 +191,7 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 .jr .jr-source p { font-size: var(--jr-xs); color: var(--jr-soft); }
 .jr-source p a { text-decoration: underline !important; text-underline-offset: 3px; }
 /* The age he lived in: the realms about him, and what happened in a year. */
-.jr-realms { position: absolute; z-index: 1; inset-inline-start: 16px; inset-block-start: calc(84px + env(safe-area-inset-top)); max-inline-size: min(62vw, 300px); padding: 10px 14px; background: var(--paper); border: 3px double var(--jr-ink); font-size: var(--jr-xs); line-height: 1.5; pointer-events: none; animation: jr-in .5s ease; }
+.jr-realms { position: absolute; z-index: 1; inset-inline-start: 16px; inset-block-start: max(calc(84px + env(safe-area-inset-top)), calc(var(--head, 0px) + 12px)); max-inline-size: min(62vw, 300px); padding: 10px 14px; background: var(--paper); border: 3px double var(--jr-ink); font-size: var(--jr-xs); line-height: 1.5; pointer-events: none; animation: jr-in .5s ease; }
 .jr .jr-realms b { font-family: var(--jr-serif); font-size: var(--jr-l); font-weight: 600; }
 .jr .jr-realms p { margin-block-start: 4px; font-size: var(--jr-xs); color: var(--jr-soft); }
 .jr-realms ul { display: flex; flex-wrap: wrap; gap: 0 12px; }

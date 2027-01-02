@@ -120,7 +120,7 @@
 .jr .jg-back { display: flex; align-items: center; min-block-size: 44px; font-family: inherit; font-size: var(--jr-m); color: var(--jr-rust); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
 
 /* A thing completed. It passes over the land and takes nothing away from the hand. */
-.jg-moment { position: absolute; z-index: 3; inset-inline: 0; inset-block-start: calc(var(--jg-top, 72px) + env(safe-area-inset-top)); display: grid; justify-items: center; padding-inline: 14px 68px; pointer-events: none; }
+.jg-moment { position: absolute; z-index: 3; inset-inline: 0; inset-block-start: max(calc(72px + env(safe-area-inset-top)), calc(var(--head, 0px) + 8px)); display: grid; justify-items: center; padding-inline: 14px 68px; pointer-events: none; }
 .jg-reward { pointer-events: auto; display: flex; align-items: center; gap: 14px; max-inline-size: 520px; padding: 8px 4px; position: relative; isolation: isolate; animation: jg-come .9s cubic-bezier(.2, .7, .2, 1) both; }
 .jg-reward::before { content: ""; position: absolute; z-index: -1; inset: -6px -16px; border: 1px solid transparent; border-image: var(--plate) 16 fill / 14px; }
 .jg-reward .jg-cast { animation: jg-turn 1.2s cubic-bezier(.2, .8, .2, 1) both; }
