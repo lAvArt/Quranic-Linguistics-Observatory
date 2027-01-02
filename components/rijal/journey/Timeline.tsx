@@ -36,8 +36,8 @@ const SILENCE = 10;
 const SAG = 44;
 /** Above the line: the ticks and the decades, and then one or two rows of events. */
 const ABOVE = 34, ROW = 20;
-/** A low telephone on its side has room for one row only; dive.css draws the plate together on the same screens. */
-const LOWEST = "(max-height: 385px) and (min-width: 560px)";
+/** A low telephone on its side has room for one row only, and under a browser's bars for the signs alone; dive.css draws the plate together on the same screens. */
+const LOWEST = "(max-height: 385px) and (min-width: 560px)", BARE = "(max-height: 300px) and (min-width: 560px)";
 const WIDEST = 5, NARROWEST = 0.6;
 const NONE: Mark[] = [];
 
@@ -240,11 +240,11 @@ export default function Timeline({ lang, journey, stop, reached, year, placeName
   }, [choose, last, nearest]);
 
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 900px) and (min-height: 940px)"), low = window.matchMedia(LOWEST), tell = () => setRows(query.matches ? 3 : low.matches ? 1 : 2), wideness = new ResizeObserver(([e]) => setAcross(e.contentRect.width));
+    const query = window.matchMedia("(min-width: 900px) and (min-height: 940px)"), low = window.matchMedia(LOWEST), bare = window.matchMedia(BARE), tell = () => setRows(query.matches ? 3 : bare.matches ? 0 : low.matches ? 1 : 2), wideness = new ResizeObserver(([e]) => setAcross(e.contentRect.width));
     tell();
     if (strip.current) wideness.observe(strip.current);
-    for (const q of [query, low]) q.addEventListener("change", tell);
-    return () => { for (const q of [query, low]) q.removeEventListener("change", tell); wideness.disconnect(); };
+    for (const q of [query, low, bare]) q.addEventListener("change", tell);
+    return () => { for (const q of [query, low, bare]) q.removeEventListener("change", tell); wideness.disconnect(); };
   }, []);
   const widen = useCallback((by: number) => setWide((old) => Math.max(NARROWEST, Math.min(WIDEST, by * old))), []);
   // The present stop stays where it is while the years around it spread or close up.

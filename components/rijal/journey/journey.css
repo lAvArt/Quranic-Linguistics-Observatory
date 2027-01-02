@@ -55,7 +55,9 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 .jr .jr-icon:hover:not(:disabled) { background: var(--jr-ink); color: var(--jr-panel); }
 [dir="rtl"] .jr-back svg { transform: scaleX(-1); }
 .jr .jr-lang { font-family: var(--jr-latin), var(--jr-arabic), serif; font-size: 1.125rem; font-weight: 600; line-height: 1; }
-.jr-top:has(.jr-who-open) { z-index: 4; }
+.jr-top:has(.jr-who-open) { z-index: 4; align-items: flex-start; }
+/* The way back stays where it was when the card beside it opens. */
+.jr-top:has(.jr-who-open) .jr-back { margin-block-start: 2px; }
 .jr-zoom { position: absolute; z-index: 2; inset-inline-end: 10px; inset-block-start: max(calc(82px + env(safe-area-inset-top)), calc(var(--head, 0px) + 10px)); display: grid; }
 .jr .jr-zoom .jr-icon + .jr-icon { margin: -1px 0 0; }
 
@@ -312,5 +314,6 @@ body:has(.jr) :is(.bottom-tab-bar, .site-nav-map, footer) { display: none; }
 }
 @media (max-height: 520px) and (min-width: 560px) and (max-width: 759px) { .jr .jr-who-name { gap: 0; } .jr-who-name > :first-child { display: none; } }
 @media (max-height: 385px) and (min-width: 560px) { .jr-top { padding-block: 4px; } .jr-ruled { padding-block-start: 60px; } }
+@media (max-height: 300px) and (min-width: 560px) { .jr-top { padding-block: 0; } .jr-ruled { padding-block-start: 52px; } }
 @media (max-width: 359px) { .jr-zoom { gap: 4px; } .jr .jr-zoom .jr-icon:nth-child(-n + 2) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .jr-body, .jr-who-more, .jr-passing, .jr-slip[open], .jr-fresh .jr-emblem, .jr-rim-life { animation: none; } .jr-gate { transition: none; } }
