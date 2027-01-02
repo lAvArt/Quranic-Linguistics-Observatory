@@ -7,6 +7,9 @@ import type { JourneyScene, Placed, SceneEvents } from "./scene";
 
 const LOW = "(max-height: 520px) and (min-width: 560px)";
 
+/** The real earth was too much for this device once: from then on the land is the painted sheet. */
+let paper = false;
+
 export type Drawn = "waiting" | "yes" | "no";
 export type Heard = Omit<SceneEvents, "frame" | "tooSlow">;
 
@@ -49,7 +52,7 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
     const at = canvas.current;
     import("./scene").then(async ({ JourneyScene, loadAssets }) => {
       const style = getComputedStyle(document.documentElement), font = `${style.getPropertyValue(lang === "ar" ? "--font-arabic" : "--font-display")}, serif`;
-      const [assets] = await Promise.all([loadAssets(small), document.fonts.load(`700 80px ${font}`, lang === "ar" ? "بحر" : "Sea").catch(() => [])]);
+      const [assets] = await Promise.all([loadAssets(small, !small && !paper && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData), document.fonts.load(`700 80px ${font}`, lang === "ar" ? "بحر" : "Sea").catch(() => [])]);
       if (gone) return;
       scene.current = new JourneyScene(at, assets, data.journey, data.world, {
         frame: (placed: Placed[]) => {
@@ -65,7 +68,9 @@ export function useScene({ data, lang, canvas, names, lead, sheet, first, heard,
         travel: (km) => heard.current.travel(km),
         town: (id) => heard.current.town(id),
         passing: (place) => heard.current.passing?.(place),
+        real: (view) => heard.current.real?.(view),
         restored: () => { setDrawn("waiting"); setBuilds((n) => n + 1); },
+        paper: () => { paper = true; setDrawn("waiting"); setBuilds((n) => n + 1); },
         tooSlow: () => { scene.current?.dispose(); scene.current = null; setDrawn("no"); },
       }, { small, still, rtl: lang === "ar", letters: lettering(data.world, lang), font, years: data.years });
       setDrawn("yes");

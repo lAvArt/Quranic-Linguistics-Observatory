@@ -12,13 +12,14 @@ interface NeighbourPagerProps {
   parentId: Id;
   side: Side;
   scheme?: Id;
-  isAdded: (id: Id) => boolean;
-  onAdd: (item: Neighbour) => void;
+  /** Both left out where there is no map to add to. */
+  isAdded?: (id: Id) => boolean;
+  onAdd?: (item: Neighbour) => void;
   onRecenter: (id: Id) => void;
 }
 
 /** Every teacher or student of one narrator, for when there are more than the map can show. */
-export default function NeighbourPager({ parentId, side, scheme, isAdded, onAdd, onRecenter }: NeighbourPagerProps) {
+export default function NeighbourPager({ parentId, side, scheme, isAdded = () => false, onAdd, onRecenter }: NeighbourPagerProps) {
   const t = useTranslations("Rijal");
   const facts = useCardFacts();
   const [offset, setOffset] = useState(0);
@@ -40,22 +41,24 @@ export default function NeighbourPager({ parentId, side, scheme, isAdded, onAdd,
         {page.items.map((item) => (
           <li key={item.card.id}>
             <div className="rj-item">
-              <button type="button" className="rj-item-name" aria-label={`${item.card.display}${t("listJoin")}${t("list.center")}`} onClick={() => onRecenter(item.card.id)}>
+              <button type="button" className="rj-item-name" aria-label={onAdd ? `${item.card.display}${t("listJoin")}${t("list.center")}` : undefined} onClick={() => onRecenter(item.card.id)}>
                 <span dir="auto">{item.card.display}</span>
               </button>
               <span className="rj-facts">{[...(item.link.books ? [t("details.books", { count: item.link.books })] : []), ...facts(item.card)].join(" · ")}</span>
-              <span className="rj-item-actions">
-                {/* Stays a button once used, or a keyboard user would lose their place in the list. */}
-                <button
-                  type="button"
-                  className="rj-chip"
-                  aria-disabled={isAdded(item.card.id)}
-                  aria-label={`${t(isAdded(item.card.id) ? "pager.added" : "pager.add")}${t("listJoin")}${item.card.display}`}
-                  onClick={() => !isAdded(item.card.id) && onAdd(item)}
-                >
-                  {t(isAdded(item.card.id) ? "pager.added" : "pager.add")}
-                </button>
-              </span>
+              {onAdd && (
+                <span className="rj-item-actions">
+                  {/* Stays a button once used, or a keyboard user would lose their place in the list. */}
+                  <button
+                    type="button"
+                    className="rj-chip"
+                    aria-disabled={isAdded(item.card.id)}
+                    aria-label={`${t(isAdded(item.card.id) ? "pager.added" : "pager.add")}${t("listJoin")}${item.card.display}`}
+                    onClick={() => !isAdded(item.card.id) && onAdd(item)}
+                  >
+                    {t(isAdded(item.card.id) ? "pager.added" : "pager.add")}
+                  </button>
+                </span>
+              )}
             </div>
           </li>
         ))}

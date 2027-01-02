@@ -64,13 +64,6 @@ const VIZ_TARGETS = [
         alt: 'Surah Distribution'
     },
     {
-        id: 'ARC_FLOW',
-        vizMode: 'arc-flow',
-        switcherLabel: 'Arc Flow',
-        filename: 'arc-flow.png',
-        alt: 'Arc Flow Diagram'
-    },
-    {
         id: 'DEPENDENCY_TREE',
         vizMode: 'dependency-tree',
         switcherLabel: 'Dependency',
@@ -129,7 +122,7 @@ async function generateDocumentationScreenshots() {
         // so the docs screenshots show the clean canvas.
         localStorage.setItem('quran-corpus-viz-intro', JSON.stringify({
             'corpus-architecture': true, 'surah-distribution': true, 'radial-sura': true,
-            'root-network': true, 'arc-flow': true, 'dependency-tree': true,
+            'root-network': true, 'dependency-tree': true,
             'sankey-flow': true, 'collocation-network': true, 'knowledge-graph': true,
             'concordance-rings': true,
         }));

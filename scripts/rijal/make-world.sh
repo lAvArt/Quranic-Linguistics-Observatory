@@ -7,7 +7,7 @@ src=$(realpath "$1") work=$(realpath -m "$2") blender=$(realpath "$3") python=$4
 here=$(cd "$(dirname "$0")" && pwd); root=$(realpath "$here/../.."); out=$root/public/rijal/world
 mkdir -p "$work" "$out/near"
 missing=$("$python" -I "$here/relief_prep.py" "$src" "$work" "$out" --missing)
-mapfile -t names < <(printf '%s' "$missing" | sed '$a\')
+mapfile -t names < <(printf '%s' "$missing" | tr -d '\r' | sed '$a\')
 # A few at a time: each town takes about 100 MB on the way. The base comes first, the towns are matched to it.
 make() {
   "$python" -I "$here/relief_prep.py" "$src" "$work" "$out" "$@"
@@ -18,6 +18,19 @@ make() {
 }
 if [[ ${names[0]:-} == base ]]; then make base; names=("${names[@]:1}"); fi
 for ((i = 0; i < ${#names[@]}; i += 8)); do make "${names[@]:i:8}"; done
+# The same land without light or paint in it, for strong devices. The towns take the depth of the sea from the base.
+missing=$("$python" -I "$here/relief_prep.py" "$src" "$work" "$out" --missing-real)
+mapfile -t names < <(printf '%s' "$missing" | tr -d '\r' | sed '$a\')
+real() {
+  "$python" -I "$here/relief_prep.py" "$src" "$work" "$out" "$@"
+  "$python" -I "$here/real_world.py" "$src" "$work" "$out" "$@"
+  for n in "$@"; do rm -f "$work/$n.npz"; done
+}
+if [[ -n ${names[0]:-} ]]; then
+  if [[ ${names[0]} == base || ! -f $work/deep.npy ]]; then real base; fi
+  if [[ ${names[0]} == base ]]; then names=("${names[@]:1}"); fi
+  for ((i = 0; i < ${#names[@]}; i += 8)); do real "${names[@]:i:8}"; done
+fi
 # Where the water lies about each city, read from the finished map.
 "$python" -I "$here/town_shores.py"
 # Named .bin at the end so that proxy.ts lets it through.

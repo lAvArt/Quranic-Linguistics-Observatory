@@ -11,7 +11,6 @@ import type { CorpusToken } from "./types";
 export type VisualizationMode =
   | "radial-sura"      // Radial layout showing sura structure
   | "root-network"     // Force-directed network of root connections
-  | "arc-flow"         // Arc diagram with flowing connections
   | "dependency-tree"  // Traditional dependency graph
   | "sankey-flow"      // Root-to-lemma Sankey diagram
   | "surah-distribution" // Spiral view of all surahs
@@ -112,37 +111,6 @@ export interface NetworkCluster {
   color: string;
   centerX?: number;
   centerY?: number;
-}
-
-// ============================================================================
-// Arc Flow Types
-// ============================================================================
-
-export interface ArcFlowNode {
-  id: string;
-  label: string;
-  position: number;       // Position along the arc (0-1)
-  side: "inner" | "outer";
-  size: number;
-  color: string;
-  barHeight: number;      // For bar chart representation
-}
-
-export interface ArcFlowConnection {
-  id: string;
-  sourceId: string;
-  targetId: string;
-  weight: number;
-  color: string;
-  gradientColors?: [string, string];
-}
-
-export interface ArcFlowData {
-  innerNodes: ArcFlowNode[];
-  outerNodes: ArcFlowNode[];
-  connections: ArcFlowConnection[];
-  title: string;
-  subtitle?: string;
 }
 
 // ============================================================================

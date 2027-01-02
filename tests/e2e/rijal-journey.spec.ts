@@ -129,3 +129,51 @@ test("the page stays out of search engines", async ({ page }) => {
   await page.goto("/en/rijal/journey");
   await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
 });
+
+test("where movement is not wanted the dive keeps the paper town, and nothing of the real one is fetched", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("/rijal/real/")) asked.push(r.url()); });
+  await page.goto("/en/rijal/journey");
+  await setOut(page);
+  await page.getByRole("button", { name: /^Dive in/ }).click();
+  await expect(page.locator(".dv-scrub")).toBeVisible();
+  await page.waitForTimeout(2500);
+  await expect(page.locator(".jr-stand")).toHaveCount(0);
+  expect(asked).toEqual([]);
+});
+
+test.describe("with movement", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+  test("the real town comes, is stood in, and is let go; without a graphics card the paper one stays", async ({ page }) => {
+    const wrong: string[] = [];
+    page.on("pageerror", (e) => wrong.push(String(e)));
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/rijal/real/")) asked.push(r.url()); });
+    await page.goto("/en/rijal/journey");
+    await setOut(page);
+    const dive = page.getByRole("button", { name: /^Dive in/ });
+    await dive.click();
+    await expect(page.locator(".dv-scrub")).toBeVisible();
+    const down = page.getByRole("button", { name: "Down to the ground" });
+    const came = await down.waitFor({ timeout: 25_000 }).then(() => true, () => false);
+    if (came) {
+      await down.click();
+      const up = page.getByRole("button", { name: "Back above the town" });
+      await expect(up).toBeVisible();
+      await up.click();
+      await expect(down).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(dive).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator(".jr-real")).toHaveCount(0, { timeout: 10_000 });
+    // A town that was just left is still there, and nothing is asked for again. What the
+    // ground needs may still be on its way for the first time when one leaves it at once.
+    if (came) {
+      expect(asked.length).toBeGreaterThan(0);
+      await dive.click();
+      await expect(down).toBeVisible({ timeout: 10_000 });
+      expect(asked.filter((url, i) => asked.indexOf(url) !== i)).toEqual([]);
+    }
+    expect(wrong).toEqual([]);
+  });
+});

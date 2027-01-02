@@ -27,13 +27,15 @@ import {
   type ThemePreferenceState,
 } from "@/lib/theme/themePreferences";
 import { useSelectionState } from "@/lib/hooks/useSelectionState";
-import { isRenderableVizMode, useVizModeState } from "@/lib/hooks/useVizModeState";
+import { renderableVizMode, useVizModeState } from "@/lib/hooks/useVizModeState";
 import { useOnboardingState } from "@/lib/hooks/useOnboardingState";
 import { useSearchTracking } from "@/lib/hooks/useSearchTracking";
 import { getMissionByIntent, type MissionIntent } from "@/lib/config/missions";
 import type { VisualizationMode } from "@/lib/schema/visualizationTypes";
 import { SURAH_NAMES } from "@/lib/data/surahData";
 import { ayahFocusId, parseAyahFocusId } from "@/lib/viz/focusId";
+import type { Step } from "@/lib/thread/steps";
+import { READER_MODE } from "@/lib/config/siteNav";
 import type { SearchResultItem } from "@/lib/search/searchTypes";
 
 const STORAGE_KEY = "quran-corpus-viz-state";
@@ -130,7 +132,7 @@ export function useHomePageController(
   // Lets the URL-sync effect below tell AppShell's `lastAppliedParamsRef`
   // "this is a URL *I* just wrote" — see the effect for why that's required
   // to avoid a feedback loop, not just a nicety.
-  onUrlSynced?: (search: string) => void,
+  onUrlSynced?: (search: string, method: "push" | "replace") => void,
   // False when the page was opened by a link to something specific.
   autoOpenOnboarding: boolean = true
 ) {
@@ -258,7 +260,8 @@ export function useHomePageController(
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const saved = JSON.parse(stored);
-        if (isRenderableVizMode(saved.vizMode)) setVizMode(saved.vizMode);
+        const savedMode = renderableVizMode(saved.vizMode);
+        if (savedMode) setVizMode(savedMode);
         if (saved.experienceLevel === "beginner" || saved.experienceLevel === "advanced") {
           setExperienceLevel(saved.experienceLevel);
         }
@@ -423,7 +426,7 @@ export function useHomePageController(
       if (!plan) return;
 
       const nextUrl = `${window.location.pathname}?${plan.query}${window.location.hash}`;
-      onUrlSynced?.(plan.query);
+      onUrlSynced?.(plan.query, plan.method);
       if (plan.method === "push") window.history.pushState(null, "", nextUrl);
       else window.history.replaceState(null, "", nextUrl);
     }, 300);
@@ -516,6 +519,38 @@ export function useHomePageController(
   );
 
   handleVizModeChangeRef.current = handleVizModeChange;
+
+  /**
+   * A step of the thread: the next view, opened on the thing the reader
+   * pressed. What the step does not name stays as it is, so the thing is
+   * carried and nothing else is lost.
+   */
+  const takeStep = useCallback(
+    (step: Step) => {
+      const { surahId, ayah, root } = step.selection;
+      if (step.mode !== vizMode) trackVizChanged(vizMode, step.mode, experienceLevel);
+      // The next view may be thousands of marks: the press answers at once.
+      startTransition(() => {
+        const surah = surahId ?? selectedSurahId;
+        if (surahId) setSelectedSurahId(surahId);
+        if (root && root !== selectedRoot) {
+          setSelectedRoot(root);
+          setSearchLockedRoot(root);
+          setSelectedLemma(null);
+        }
+        if (ayah) {
+          // A pressed word stays the word; otherwise the ayah as a whole.
+          if (!(focusedAyah && focusedAyah.sura === surah && focusedAyah.ayah === ayah)) setFocusedTokenId(ayahFocusId(surah, ayah));
+        } else if (focusedAyah && focusedAyah.sura !== surah) {
+          setFocusedTokenId(null);
+        }
+        setHoverTokenId(null);
+        setVizSuggestion(null);
+        setVizMode(step.mode);
+      });
+    },
+    [vizMode, experienceLevel, selectedSurahId, selectedRoot, focusedAyah, setSelectedSurahId, setSelectedRoot, setSearchLockedRoot, setSelectedLemma, setFocusedTokenId, setHoverTokenId, setVizSuggestion, setVizMode]
+  );
 
   const handleAcceptVizSuggestion = useCallback(() => {
     if (vizSuggestion) {
@@ -667,12 +702,15 @@ export function useHomePageController(
       const hasSelection = Boolean(sel.root || sel.lemma || sel.tokenId || sel.ayah);
       // Calm entry (home → graph first contact) leaves the panels to AppShell.
       // `keepPanels` is for Back and Forward, which restore a selection too.
-      if (!keepPanels && !isMobileViewport && hasSelection && !result.actionTarget.calmEntry) {
+      // The reader opens no panel by itself, unless a word itself was named.
+      const readsText = (visualizationMode ?? vizMode) === READER_MODE && !sel.tokenId;
+      if (!keepPanels && !isMobileViewport && hasSelection && !readsText && !result.actionTarget.calmEntry) {
         setIsSidebarOpen(true);
       }
       if (firstRunState === "mission-active") handleMissionTaskComplete("search");
     },
     [
+      vizMode,
       selectedSurahId,
       setVizMode,
       setSelectedSurahId,
@@ -719,6 +757,7 @@ export function useHomePageController(
     selectedRoot,
     selectedLemma,
     focusedToken,
+    focusedTokenId,
     selectedAyahInSurah,
     focusedAyah,
     selectedRootValue,
@@ -750,6 +789,7 @@ export function useHomePageController(
     handleTokenSelect,
     handleGraphFocus,
     handleVizModeChange,
+    takeStep,
     handleSurahSelect,
     handleRootSelect,
     handleSearchRootSelect,

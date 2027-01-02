@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   // The two corpus lookups read this file from disk (lib/corpus/corpusServer.ts).
   outputFileTracingIncludes: {
     "/api/corpus/*": ["./public/data/corpus.*.json"],
+    // The invented test journeys (lib/rijal/access.ts). Without these a preview has the page but none of its data.
+    "/api/rijal/journey/*": ["./tests/fixtures/rijal/journeys/*.json"],
+    "/*/rijal/journey": ["./tests/fixtures/rijal/journeys/*.json"],
   },
   // Narrator data and book text without a settled licence sit here on some machines. A build must never carry it.
   outputFileTracingExcludes: {
@@ -41,6 +44,17 @@ const nextConfig: NextConfig = {
         // permanent: browsers never forget a permanent redirect.
         source: "/:locale(ar|en)/viz/dependency-tree",
         destination: "/:locale?viz=dependency-tree&surah=1&ayah=1",
+        permanent: false,
+      },
+      {
+        // Root arcs was retired; the surah's roots took its place.
+        source: "/:locale(ar|en)/viz/arc-flow",
+        destination: "/:locale?viz=root-network&surah=2",
+        permanent: false,
+      },
+      {
+        source: "/embed/arc-flow",
+        destination: "/embed/root-network",
         permanent: false,
       },
     ];

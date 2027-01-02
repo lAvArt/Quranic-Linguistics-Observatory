@@ -86,15 +86,15 @@ export function drawScale(ctx: CanvasRenderingContext2D, f: Frame, ink: Ink, mar
   ctx.restore();
 }
 
-/** Where meetings fall, 0–100 through a surah, as bars inside the scale. */
-export function drawHistogram(ctx: CanvasRenderingContext2D, f: Frame, counts: number[], ink: Ink, alpha: number) {
+/** Where meetings fall, 0–100 through a surah, as bars in the meetings' colour. */
+export function drawHistogram(ctx: CanvasRenderingContext2D, f: Frame, counts: number[], colour: string, alpha: number) {
   if (alpha <= 0.01) return;
   const peak = Math.max(1, ...counts);
   const n = counts.length;
   const w = (SWEEP / n) * 0.6;
   ctx.save();
-  ctx.globalAlpha = alpha * 0.55;
-  ctx.fillStyle = ink.muted;
+  ctx.globalAlpha = alpha * 0.5;
+  ctx.fillStyle = colour;
   counts.forEach((c, i) => {
     if (!c) return;
     const a = angleAt((i + 0.5) / n);
@@ -121,7 +121,8 @@ export function drawThreads(
   if (alpha <= 0.01 || !threads.length) return;
   ctx.save();
   ctx.strokeStyle = ink.ink;
-  ctx.globalAlpha = 0.14 * alpha;
+  // A few threads can be followed; hundreds are a texture and must stay behind.
+  ctx.globalAlpha = Math.max(0.05, Math.min(0.26, 22 / threads.length)) * alpha;
   ctx.lineWidth = 0.8;
   ctx.beginPath();
   for (const th of threads) {
@@ -221,7 +222,8 @@ export function drawOverlaid(
       r += c * unit;
     });
     if (b.meetings) {
-      ctx.fillStyle = ink.meeting;
+      // A single root meets no other: its ayahs keep its own colour.
+      ctx.fillStyle = b.perRoot.length === 1 ? ink.roots[0] : ink.meeting;
       sector(ctx, f, r, r + b.meetings * unit, a - w / 2, a + w / 2);
       ctx.fill();
     }

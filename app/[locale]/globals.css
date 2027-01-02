@@ -60,7 +60,6 @@ label {
      --footer-height, which is the tab bar there and the footer on a desktop. */
   --bottom-bar-h: 0px;
   --footer-height: 42px;
-  --graph-toolbar-clearance: 82px;
   --sidebar-slide-out: 120%;
   --user-font-scale: 1;
 
@@ -140,36 +139,34 @@ body {
   backdrop-filter: none;
 }
 
-/* What the side panels take from the canvas, measured from each edge of the
-   window: the dock (8px inset, 68px rail, 256px panel, borders), the drawer
-   (380px and its 1rem inset), each with its 28px pull tab on the canvas side.
-   The bottom toolbar centres itself between the two. AppShell sets the
-   attributes. */
+/* What the chrome takes from the canvas on a desktop, measured from each edge
+   of the window. At the start: the rail (8px inset, 68px, borders), and beside
+   it the view's options while they are open. At the end: the drawer and its
+   1rem inset, or only its 28px pull tab. The title row centres itself on what
+   is left between the two. AppShell sets the attributes. */
 .immersive-dashboard {
-  --shell-dock-edge: calc(84px + 28px);
+  --shell-rail-edge: 92px;
+  --shell-options-w: 264px;
+  --shell-drawer-w: clamp(320px, 28vw, 380px);
+  --shell-dock-edge: var(--shell-rail-edge);
   --shell-drawer-edge: 28px;
+  /* Where the zoom sits: the corner the drawer leaves. */
+  --shell-drawer-inset: 16px;
+  --shell-free-width: calc(100vw - var(--shell-dock-edge) - var(--shell-drawer-edge) - 24px);
+  --shell-middle: calc(50% + (var(--shell-dock-edge) - var(--shell-drawer-edge)) / 2);
+}
+
+[dir="rtl"] .immersive-dashboard {
+  --shell-middle: calc(50% + (var(--shell-drawer-edge) - var(--shell-dock-edge)) / 2);
 }
 
 .immersive-dashboard[data-dock="open"] {
-  --shell-dock-edge: calc(334px + 28px);
+  --shell-dock-edge: calc(var(--shell-rail-edge) + var(--shell-options-w) + 8px);
 }
 
 .immersive-dashboard[data-drawer="open"] {
-  --shell-drawer-edge: calc(1rem + min(380px, 92vw) + 28px);
-}
-
-/* On a small laptop the open drawer reaches past the middle of the window, so
-   what is centred there (status bar, intro chip, suggestion) covered its tabs.
-   Those centre on the free strip instead. */
-@media (min-width: 981px) and (max-width: 1339px) {
-  .immersive-dashboard[data-drawer="open"] {
-    --shell-free-width: calc(100vw - var(--shell-dock-edge) - var(--shell-drawer-edge) - 24px);
-    --shell-middle: calc(50% + (var(--shell-dock-edge) - var(--shell-drawer-edge)) / 2);
-  }
-
-  [dir="rtl"] .immersive-dashboard[data-drawer="open"] {
-    --shell-middle: calc(50% + (var(--shell-drawer-edge) - var(--shell-dock-edge)) / 2);
-  }
+  --shell-drawer-edge: calc(1rem + var(--shell-drawer-w) + 28px);
+  --shell-drawer-inset: calc(1rem + var(--shell-drawer-w) + 12px);
 }
 
 /* --- High contrast mode --- */
@@ -1783,39 +1780,48 @@ body {
   animation: sm-fade-in 180ms ease-out;
 }
 
+.sm-centre {
+  --sm-eyebrow: max(20px, calc(9px * var(--sm-u, 1)));
+  --sm-title: max(54px, calc(18px * var(--sm-u, 1)));
+  --sm-arabic: max(44px, calc(16px * var(--sm-u, 1)));
+  --sm-root: max(118px, calc(34px * var(--sm-u, 1)));
+  --sm-sub: max(22px, calc(10px * var(--sm-u, 1)));
+  --sm-hint: max(17px, calc(9px * var(--sm-u, 1)));
+}
+
 .sm-centre-eyebrow {
   fill: var(--ink-muted);
-  font-size: max(20px, calc(9px * var(--sm-u, 1)));
+  font-size: var(--sm-eyebrow);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .sm-centre-title {
   fill: var(--ink);
-  font-size: max(54px, calc(18px * var(--sm-u, 1)));
+  font-size: var(--sm-title);
   font-weight: 600;
 }
 
 .sm-centre-arabic {
   fill: var(--accent);
-  font-size: max(44px, calc(16px * var(--sm-u, 1)));
+  font-size: var(--sm-arabic);
   font-family: var(--font-arabic, "Amiri"), serif;
 }
 
 .sm-centre-root {
   fill: var(--ink);
-  font-size: max(118px, calc(34px * var(--sm-u, 1)));
+  font-size: var(--sm-root);
   font-family: var(--font-arabic, "Amiri"), serif;
 }
 
 .sm-centre-sub {
   fill: var(--ink-secondary, var(--ink));
-  font-size: max(22px, calc(10px * var(--sm-u, 1)));
+  font-size: var(--sm-sub);
 }
 
 .sm-centre-hint {
   fill: var(--ink-muted);
-  font-size: max(17px, calc(9px * var(--sm-u, 1)));
+  font-size: var(--sm-hint);
   letter-spacing: 0.04em;
 }
 
@@ -2056,8 +2062,10 @@ body {
 /* Knowledge Graph – View Switch Toggle */
 .kg-view-switch {
   position: fixed;
-  bottom: 5.5rem;
-  left: 50%;
+  /* Under the title row, over the middle of the free part of the view: the
+     bottom edge belongs to the legend and the zoom. */
+  top: calc(var(--header-clearance, 64px) + 104px);
+  left: var(--shell-middle, 50%);
   transform: translateX(-50%);
   z-index: 30;
   display: flex;
@@ -2273,10 +2281,6 @@ body {
     font-size: 0.88rem;
   }
 
-  .kg-view-switch {
-    bottom: 7.5rem;
-  }
-
   .kg-empty-card {
     max-width: calc(100vw - 3rem);
     padding: 22px 18px;
@@ -2355,10 +2359,6 @@ body {
     width: auto;
     max-width: none;
   }
-
-  .viz-left-stack.collapsed {
-    transform: translateX(calc(-1 * var(--sidebar-slide-out)));
-  }
 }
 
 /* Ensure legend items are visible */
@@ -2396,6 +2396,22 @@ body {
 .dep-svg,
 .sankey {
   touch-action: none;
+}
+
+/* Labels that grow with the camera: their shaped outlines are scaled, where the
+   browser would otherwise shape every one again at each step of a zoom. Not for a
+   view that holds its labels at one size on screen: there it is the slower way. */
+.root-field text,
+.companions text {
+  text-rendering: geometricPrecision;
+}
+
+/* Set by useZoom while the scale is changing: the marks sliding past the pointer
+   are not being pointed at. Only where a hover redraws the picture; elsewhere
+   restyling every mark costs more than it saves. */
+.root-field[data-zooming] > g,
+.companions[data-zooming] > g {
+  pointer-events: none;
 }
 
 /* ============================================================================
@@ -2506,14 +2522,19 @@ body {
 
 .viz-left-stack > .viz-zoom-panel {
   order: 2;
-  margin-top: auto !important;
-  /* Zoom = controls, not a card: strip the card chrome, keep the buttons. */
-  background: transparent !important;
-  border: none !important;
-  border-top: 1px solid var(--line) !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-  padding: 10px 2px 2px !important;
+}
+
+@media (max-width: 980px) {
+  .viz-left-stack > .viz-zoom-panel {
+    margin-top: auto !important;
+    /* Zoom = controls, not a card: strip the card chrome, keep the buttons. */
+    background: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--line) !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 10px 2px 2px !important;
+  }
 }
 
 .viz-sidebar-content {
@@ -2530,19 +2551,21 @@ body {
   pointer-events: auto;
 }
 
-/* Reset specific panels to flow naturally in stack */
+/* In the phone's sheet the cards and the legend flow one under the other. A
+   desktop places them itself (styles/chrome.css). */
 .viz-left-panel,
 .viz-legend {
-  position: static !important;
-  /* Override any inline or specific fixed positioning */
-  width: 100% !important;
-  /* Override inline `margin-top:auto` on the legend so it flows right after the
-     panels above it instead of being pinned to the bottom (a source of the
-     legend visibly jumping as selection panels appear/disappear). */
-  margin-top: 0 !important;
   pointer-events: auto;
   flex-shrink: 0;
-  /* Prevent squashing */
+}
+
+@media (max-width: 980px) {
+  .viz-left-panel,
+  .viz-legend {
+    position: static !important;
+    width: 100% !important;
+    margin-top: 0 !important;
+  }
 }
 
 .selection-grid {
@@ -2699,6 +2722,19 @@ body {
   flex-shrink: 0;
 }
 
+/* The one line above a drawing that says what it shows, or what the pointer is on. */
+.viz-caption {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink);
+  pointer-events: none;
+}
+
 /* Encoding notes ("Size = ayahs", "Height = words") — plain muted caption
    text, not a category swatch row: a fake --line-colored dot next to them
    reads as a disabled/greyed-out category, when they're really just
@@ -2758,17 +2794,6 @@ body {
   }
 }
 
-.viz-left-stack {
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
-}
-
-.viz-left-stack.collapsed {
-  /* Slide toward the panel's own edge — the inverse of the right drawer's
-     direction-aware slide, so it mirrors correctly in RTL. */
-  transform: translateX(calc(-1 * var(--sidebar-slide-out)));
-  opacity: 0;
-  pointer-events: none;
-}
 
 /* ============================================================================
    Dependency Graph Sidebar Styles (global because sidebar uses createPortal)
@@ -3243,7 +3268,7 @@ body {
 }
 
 /* ============================================================================
-   Root Search Input Styles (shared by CorpusArchitecture & ArcFlow)
+   Root Search Input Styles (the structure map)
    ============================================================================ */
 .viz-root-search {
   display: flex;
@@ -3361,7 +3386,7 @@ body {
    ============================================================================ */
 .dep-ayah-strip {
   position: absolute;
-  bottom: calc(var(--footer-height, 42px) + var(--graph-toolbar-clearance, 82px));
+  bottom: calc(var(--footer-height, 42px) + 8px);
   left: 0;
   right: 0;
   z-index: 10;
@@ -4944,11 +4969,6 @@ body {
   }
 }
 
-/* Collocation graph's "Heuristic estimate" badge, under the title row. */
-.collocation-heuristic-badge {
-  top: calc(var(--header-clearance) + 64px);
-}
-
 /* ============================================================================
    Root frequency page (/frequency)
    Server-rendered: the "Top N" filter is CSS-only (hidden radios + :has()) so
@@ -5545,7 +5565,7 @@ body {
 .cr-meta { display: flex; gap: 5px; color: var(--ink-muted); min-inline-size: 0; overflow: hidden; white-space: nowrap; }
 .cr-meta > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .cr-count { color: var(--ink-muted); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
-.cr-meta .cr-count::before { content: "· "; }
+.cr-meta > span + .cr-count::before { content: "· "; }
 .cr-x {
   margin-inline-start: auto;
   flex: 0 0 auto;
@@ -6127,4 +6147,58 @@ select:focus-visible {
 .mhome .page-about p,
 .mhome .site-nav-map-blurb {
   color: rgba(var(--mh-ink-rgb), 0.72);
+}
+
+/* The legend's own name: a small label before its marks. */
+.viz-legend-title {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 980px) {
+  .viz-legend-title {
+    display: block;
+    margin-bottom: 8px;
+  }
+}
+
+/* A phone shows the whole table: tighter cells, and words may break. */
+@media (max-width: 560px) {
+  .fq-card--table { padding: 12px 8px; }
+  .fq-table { font-size: 12px; }
+  .fq-table th { padding-inline: 4px; letter-spacing: 0; }
+  .fq-table td { padding-inline: 4px; }
+  .fq-table th.fq-num,
+  .fq-table td.fq-num { white-space: normal; }
+  .fq-table .fq-tier-name { font-size: 12px; }
+  .fq-gloss { overflow-wrap: anywhere; }
+  .fq-word { display: inline-block; min-inline-size: 2.75rem; line-height: 2; }
+}
+
+/* The most frequent words come first; the numbers about them are folded. */
+.fq-word { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.3em; }
+.fq-word:hover { color: var(--accent); }
+.fq-more { margin-block-end: 28px; }
+.fq-more > summary {
+  min-block-size: 2.75rem;
+  margin-block-end: 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* A phone's title row is taller and its foot is the tab bar: the switch
+   stands above the tabs there. */
+@media (max-width: 980px) {
+  .kg-view-switch {
+    top: auto;
+    bottom: 7.5rem;
+    left: 50%;
+  }
 }

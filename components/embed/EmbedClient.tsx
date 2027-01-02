@@ -28,7 +28,6 @@ function load<T>(loader: Parameters<typeof dynamic<T>>[0]) {
 const RadialSuraMap = load(() => import("@/components/visualisations/RadialSuraMap"));
 const RootNetworkGraph = load(() => import("@/components/visualisations/RootNetworkGraph"));
 const SurahDistributionGraph = load(() => import("@/components/visualisations/SurahDistributionGraph"));
-const ArcFlowDiagram = load(() => import("@/components/visualisations/ArcFlowDiagram"));
 const AyahDependencyGraph = load(() => import("@/components/visualisations/AyahDependencyGraph"));
 const RootFlowSankey = load(() => import("@/components/visualisations/RootFlowSankey"));
 const CorpusArchitectureMap = load(() => import("@/components/visualisations/CorpusArchitectureMap"));
@@ -196,7 +195,6 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
             highlightRoot={selectedRoot}
             selectedSurahId={selectedSurahId}
             theme={theme}
-            showLabels={true}
             lexicalColorMode="frequency"
           />
         );
@@ -208,22 +206,6 @@ export default function EmbedClient({ vizMode, initialRoot, initialSurah, initia
             onTokenFocus={noop}
             onSurahSelect={handleSurahSelect}
             highlightRoot={selectedRoot}
-            theme={theme}
-            lexicalColorMode="frequency"
-          />
-        );
-      case "arc-flow":
-        return (
-          <ArcFlowDiagram
-            tokens={allTokens}
-            groupBy="root"
-            onTokenHover={noop}
-            onTokenFocus={noop}
-            selectedSurahId={selectedSurahId}
-            selectedAyah={null}
-            selectedRoot={selectedRoot}
-            selectedLemma={null}
-            experienceLevel="beginner"
             theme={theme}
             lexicalColorMode="frequency"
           />

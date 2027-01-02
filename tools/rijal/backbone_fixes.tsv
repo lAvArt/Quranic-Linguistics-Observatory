@@ -1,0 +1,72 @@
+# Lives of Siyar and lines of Taqrib that the scripts give to the wrong man of Tahdhib al-Kamal.
+# source <tab> the right man, or "-" if Tahdhib al-Kamal has none <tab> why. No book text here.
+# Read by link_works.py. Found by comparing teachers, nisba, kunya and year on both sides.
+taqrib-397	tk-396	the freedman of Zaida, not the nameless Ishaq after him
+taqrib-622	tk-624	Ayyub b. Abi Miskin; it also sat on Ayyub al-Wazzan
+taqrib-952	tk-952	al-Rasani
+taqrib-955	-	al-Wasiti the copyist, not al-Rasani
+taqrib-2029	-	al-Saji of Basra (d. 307), not al-Lului of Balkh
+taqrib-2518	tk-2478	the Meccan; it also sat on al-Laythi
+taqrib-2588	tk-2544	the grandson of Shurahbil, kunya Abu Ayyub
+taqrib-2589	tk-2545	the other Sulayman, of layer 6
+taqrib-3574	tk-3524	al-Ansari; the next man has no nisba
+taqrib-3708	tk-3659	the foster brother of Aisha
+taqrib-3715	tk-3666	al-Muqri of Mecca (d. 213), not the foster brother of Aisha
+taqrib-3728	tk-3680	the father of Hamza
+taqrib-3928	tk-3881	al-Sarraj, swapped with al-Mazini
+taqrib-3930	tk-3883	al-Mazini, swapped with al-Sarraj
+taqrib-4309	tk-3653-2	Ubayd Allah b. Abd Allah b. Utba, one of the seven jurists
+taqrib-4314	tk-3658-2	Ibn Mawhab; the next man has no more than two names
+taqrib-5333	tk-4665	heard from Muhammad b. Abbad b. Jafar; not the man of Damascus
+taqrib-6143	tk-5469	al-Shaybani of Kufa, not the man of Hijaz
+taqrib-6392	tk-5692	al-Zimmani; the other has no more than two names
+taqrib-6508	tk-5811	Muhill b. Muhriz; it also sat on Muhill b. Khalifa
+taqrib-6657	tk-5954	the father of Raita
+taqrib-8276	tk-7539	Abu Imran al-Ansari, not Abu Amra
+taqrib-8287	tk-7551	Abu Awn al-Ansari
+taqrib-8326	tk-7588	Abu Karib al-Azdi
+taqrib-8328	tk-7590	Abu al-Kanud, not Abu Karib
+taqrib-8329	tk-7591	Abu Lubaba, not Abu Awn
+taqrib-8383	tk-7643	Abu Man of Alexandria
+taqrib-8396	-	Abu al-Munib, not Abu Man
+taqrib-8458	tk-7712	the freedman of Aisha, not Umm Abd al-Hamid
+siyar-v01-29	-	a second life of Babba; the longer one is siyar-v03-135
+siyar-v03-135	tk-3216	Babba, of Hashim; not Abu al-Walid al-Ansari
+siyar-v04-179	tk-3653-2	one of the seven jurists, not Abu al-Munib of Marw
+siyar-v05-114	tk-3385	Abu Tuwala, judge of Medina; not Ibn al-Rumi
+siyar-v05-134	-	a second life of Ali b. Abd Allah b. Abbas; not al-Bariqi
+siyar-v06-159	-	Ibn Hurmuz, teacher of Malik; not the freedman of al-Aswad
+siyar-v08-16	tk-3816	Ibn Abi al-Zinad, not al-Mazini
+siyar-v09-40	-	the ascetic of Isfahan, not the freedman of Uthman
+siyar-v10-29	tk-3666	al-Muqri of Mecca (d. 213), not the foster brother of Aisha
+siyar-v10-251	-	al-Shadhakuni, not al-Mubaraki
+siyar-v11-42	-	Ishaq al-Mawsili, the musician; not al-Hunayni (d. 216)
+siyar-v11-50	tk-2544	the grandson of Shurahbil
+siyar-v11-76	-	Ibn Kullab, not Ibn Abi Hind (d. 147)
+siyar-v11-117	-	Muhammad b. Amr of Gaza, not Zunayj of Rayy
+siyar-v12-23	-	al-Karabisi, not al-Sudai
+siyar-v12-88	-	al-Zuhri of Isfahan (d. 252), not al-Khattabi (d. 236)
+siyar-v12-127	-	Muhammad b. al-Haytham al-Bajali, not Muhammad b. Mirdas
+siyar-v12-132	-	al-Utbi of Cordoba, not al-Jumahi of Medina
+siyar-v13-2	-	Ibn al-Mawwaz of Alexandria, not al-Asbati of Kufa
+siyar-v13-3	-	Ibn Abi al-Awwam al-Riyahi (d. 276), not the Qurashi whom Abu Dawud heard
+siyar-v13-11	-	Ishaq b. Ibrahim of Nishapur (d. 275), not al-Shahidi of Basra (d. 257)
+siyar-v13-40	-	al-Qirbiti, not al-Azdi of Hims
+siyar-v13-133	tk-5710	Ibn Maja, author of the Sunan; not al-Hanafi of Kufa
+siyar-v13-165	-	al-Kashwari of Sanaa, not al-Azdi of Gaza
+siyar-v13-176	-	Ibn Asim of Rayy, not al-Ubulli
+siyar-v13-288	-	al-Qattat of Kufa, not Ibn al-Imam
+siyar-v13-290	tk-5118	Ibn al-Imam, not al-Simnani
+siyar-v14-13	-	Muhammad b. Nasr al-Marwazi, not al-Farra of Nishapur
+siyar-v14-44	-	Qunbul, the reader of Mecca; not al-Anbari of Basra
+siyar-v14-60	-	al-Ismaili of Nishapur, not al-Tabarani
+siyar-v14-73	-	al-Bushti, not al-Hunayni (d. 216)
+siyar-v14-113	-	al-Saji of Basra (d. 307), not al-Lului of Balkh
+siyar-v14-134	-	Ibn Fayyad (d. 310); the other was a teacher of Abu Dawud
+siyar-v15-113	-	Ibn Shanbudh (d. 328); the other was a teacher of Abu Dawud
+siyar-v16-119	-	Ibn Barza, not al-Aruzzi (d. 231)
+siyar-v16-149	-	Ghundar of Rayy, not al-Warakani (d. 228)
+siyar-v18-293	-	the grandson of al-Ismaili, not al-Tanukhi
+siyar-v19-105	-	al-Kamikhi, not al-Kurayzi (d. 246)
+siyar-v20-68	-	Ibn al-Arif (d. 536), not Mardawayh (d. 235)
+siyar-v23-231	-	al-Badharai (d. 655), not Ibn al-Rumi (d. 236)

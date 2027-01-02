@@ -70,7 +70,8 @@ export function frameFor(
   const histOuter = scale - (compact ? 4 : 6);
   const histInner = scale - (compact ? 22 : 34);
   const ringOuter = histInner - (compact ? 6 : 8);
-  const ringInner = Math.max(40, ringOuter * 0.22);
+  // The hole holds the roots and their counts, which must not run onto the rings.
+  const ringInner = Math.max(40, ringOuter * 0.3);
   return { cx: area.x + area.width / 2, cy: area.y + area.height / 2, scale, histInner, histOuter, ringInner, ringOuter };
 }
 

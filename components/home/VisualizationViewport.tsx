@@ -7,7 +7,7 @@ import { VizErrorBoundary } from "@/components/ErrorBoundary";
 import VizDataTable from "@/components/viz/VizDataTable";
 import type { ConcordanceSelection } from "@/lib/corpus/concordanceClient";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
-import { ayahFocusId } from "@/lib/viz/focusId";
+import { ayahFocusId, parseAyahFocusId } from "@/lib/viz/focusId";
 import { buildVizTable, hasVizTable, type Collocates, type TableAction } from "@/lib/viz/tableModel";
 import { useVisibleArea } from "@/lib/viz/useVisibleArea";
 import type { ExperienceLevel } from "@/lib/schema/experience";
@@ -34,7 +34,6 @@ function buildVizComponent<T>(loader: Parameters<typeof dynamic<T>>[0]) {
 const RadialSuraMap = buildVizComponent(() => import("@/components/visualisations/RadialSuraMap"));
 const RootNetworkGraph = buildVizComponent(() => import("@/components/visualisations/RootNetworkGraph"));
 const SurahDistributionGraph = buildVizComponent(() => import("@/components/visualisations/SurahDistributionGraph"));
-const ArcFlowDiagram = buildVizComponent(() => import("@/components/visualisations/ArcFlowDiagram"));
 const AyahDependencyGraph = buildVizComponent(() => import("@/components/visualisations/AyahDependencyGraph"));
 const RootFlowSankey = buildVizComponent(() => import("@/components/visualisations/RootFlowSankey"));
 const CorpusArchitectureMap = buildVizComponent(() => import("@/components/visualisations/CorpusArchitectureMap"));
@@ -54,6 +53,8 @@ interface VisualizationViewportProps {
   /** The globally focused token — the structure map lights its occurrence
    *  wire from this, wherever the ayah was picked. */
   focusedToken: CorpusToken | null;
+  /** `S:A:W` for a word, `S:A:0` for a whole ayah. */
+  focusedTokenId?: string | null;
   selectedRoot: string | null;
   selectedRootValue: string | null;
   selectedLemmaValue: string | null;
@@ -80,6 +81,7 @@ export default function VisualizationViewport({
   selectedSurahId,
   selectedAyahInSurah,
   focusedToken,
+  focusedTokenId,
   selectedRoot,
   selectedRootValue,
   selectedLemmaValue,
@@ -133,7 +135,6 @@ export default function VisualizationViewport({
             highlightRoot={selectedRoot}
             selectedSurahId={selectedSurahId}
             theme={theme}
-            showLabels={true}
             lexicalColorMode={lexicalColorMode}
           />
         );
@@ -167,22 +168,6 @@ export default function VisualizationViewport({
             lexicalColorMode={lexicalColorMode}
           />
         );
-      case "arc-flow":
-        return (
-          <ArcFlowDiagram
-            tokens={allTokens}
-            groupBy="root"
-            onTokenHover={setHoverTokenId}
-            onTokenFocus={setFocusedTokenId}
-            selectedSurahId={selectedSurahId}
-            selectedAyah={selectedAyahInSurah}
-            selectedRoot={selectedRootValue}
-            selectedLemma={selectedLemmaValue}
-            experienceLevel={experienceLevel}
-            theme={theme}
-            lexicalColorMode={lexicalColorMode}
-          />
-        );
       case "dependency-tree":
         return (
           <AyahDependencyGraph
@@ -193,7 +178,9 @@ export default function VisualizationViewport({
             onTokenFocus={setFocusedTokenId}
             onSurahChange={setSelectedSurahId}
             onAyahShown={setShownAyah}
-            focusedTokenId={focusedToken?.id ?? null}
+            // A whole ayah stands for no particular word: none is pressed.
+            focusedTokenId={parseAyahFocusId(focusedTokenId) ? null : focusedToken?.id ?? null}
+            opensAsText
             highlightRoot={selectedRoot}
             theme={theme}
             lexicalColorMode={lexicalColorMode}
@@ -223,6 +210,7 @@ export default function VisualizationViewport({
             lexicalColorMode={lexicalColorMode}
             highlightRoot={selectedRoot}
             onRootSelect={handleRootSelect}
+            onSurahChange={setSelectedSurahId}
           />
         );
       case "collocation-network":

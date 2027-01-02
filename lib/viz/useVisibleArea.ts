@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
-import { getVisibleArea } from "@/lib/viz/fitToView";
+import { getVisibleArea, watchShellPanels } from "@/lib/viz/fitToView";
 
 export interface VisibleArea {
   /** The element's own box, in CSS pixels. */
@@ -13,7 +13,7 @@ export interface VisibleArea {
 }
 
 const EMPTY: VisibleArea = { boxWidth: 0, boxHeight: 0, x: 0, y: 0, width: 0, height: 0 };
-const CHROME = ".viz-dock, .context-drawer, .graph-toolbar, .status-bar, .bottom-tab-bar";
+const CHROME = ".viz-dock, .viz-sidebar-stack, .context-drawer, .status-bar, .bottom-tab-bar";
 
 /**
  * Tracks the part of an element the shell's floating chrome leaves free, for
@@ -55,11 +55,13 @@ export function useVisibleArea(ref: RefObject<HTMLElement | null>): VisibleArea 
     };
     document.addEventListener("transitionend", onTransition);
     document.addEventListener("click", onClick);
+    const unwatch = watchShellPanels(measure);
     // The chrome mounts after the canvas; measure again once it has settled.
     const late = [600, 1600].map((ms) => window.setTimeout(measure, ms));
 
     return () => {
       observer.disconnect();
+      unwatch();
       document.removeEventListener("transitionend", onTransition);
       document.removeEventListener("click", onClick);
       window.clearTimeout(afterClick);

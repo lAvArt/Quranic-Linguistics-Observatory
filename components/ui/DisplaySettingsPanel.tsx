@@ -34,6 +34,8 @@ interface DisplaySettingsPanelProps {
   onOpenChange?: (open: boolean) => void;
   /** For a caller that drives `isOpen` from a control of its own. */
   hideTrigger?: boolean;
+  /** The trigger says what it is, where there is room for words. */
+  labelled?: boolean;
 }
 
 export default function DisplaySettingsPanel({
@@ -50,6 +52,7 @@ export default function DisplaySettingsPanel({
   isOpen: controlledOpen,
   onOpenChange,
   hideTrigger,
+  labelled,
 }: DisplaySettingsPanelProps) {
   const t = useTranslations("DisplaySettings");
   const [internalOpen, setInternalOpen] = useState(false);
@@ -138,15 +141,16 @@ export default function DisplaySettingsPanel({
       {!hideTrigger && (
         <button
           type="button"
-          className="ui-icon-btn display-settings-trigger"
+          className={`${labelled ? "ui-control" : "ui-icon-btn"} display-settings-trigger`}
           data-testid="display-settings-trigger"
           aria-expanded={isOpen}
           aria-controls={panelId}
-          aria-label={t("panelLabel")}
+          aria-label={labelled ? undefined : t("panelLabel")}
           data-tour-id="display-settings-trigger"
           onClick={() => setIsOpen((prev) => !prev)}
         >
-          <Icon name="settings" />
+          <Icon name="settings" size={labelled ? 18 : undefined} />
+          {labelled && t("panelLabel")}
         </button>
       )}
 

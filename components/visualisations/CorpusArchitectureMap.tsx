@@ -38,8 +38,7 @@ import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import { ayahFocusId } from "@/lib/viz/focusId";
 import { getAyah } from "@/lib/corpus/corpusLoader";
 import { findRootIndex, loadConcordance, rootKey, type ConcordancePayload } from "@/lib/corpus/concordanceClient";
-import { VizExplainerDialog, HelpIcon } from "@/components/ui/VizExplainerDialog";
-import { useVizControl } from "@/lib/hooks/VizControlContext";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { useRestingHover } from "@/lib/hooks/useRestingHover";
 import { getFrequencyColor, getIdentityColor, type LexicalColorMode } from "@/lib/theme/lexicalColoring";
@@ -66,10 +65,10 @@ import {
   pointAt,
   ringExtent,
   ringSlots,
-  type Point,
   type Slot,
 } from "@/lib/viz/structureMap/layout";
 import { buildStructureModel, occurrencesOf, surahsWithRoot, type Occurrence } from "@/lib/viz/structureMap/model";
+import { getVisibleArea } from "@/lib/viz/fitToView";
 import { computeLabels, drillDotRadius, type MapMode, type View } from "@/lib/viz/structureMap/labels";
 import { DrillLayer, LabelLayer, OccurrenceLayer, OverlayLayer, OverviewRootsLayer, RingLayer, type Mark } from "./structureMap/layers";
 
@@ -128,9 +127,10 @@ export default function CorpusArchitectureMap({
   const ts = useTranslations("Visualizations.Shared");
   const nf = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const fmt = useCallback((n: number) => nf.format(n), [nf]);
+  // The glosses are English; an Arabic reader has the root itself.
+  const gloss = (text: string | null | undefined) => (isArabicLocale ? null : text || null);
   const reduceMotion = prefersReducedMotion();
   const portalTarget = usePortalTarget("viz-sidebar-portal");
-  const { isLeftSidebarOpen } = useVizControl();
 
   /* ── data ── */
   const [payload, setPayload] = useState<ConcordancePayload | null>(null);
@@ -154,7 +154,6 @@ export default function CorpusArchitectureMap({
   const [focusedSurahId, setFocusedSurahId] = useState<number | null>(null);
   const [internalSelectedRoot, setInternalSelectedRoot] = useState<string | null>(null);
   const [selectedRootInfo, setSelectedRootInfo] = useState<{ root: string; count: number; surahId: number | null } | null>(null);
-  const [showHelp, setShowHelp] = useState(false);
 
   // Adopting the shared surah as a drill target is right when this map is the
   // thing being navigated, and wrong the moment a root is selected: arriving
@@ -244,7 +243,7 @@ export default function CorpusArchitectureMap({
       return (r: number) => getFrequencyColor(Math.log1p(model.roots[r]?.count ?? 0) / max, theme);
     }
     if (lexicalColorMode === "identity") return (r: number) => getIdentityColor(model.roots[r]?.bare ?? String(r), theme);
-    return () => "color-mix(in srgb, var(--ink) 74%, transparent)";
+    return () => "color-mix(in srgb, var(--ink) 86%, transparent)";
   }, [model, lexicalColorMode, theme]);
   const overviewMax = useMemo(() => (model ? Math.max(1, ...model.surahs.map((s) => s.roots[0]?.count ?? 0)) : 1), [model]);
 
@@ -270,7 +269,7 @@ export default function CorpusArchitectureMap({
   const tipRef = useRef<HTMLDivElement>(null);
   const varFrame = useRef(0);
   const { svgRef, gRef, fitBounds } = useZoom<SVGSVGElement>({
-    minScale: 0.2,
+    minScale: 0.14,
     maxScale: 14,
     initialScale: 1,
     doubleClickZoom: false,
@@ -293,26 +292,39 @@ export default function CorpusArchitectureMap({
     },
   });
 
+  /** A phone: less room for names round the ring, and for lines inside it. */
+  const isSmall = Math.min(size.w, size.h) < 600;
   const contentBounds = useCallback(() => {
-    const pts: Point[] = [];
+    const free = containerRef.current ? getVisibleArea(containerRef.current) : { width: size.w, height: size.h };
+    // Names keep their size on screen, so the room they need in the drawing
+    // depends on the zoom, which depends on the room.
+    const framed = (roomPx: number, boundsFor: (room: number) => ReturnType<typeof boundsOf>) => {
+      let bounds = boundsFor(roomPx);
+      for (let i = 0; i < 12; i++) {
+        const k = 0.95 * Math.min(free.width / bounds.width, free.height / bounds.height);
+        bounds = boundsFor(roomPx / Math.max(k, 0.05));
+      }
+      return bounds;
+    };
     if (mode === "drill" && focusedSurahId) {
-      pts.push(...ringExtent(RING + ARC_WIDTH + 30), ...drillCells);
-      return boundsOf(pts, 40);
+      return framed(isArabicLocale ? 62 : 84, (room) => boundsOf([...ringExtent(RING + ARC_WIDTH + room), ...drillCells], 16));
     }
     if (mode === "occurrence") {
-      pts.push(...ringExtent(RING + ARC_WIDTH + 30));
+      const tips: { angle: number; r: number }[] = [];
       occurrences.forEach((list, n) => {
         const slot = targetSlots.get(n);
         if (!slot) return;
         const p = occurrencePositions(slot, list.length);
-        pts.push(pointAt(slot.mid, Math.hypot(p[p.length - 1].x, p[p.length - 1].y) + 150));
+        tips.push({ angle: slot.mid, r: Math.hypot(p[p.length - 1].x, p[p.length - 1].y) });
       });
-      return boundsOf(pts, 30);
+      return framed(isArabicLocale ? 80 : isSmall ? 86 : 105, (room) =>
+        boundsOf([...ringExtent(RING + ARC_WIDTH + 30), ...tips.map((tip) => pointAt(tip.angle, tip.r + room))], 6),
+      );
     }
     // Room for the names only where the screen is wide enough to show them.
-    const room = Math.min(size.w, size.h) >= 600 ? 105 : 70;
-    return boundsOf(ringExtent(NAMES_R + room), 0);
-  }, [mode, focusedSurahId, drillCells, occurrences, targetSlots, size.w, size.h]);
+    const namePx = isSmall ? (isArabicLocale ? 50 : 66) : isArabicLocale ? 74 : 100;
+    return framed(namePx, (room) => boundsOf(ringExtent(NAMES_R + room), 0));
+  }, [isArabicLocale, isSmall, mode, focusedSurahId, drillCells, occurrences, targetSlots, size.w, size.h]);
 
   const fitContent = useCallback((duration: number) => fitBounds(contentBounds(), { padding: 0.95, duration }), [fitBounds, contentBounds]);
 
@@ -704,7 +716,7 @@ export default function CorpusArchitectureMap({
       return (
         <>
           <div className="viz-tooltip-title arabic-text sm-tip-root">{r?.bare}</div>
-          {r?.gloss && <div className="viz-tooltip-subtitle">{r.gloss}</div>}
+          {gloss(r?.gloss) && <div className="viz-tooltip-subtitle">{gloss(r?.gloss)}</div>}
           <div className="viz-tooltip-row">
             <span className="viz-tooltip-label">
               {ts("inThisSurah")} ({surahShort(hover.surah)})
@@ -736,6 +748,8 @@ export default function CorpusArchitectureMap({
   })();
 
   /* ── centre ── */
+  // Every line keeps a size on screen, so the lines are spaced by those sizes:
+  // fixed places ran into each other once the ring was small.
   const centre = (() => {
     if (!model) {
       return (
@@ -746,57 +760,77 @@ export default function CorpusArchitectureMap({
     }
     if (mode === "drill" && focusedSurahId && focusProfile) {
       const meta = SURAH_NAMES[focusedSurahId];
+      // On a phone the ring is narrower than the sentence: break it at its middle space.
+      const hint = t("tipBack");
+      const middle = hint.indexOf(" ", Math.floor(hint.length / 2) - 3);
+      const hintLines = isSmall && middle > 0 ? [hint.slice(0, middle), hint.slice(middle + 1)] : [hint];
+      const underTitle = isArabicLocale
+        ? "var(--sm-title) * 0.1 + var(--sm-sub) * 1.45"
+        : "var(--sm-title) * -0.25 + var(--sm-arabic) * 1.6 + var(--sm-sub) * 1.45";
       return (
         <>
-          <text className="sm-centre-eyebrow" textAnchor="middle" y={-92}>
+          <text className="sm-centre-eyebrow" textAnchor="middle" style={{ transform: "translateY(calc(var(--sm-title) * -1.4 - var(--sm-eyebrow)))" }}>
             {ts("surahCaps")} {fmt(focusedSurahId)}
           </text>
-          <text className={`sm-centre-title${isArabicLocale ? " arabic-text" : ""}`} textAnchor="middle" y={-30}>
+          <text className={`sm-centre-title${isArabicLocale ? " arabic-text" : ""}`} textAnchor="middle" style={{ transform: "translateY(calc(var(--sm-title) * -0.55))" }}>
             {isArabicLocale ? meta?.arabic : meta?.name}
           </text>
           {!isArabicLocale && (
-            <text className="sm-centre-arabic arabic-text" textAnchor="middle" y={34}>
+            <text className="sm-centre-arabic arabic-text" textAnchor="middle" style={{ transform: "translateY(calc(var(--sm-title) * -0.25 + var(--sm-arabic) * 1.1))" }}>
               {meta?.arabic}
             </text>
           )}
-          <text className="sm-centre-sub" textAnchor="middle" y={isArabicLocale ? 34 : 88}>
-            {t("stats", { rootCount: fmt(focusProfile.roots.length), ayahCount: fmt(focusProfile.ayahs) })}
+          <text className="sm-centre-sub" textAnchor="middle" style={{ transform: `translateY(calc(${underTitle}))` }}>
+            {t("stats", { rootCount: focusProfile.roots.length, ayahCount: focusProfile.ayahs })}
           </text>
-          <text className="sm-centre-hint" textAnchor="middle" y={isArabicLocale ? 84 : 132}>
-            {t("tipBack")}
+          <text className="sm-centre-hint" textAnchor="middle" style={{ transform: `translateY(calc(${underTitle} + var(--sm-hint) * 2.6))` }}>
+            {hintLines.map((line, i) => (
+              <tspan key={line} x={0} dy={i ? "1.4em" : 0}>
+                {line}
+              </tspan>
+            ))}
           </text>
         </>
       );
     }
     if (mode === "occurrence" && activeRootInfo) {
+      const counted = t("occurrenceCentre", { count: fmt(occurrenceStats.total), surahCount: fmt(occurrenceStats.surahs) });
+      const countLines = isSmall ? counted.split(" · ") : [counted];
       return (
         <>
-          <text className="sm-centre-eyebrow" textAnchor="middle" y={-122}>
-            {ts("selectedRoot")}
-          </text>
-          <text className="sm-centre-root arabic-text" textAnchor="middle" y={-26}>
+          {/* On a phone the chip above already names the chosen root. */}
+          {!isSmall && (
+            <text className="sm-centre-eyebrow" textAnchor="middle" style={{ transform: "translateY(calc(var(--sm-root) * -0.94 - var(--sm-eyebrow)))" }}>
+              {ts("selectedRoot")}
+            </text>
+          )}
+          <text className="sm-centre-root arabic-text" textAnchor="middle" style={{ transform: "translateY(calc(var(--sm-root) * -0.22))" }}>
             {activeRootInfo.bare}
           </text>
-          {activeRootInfo.gloss && (
-            <text className="sm-centre-sub" textAnchor="middle" y={82} direction="ltr">
+          {gloss(activeRootInfo.gloss) && (
+            <text className="sm-centre-sub" textAnchor="middle" direction="ltr" style={{ transform: "translateY(calc(var(--sm-root) * 0.43 + var(--sm-sub) * 1.4))" }}>
               {activeRootInfo.gloss}
             </text>
           )}
-          <text className="sm-centre-hint" textAnchor="middle" y={activeRootInfo.gloss ? 124 : 84}>
-            {t("occurrenceCentre", { count: fmt(occurrenceStats.total), surahCount: fmt(occurrenceStats.surahs) })}
+          <text className="sm-centre-hint" textAnchor="middle" style={{ transform: `translateY(calc(var(--sm-root) * 0.43 + ${gloss(activeRootInfo.gloss) ? "var(--sm-sub) * 1.4 + var(--sm-hint) * 2.4" : "var(--sm-hint) * 1.9"}))` }}>
+            {countLines.map((line, i) => (
+              <tspan key={line} x={0} dy={i ? "1.4em" : 0}>
+                {line}
+              </tspan>
+            ))}
           </text>
         </>
       );
     }
     return (
       <>
-        <text className="sm-centre-eyebrow" textAnchor="middle" y={-62}>
+        <text className="sm-centre-eyebrow" textAnchor="middle" style={{ transform: "translateY(calc(var(--sm-title) * -0.68 - var(--sm-eyebrow) * 1.3))" }}>
           {t("corpus")}
         </text>
-        <text className="sm-centre-title" textAnchor="middle" y={4}>
+        <text className="sm-centre-title" textAnchor="middle" style={{ transform: "translateY(calc(var(--sm-title) * 0.07))" }}>
           {t("centreSurahs", { count: fmt(model.surahs.length) })}
         </text>
-        <text className="sm-centre-sub" textAnchor="middle" y={58}>
+        <text className="sm-centre-sub" textAnchor="middle" style={{ transform: "translateY(calc(var(--sm-title) * 0.37 + var(--sm-sub) * 1.7))" }}>
           {t("centreTotals", { words: fmt(model.totals.words), roots: fmt(model.totals.roots) })}
         </text>
       </>
@@ -811,7 +845,7 @@ export default function CorpusArchitectureMap({
     <section className="immersive-viz viz-fullwidth structure-map" data-theme={theme}>
       {portalTarget &&
         createPortal(
-          <div className={`viz-left-stack ${!isLeftSidebarOpen ? "collapsed" : ""}`}>
+          <div className="viz-left-stack">
             <div className="viz-left-panel viz-zoom-panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span className="eyebrow" style={{ fontSize: "0.7em" }}>
@@ -825,8 +859,7 @@ export default function CorpusArchitectureMap({
               </div>
             </div>
 
-            <div className="viz-left-panel">
-              <strong style={{ fontSize: "0.95em" }}>{t("title")}</strong>
+            <div className={mode === "occurrence" ? "viz-left-panel" : "viz-left-panel viz-option"}>
               <div className="sm-panel-note">
                 {!model ? (
                   t("loading")
@@ -880,7 +913,7 @@ export default function CorpusArchitectureMap({
             <AnimatePresence>
               {!occurrenceMode && selectedRootInfo && (
                 <motion.div
-                  className="viz-left-panel"
+                  className="viz-left-panel viz-option"
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
@@ -906,7 +939,7 @@ export default function CorpusArchitectureMap({
               )}
             </AnimatePresence>
 
-            <div className="viz-left-panel">
+            <div className="viz-left-panel viz-option">
               <div className="viz-root-search">
                 <span className="viz-root-search-label">{t("searchRoot")}</span>
                 <input
@@ -931,7 +964,7 @@ export default function CorpusArchitectureMap({
                         <span className="root-name">{r.bare}</span>
                         <span className="root-count">
                           {fmt(r.count)}
-                          {r.gloss ? ` · ${r.gloss}` : ""}
+                          {gloss(r.gloss) ? ` · ${r.gloss}` : ""}
                         </span>
                       </button>
                     ))}
@@ -956,13 +989,8 @@ export default function CorpusArchitectureMap({
               </div>
             </div>
 
-            <div className="viz-legend" style={{ marginTop: "auto" }}>
-              <div style={{ display: "flex", alignItems: "center", marginBottom: "8px", justifyContent: "space-between" }}>
-                <span className="eyebrow" style={{ fontSize: "0.7em" }}>
-                  {ts("legend")}
-                </span>
-                <HelpIcon onClick={() => setShowHelp(true)} />
-              </div>
+            <div className="viz-legend" data-tour-id="viz-legend">
+              <span className="viz-legend-title">{ts("legend")}</span>
               <div className="viz-legend-item sm-legend-row">
                 <span className="sm-legend-arc" style={{ background: "var(--viz-cat-makki)" }} />
                 <span>{ts("makki")}</span>
@@ -993,10 +1021,7 @@ export default function CorpusArchitectureMap({
           portalTarget,
         )}
 
-      <VizExplainerDialog
-        isOpen={showHelp}
-        onClose={() => setShowHelp(false)}
-        content={{
+      <VizHelpNotes content={{
           title: t("Help.title"),
           description: t("Help.description"),
           sections: [

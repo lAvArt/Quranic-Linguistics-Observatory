@@ -31,7 +31,8 @@
         "licence": "Licence: {licence}",
         "noLicence": "Licence not stated",
         "people": "Named in the most books",
-        "countsBooks": "Narrators: {narrators, number} · Teacher and student links stated in three books or more: {links, number}"
+        "countsBooks": "Narrators: {narrators, number} · Teacher and student links stated in three books or more: {links, number}",
+        "offMap": "{count, plural, one {# more person, known from one book, can be found by search but is not drawn on the map.} other {# more people, nearly all known from one book, can be found by search but are not drawn on the map.}}"
     },
     "card": {
         "opinions": "{count, plural, =0 {no statements recorded} one {# statement} other {# statements}}",
@@ -42,6 +43,7 @@
         "death": "Died: {value}",
         "tabaqa": "Ṭabaqa: {value}",
         "center": "In the centre",
+        "offMap": "Not on the map",
         "teacherOf": "Teacher side, step {step, number}",
         "studentOf": "Student side, step {step, number}"
     },
@@ -62,6 +64,10 @@
         "full": "The map has reached {max, number} cards, so {refused, number} were not added. Collapse a branch to open another.",
         "recentred": "Now in the centre: {name}. {teachers}, {students}.",
         "orderBooks": "Order: the number of books that state the link. A dashed line rests on one book and a match by name alone."
+    },
+    "record": {
+        "offMap": "This record rests on too few books to be drawn on the map. The same person may have a fuller record under another form of the name.",
+        "opened": "Now showing the record of {name}, which is not on the map. {teachers}, {students}."
     },
     "map": {
         "label": "Map of the teachers and students of {name}",
@@ -95,7 +101,7 @@
         "next": "Next",
         "add": "Add to the map",
         "added": "On the map",
-        "unlisted": "{count, plural, one {# more person is named in the books but has no record here.} other {# more people are named in the books but have no record here.}}"
+        "unlisted": "{count, plural, one {# more person is named in the books but is not on the map.} other {# more people are named in the books but are not on the map.}}"
     },
     "details": {
         "title": "Narrator details",

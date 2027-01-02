@@ -122,7 +122,6 @@
       <select id="vizMode">
         <option value="root-network">Root Network</option>
         <option value="radial-sura">Radial Surah Map</option>
-        <option value="arc-flow">Arc Flow</option>
         <option value="dependency-tree">Dependency Tree</option>
         <option value="sankey-flow">Sankey Flow</option>
         <option value="surah-distribution">Surah Distribution</option>
@@ -164,7 +163,7 @@
   <script>
     const BASE_URL = "https://quran.pluragate.org/embed";
     const VALID_MODES = new Set([
-      "root-network","radial-sura","arc-flow","dependency-tree","sankey-flow",
+      "root-network","radial-sura","dependency-tree","sankey-flow",
       "surah-distribution","corpus-architecture","knowledge-graph","collocation-network","heatmap"
     ]);
     const VALID_THEMES = new Set(["dark", "light"]);

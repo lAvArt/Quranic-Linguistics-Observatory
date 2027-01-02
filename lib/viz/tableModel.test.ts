@@ -70,7 +70,7 @@ describe("table model", () => {
   });
 
   it("offers no table for the views without one", () => {
-    expect(hasVizTable("arc-flow")).toBe(false);
+    expect(hasVizTable("knowledge-graph")).toBe(false);
     expect(buildVizTable("knowledge-graph", base)).toBeNull();
   });
 

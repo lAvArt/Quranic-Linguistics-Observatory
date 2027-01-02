@@ -4,6 +4,7 @@ import AppWorkspaceShell from "@/components/ui/AppWorkspaceShell";
 import { resolveGloss } from "@/lib/data/rootGloss";
 import { ROOT_FREQUENCY, tierOf, type RootFrequencyReport } from "@/lib/data/rootFrequency";
 import { BandsChart, RankChart, ReachChart } from "@/components/frequency/FrequencyCharts";
+import { Link } from "@/i18n/navigation";
 
 /**
  * The root-frequency page: what the corpus counts say, and nothing about why.
@@ -73,9 +74,113 @@ export default async function RootFrequencyView({ locale }: { locale: string }) 
     <AppWorkspaceShell
       kicker={t("kicker")}
       title={t("title")}
-      description={t("subtitle", { roots: n(d.totals.roots), words: n(d.totals.words), names: n(d.names.total) })}
+      description={t("subtitle")}
       panelWidth="wide"
     >
+      {/* ── Leaderboard ───────────────────────────────────────────────── */}
+      <section className="fq-section" aria-labelledby="fq-board" data-testid="frequency-list">
+        <h2 className="fq-h2" id="fq-board">{t("boardHeading")}</h2>
+        <p className="fq-lede">{t("boardLede")}</p>
+
+        <div className="fq-board">
+          <fieldset className="fq-cuts">
+            <legend className="fq-sr">{t("cutsLegend")}</legend>
+            {cuts.map((tier, i) => (
+              <span className="fq-cut-opt" key={tier.hi}>
+                <input
+                  type="radio"
+                  name="fq-cut"
+                  id={`fq-cut-${tier.hi}`}
+                  className="fq-cut"
+                  defaultChecked={i === 0}
+                />
+                <label htmlFor={`fq-cut-${tier.hi}`}>{t("cut", { n: n(tier.hi) })}</label>
+              </span>
+            ))}
+            <span className="fq-cut-div" aria-hidden="true" />
+            {pages.map((pg) => (
+              <span className="fq-cut-opt" key={pg.page}>
+                <input type="radio" name="fq-cut" id={`fq-page-${pg.page}`} className="fq-cut" />
+                <label htmlFor={`fq-page-${pg.page}`} dir={CHART_DIR}>
+                  {t("pageRange", { lo: n(pg.lo), hi: n(pg.hi) })}
+                </label>
+              </span>
+            ))}
+          </fieldset>
+
+          <div className="fq-card fq-card--table fq-board-table">
+            <table className="fq-table fq-table--board">
+              <caption className="fq-sr">{t("boardHeading")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="fq-num">{t("colRank")}</th>
+                  <th scope="col">{t("colRoot")}</th>
+                  <th scope="col" className="fq-hide-sm" />
+                  <th scope="col">{t("colGloss")}</th>
+                  <th scope="col" className="fq-num">{t("colCount")}</th>
+                  <th scope="col" className="fq-num fq-hide-sm">{t("colSurahs")}</th>
+                  <th scope="col" className="fq-num fq-hide-sm">{t("colVerses")}</th>
+                  <th scope="col" className="fq-hide-sm" />
+                  <th scope="col" className="fq-num fq-hide-sm">{t("colCum")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.leaderboard.map((row) => {
+                  const tierIndex = tierOf(row.rank, d.tiers);
+                  const pageClass = `fq-r${tierIndex} fq-p${pageOf(row.rank)}`;
+                  const tier = d.tiers.find((x) => x.lo === row.rank);
+                  const gloss = resolveGloss(locale, row.bare, row.gloss);
+                  return (
+                    <Fragment key={row.bare}>
+                      {tier ? (
+                        <tr className={`fq-sep ${pageClass}`}>
+                          <td colSpan={9}>
+                            {t(`tier${tierIndex}` as "tier1")}
+                            <span>
+                              {" · "}
+                              {t("tierRange", { lo: n(tier.lo), hi: n(tier.hi) })}
+                            </span>
+                          </td>
+                        </tr>
+                      ) : null}
+                      <tr className={pageClass}>
+                        <td className="fq-num fq-dim">{n(row.rank)}</td>
+                        <td className="fq-root" dir="rtl" lang="ar">
+                          <Link className="fq-word" href={`/search?q=${encodeURIComponent(`root:${row.bare}`)}`} prefetch={false}>
+                            {row.bare}
+                          </Link>
+                        </td>
+                        <td className="fq-translit fq-hide-sm" dir={CHART_DIR}>{row.translit}</td>
+                        <td className="fq-gloss">
+                          {gloss ? (
+                            <span dir={gloss.isAr ? "rtl" : "ltr"} lang={gloss.isAr ? "ar" : "en"}>
+                              {gloss.text}
+                            </span>
+                          ) : (
+                            <span className="fq-dim">{t("noGloss")}</span>
+                          )}
+                        </td>
+                        <td className="fq-num">{n(row.count)}</td>
+                        <td className="fq-num fq-dim fq-hide-sm">{n(row.surahs)}</td>
+                        <td className="fq-num fq-dim fq-hide-sm">{n(row.verses)}</td>
+                        <td className="fq-barcell fq-hide-sm">
+                          <span className="fq-bar" style={{ width: `${((row.count / peak) * 100).toFixed(2)}%` }} />
+                        </td>
+                        <td className="fq-num fq-dim fq-hide-sm">{pct(row.cumShare)}</td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Everything that counts the list rather than being it, folded away. A
+          native disclosure: no script, and the text stays in the page. */}
+      <details className="fq-more" data-testid="frequency-more">
+        <summary>{t("moreHeading")}</summary>
       {/* ── Overview ──────────────────────────────────────────────────── */}
       <section className="fq-section" aria-labelledby="fq-overview">
         <h2 className="fq-h2" id="fq-overview">{t("overviewHeading")}</h2>
@@ -122,102 +227,6 @@ export default async function RootFrequencyView({ locale }: { locale: string }) 
               ))}
             </tbody>
           </table>
-        </div>
-      </section>
-
-      {/* ── Leaderboard ───────────────────────────────────────────────── */}
-      <section className="fq-section" aria-labelledby="fq-board">
-        <h2 className="fq-h2" id="fq-board">{t("boardHeading")}</h2>
-        <p className="fq-lede">{t("boardLede")}</p>
-
-        <div className="fq-board">
-          <fieldset className="fq-cuts">
-            <legend className="fq-sr">{t("cutsLegend")}</legend>
-            {cuts.map((tier, i) => (
-              <span className="fq-cut-opt" key={tier.hi}>
-                <input
-                  type="radio"
-                  name="fq-cut"
-                  id={`fq-cut-${tier.hi}`}
-                  className="fq-cut"
-                  defaultChecked={i === 0}
-                />
-                <label htmlFor={`fq-cut-${tier.hi}`}>{t("cut", { n: n(tier.hi) })}</label>
-              </span>
-            ))}
-            <span className="fq-cut-div" aria-hidden="true" />
-            {pages.map((pg) => (
-              <span className="fq-cut-opt" key={pg.page}>
-                <input type="radio" name="fq-cut" id={`fq-page-${pg.page}`} className="fq-cut" />
-                <label htmlFor={`fq-page-${pg.page}`} dir={CHART_DIR}>
-                  {t("pageRange", { lo: n(pg.lo), hi: n(pg.hi) })}
-                </label>
-              </span>
-            ))}
-          </fieldset>
-
-          <div className="fq-card fq-card--table fq-board-table">
-            <table className="fq-table fq-table--board">
-              <caption className="fq-sr">{t("boardHeading")}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="fq-num">{t("colRank")}</th>
-                  <th scope="col">{t("colRoot")}</th>
-                  <th scope="col" className="fq-hide-sm" />
-                  <th scope="col">{t("colGloss")}</th>
-                  <th scope="col" className="fq-num">{t("colCount")}</th>
-                  <th scope="col" className="fq-num fq-hide-sm">{t("colSurahs")}</th>
-                  <th scope="col" className="fq-num fq-hide-sm">{t("colVerses")}</th>
-                  <th scope="col" className="fq-hide-sm" />
-                  <th scope="col" className="fq-num">{t("colCum")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.leaderboard.map((row) => {
-                  const tierIndex = tierOf(row.rank, d.tiers);
-                  const pageClass = `fq-r${tierIndex} fq-p${pageOf(row.rank)}`;
-                  const tier = d.tiers.find((x) => x.lo === row.rank);
-                  const gloss = resolveGloss(locale, row.bare, row.gloss);
-                  return (
-                    <Fragment key={row.bare}>
-                      {tier ? (
-                        <tr className={`fq-sep ${pageClass}`}>
-                          <td colSpan={9}>
-                            {t(`tier${tierIndex}` as "tier1")}
-                            <span>
-                              {" · "}
-                              {t("tierRange", { lo: n(tier.lo), hi: n(tier.hi), share: pct(tier.share) })}
-                            </span>
-                          </td>
-                        </tr>
-                      ) : null}
-                      <tr className={pageClass}>
-                        <td className="fq-num fq-dim">{n(row.rank)}</td>
-                        <td className="fq-root" dir="rtl" lang="ar">{row.bare}</td>
-                        <td className="fq-translit fq-hide-sm" dir={CHART_DIR}>{row.translit}</td>
-                        <td className="fq-gloss">
-                          {gloss ? (
-                            <span dir={gloss.isAr ? "rtl" : "ltr"} lang={gloss.isAr ? "ar" : "en"}>
-                              {gloss.text}
-                            </span>
-                          ) : (
-                            <span className="fq-dim">{t("noGloss")}</span>
-                          )}
-                        </td>
-                        <td className="fq-num">{n(row.count)}</td>
-                        <td className="fq-num fq-dim fq-hide-sm">{n(row.surahs)}</td>
-                        <td className="fq-num fq-dim fq-hide-sm">{n(row.verses)}</td>
-                        <td className="fq-barcell fq-hide-sm">
-                          <span className="fq-bar" style={{ width: `${((row.count / peak) * 100).toFixed(2)}%` }} />
-                        </td>
-                        <td className="fq-num fq-dim">{pct(row.cumShare)}</td>
-                      </tr>
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
         </div>
       </section>
 
@@ -400,6 +409,8 @@ export default async function RootFrequencyView({ locale }: { locale: string }) 
         </div>
         <p className="fq-note">{t("phraseNote")}</p>
       </section>
+
+      </details>
 
       {/* Method note only. The Kais Dukes / Quranic Arabic Corpus credit is a
           standing rule on every page, but AppWorkspaceShell already renders

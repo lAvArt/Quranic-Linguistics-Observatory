@@ -65,7 +65,7 @@ const COPY: Record<string, Copy> = {
             zoom: "Zoom in — every word appears in place",
             network: "Its strongest companions orbit closest",
             expand: "“Show full network” reveals the whole field",
-            drag: "Drag any root — it stays where you drop it",
+            ties: "Point at a root to see which roots share its ayahs",
             inspect: "Click a root for its full morphology",
             track: "Track it — it joins your study list",
         },
@@ -85,7 +85,7 @@ const COPY: Record<string, Copy> = {
             zoom: "كبّر — تظهر كل كلمة في موضعها",
             network: "أقوى مرافقيه يدورون في المدار الأقرب",
             expand: "«عرض الشبكة الكاملة» يكشف الحقل كله",
-            drag: "اسحب أي جذر — يبقى حيث تتركه",
+            ties: "مرّر المؤشر فوق جذر لترى الجذور التي تشاركه آياته",
             inspect: "انقر على جذر لعرض صرفه الكامل",
             track: "تتبّعه — ينضم إلى قائمة دراستك",
         },
@@ -228,26 +228,6 @@ async function glideToAndClick(page: Page, selector: string, ms = 380): Promise<
     await page.mouse.click(cx, cy);
 }
 
-async function dragBy(page: Page, selector: string, dx: number, dy: number): Promise<void> {
-    const box = await page.locator(selector).first().boundingBox();
-    if (!box) throw new Error(`No box for ${selector}`);
-    const sx = box.x + box.width / 2;
-    const sy = box.y + box.height / 2;
-    await glide(page, sx, sy, 380);
-    await page.mouse.down();
-    const steps = 22;
-    for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        const k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        const cx = sx + dx * k;
-        const cy = sy + dy * k;
-        await page.evaluate(([px, py]) => (window as unknown as { __qcvGlide(x: number, y: number, ms: number): Promise<void> }).__qcvGlide(px, py, 16), [cx, cy] as [number, number]);
-        await page.mouse.move(cx, cy);
-        await sleep(18);
-    }
-    await page.mouse.up();
-}
-
 async function showCard(page: Page, slide: Slide, holdMs = 1800): Promise<void> {
     await page.evaluate(
         ([s, h, su, rtl]) => (window as unknown as { __qcvCardShow(s: string | null, h: string, su: string, rtl: boolean): Promise<void> }).__qcvCardShow(s || null, h, su, rtl as unknown as boolean),
@@ -377,11 +357,11 @@ async function run(): Promise<void> {
         await sleep(2800);
     }
 
-    await caption(page, copy.cap.drag);
+    await caption(page, copy.cap.ties);
     const node = await page.locator(".rn-node").first().boundingBox();
     if (node) {
-        await dragBy(page, ".rn-node >> nth=0", 130, -90);
-        await sleep(1100);
+        await page.locator(".rn-node").first().hover();
+        await sleep(2200);
     }
     await captionHide(page);
 
@@ -396,6 +376,7 @@ async function run(): Promise<void> {
         await glideToAndClick(page, ".rn-node >> nth=1", 450);
     }
     await sleep(2000);
+    await page.getByTestId("inspector-more-toggle").first().click().catch(() => {});
     const track = page.locator(".mi-btn-track").first();
     if (await track.count()) {
         await caption(page, copy.cap.track);

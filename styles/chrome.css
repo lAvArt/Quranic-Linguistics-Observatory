@@ -101,7 +101,7 @@ html:has(.locale-shell[lang="ar"]) {
 :is(.ui-control, .ui-icon-btn, .ui-text-btn, .ui-btn-quiet, .ui-segment button, .ui-menu-item,
   .site-menu-item, .account-avatar, .account-menu a, .account-menu button, .site-brand, .site-tab,
   .ui-viz-switcher-current, .ui-viz-switcher-option, .drawer-tab, .selection-chip button,
-  .site-footer-link, .drawer-edge-handle, .dock-left-handle):focus-visible {
+  .site-footer-link, .drawer-edge-handle):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -530,6 +530,12 @@ html:has(.locale-shell[lang="ar"]) {
 
   .site-footer-inner {
     height: var(--footer-height);
+  }
+
+  /* A page that scrolls ends with the footer; only the one-screen
+     observatory keeps it at the foot of the window. */
+  .locale-shell:has(.ui-page-shell) .site-footer {
+    position: static;
   }
 }
 
@@ -1049,6 +1055,29 @@ html:has(.locale-shell[lang="ar"]) {
   gap: 4px;
 }
 
+/* In the view's options the export choices open in place. */
+.sheet-tools .lex-switch {
+  flex: 1 1 100%;
+}
+
+.sheet-tools :is(.viz-export, .viz-table-toggle) {
+  flex: 1;
+}
+
+.sheet-tools .viz-export-trigger {
+  width: 100%;
+}
+
+.sheet-tools .viz-export:has(.viz-export-menu) {
+  order: 1;
+  flex: 1 1 100%;
+}
+
+.sheet-tools .viz-export-menu {
+  margin-top: 8px;
+  box-shadow: none;
+}
+
 .viz-export-status {
   position: absolute;
   bottom: calc(100% + 16px);
@@ -1066,15 +1095,33 @@ html:has(.locale-shell[lang="ar"]) {
 }
 
 @media (min-width: 981px) {
+  /* The view has the window: under the header, over the footer, beside the rail. */
   .immersive-viewport {
-    padding: var(--header-clearance) 16px 16px;
+    padding: var(--header-clearance) 16px calc(var(--footer-height) + 8px);
   }
 
   .status-bar {
     left: var(--shell-middle, 50%);
     transform: translateX(-50%);
     width: max-content;
-    max-width: var(--shell-free-width, calc(100vw - 2 * max(var(--shell-dock-edge), var(--shell-drawer-edge)) - 24px));
+    max-width: var(--shell-free-width, calc(100vw - 24px));
+  }
+
+  /* One row: the view, its surah, what is selected, then help and options. */
+  .status-bar-row {
+    display: contents;
+  }
+
+  .selection-chips {
+    order: 1;
+  }
+
+  .status-bar-sheets {
+    order: 2;
+  }
+
+  .status-bar > :is(.status-bar-label, [data-testid="corpus-retry"], .status-bar-toggle) {
+    order: 3;
   }
 
   .ui-viz-switcher {
@@ -1094,62 +1141,15 @@ html:has(.locale-shell[lang="ar"]) {
     max-width: 220px;
   }
 
-  .graph-toolbar {
-    position: fixed;
-    left: var(--shell-middle, 50%);
-    bottom: calc(var(--footer-height) + 12px);
-    transform: translateX(-50%);
-    z-index: 43;
-    max-width: var(--shell-free-width, none);
-  }
-
-  .graph-toolbar-inner {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--shell-panel);
-  }
-
-  .graph-toolbar-inner > :is(.ui-control, .ui-segment),
-  .graph-toolbar .viz-export-trigger {
-    border-color: transparent;
-  }
-
   .viz-suggestion-toast,
   .ui-floating-feedback {
-    bottom: calc(var(--footer-height) + var(--graph-toolbar-clearance));
-  }
-
-  .viz-export-menu {
-    position: absolute;
-    bottom: calc(100% + 12px);
-    inset-inline-start: 0;
-    width: 260px;
-  }
-
-  .display-settings {
-    position: relative;
-  }
-
-  .graph-toolbar .display-settings-panel {
-    position: absolute;
-    bottom: calc(100% + 12px);
-    inset-inline-end: 0;
-    width: 320px;
-    max-height: calc(100dvh - var(--header-clearance) - var(--footer-height) - 140px);
-    box-sizing: border-box;
+    bottom: calc(var(--footer-height) + 64px);
   }
 
   .viz-dock,
   .context-drawer {
     position: fixed;
     top: var(--header-clearance);
-    bottom: calc(var(--footer-height) + 8px);
     z-index: 40;
     display: flex;
     overflow: hidden;
@@ -1158,32 +1158,180 @@ html:has(.locale-shell[lang="ar"]) {
     background: var(--shell-panel);
   }
 
+  /* The rail is as tall as its places, not as the window. */
   .viz-dock {
     inset-inline-start: 8px;
   }
 
-  /* Closing the dock takes the column's width, not the column: the view draws
-     its panel through a portal in there. */
-  .viz-sidebar-stack {
-    display: flex;
-    flex-direction: column;
-    width: 256px;
-    min-width: 0;
-    overflow: hidden;
-    transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s;
+  .viz-dock .journey-rail {
+    border-inline-end: none;
   }
 
-  .viz-sidebar-stack.collapsed {
-    width: 0;
-    opacity: 0;
+  .context-drawer {
+    bottom: calc(var(--footer-height) + 8px);
+  }
+
+  /* ── What belongs to the view ──
+     A column beside the rail, under the title row. Closed, it holds only the
+     card of what the pointer chose, and lets the picture through. Open, it is
+     the panel of the view's options, and the picture is fitted beside it
+     (lib/viz/fitToView.ts reads data-open). The legend and the zoom are taken
+     out of it, to the bottom edge of the view. */
+  .viz-sidebar-stack {
+    position: fixed;
+    top: calc(var(--header-clearance) + 56px);
+    inset-inline-start: var(--shell-rail-edge);
+    z-index: 42;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+    width: var(--shell-options-w);
+    max-height: calc(100dvh - var(--header-clearance) - var(--footer-height) - 164px);
     pointer-events: none;
-    visibility: hidden;
+  }
+
+  .viz-sidebar-stack[data-open="true"] {
+    padding: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--shell-panel);
+    pointer-events: auto;
+  }
+
+  .viz-sidebar-stack .viz-sidebar-content,
+  .viz-sidebar-stack .viz-left-stack {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .viz-sidebar-stack .viz-left-stack:empty,
+  .viz-sidebar-stack .viz-sidebar-content:empty {
+    display: none;
+  }
+
+  .viz-sidebar-stack .viz-left-panel {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    box-shadow: none;
+    pointer-events: auto;
+  }
+
+  /* A view's card that is not a panel of its own (the rings') takes presses too. */
+  .viz-sidebar-stack .viz-option {
+    pointer-events: auto;
+  }
+
+  /* A view's own controls show with its options, not before. */
+  .viz-sidebar-stack[data-open="false"] .viz-option {
+    display: none;
+  }
+
+  /* Inside the open panel the cards are its sections, not boxes in a box. */
+  .viz-sidebar-stack[data-open="true"] .viz-left-panel {
+    padding: 8px 4px;
+    border: none;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+
+  .sheet-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    pointer-events: auto;
+  }
+
+  .sheet-tools .display-settings {
+    flex: 1;
+  }
+
+  .sheet-tools .display-settings-trigger {
+    width: 100%;
+  }
+
+  /* Beside the panel rather than inside it: it is as tall as the panel. */
+  .sheet-tools .display-settings-panel {
+    position: fixed;
+    top: calc(var(--header-clearance) + 56px);
+    inset-inline-start: calc(var(--shell-rail-edge) + var(--shell-options-w) + 8px);
+    width: 320px;
+    max-height: calc(100dvh - var(--header-clearance) - var(--footer-height) - 72px);
+    box-sizing: border-box;
+  }
+
+  /* The legend: one strip along the bottom of the view, from the rail. */
+  .viz-sidebar-stack .viz-legend {
+    position: fixed;
+    bottom: calc(var(--footer-height) + 8px);
+    inset-inline-start: var(--shell-rail-edge);
+    z-index: 41;
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px 16px;
+    box-sizing: border-box;
+    width: auto;
+    max-width: calc(100vw - var(--shell-rail-edge) - var(--shell-drawer-inset) - 190px);
+    max-height: 96px;
+    margin: 0 !important;
+    padding: 8px 12px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--shell-panel);
+    box-shadow: none;
+    font-size: 13px;
+    pointer-events: auto;
+  }
+
+  .viz-sidebar-stack .viz-legend-item {
+    flex: none;
+    font-size: 13px;
+  }
+
+  .viz-sidebar-stack .viz-legend-note {
+    flex: 0 1 auto;
+    font-size: 12px;
+  }
+
+  /* The zoom: the corner the drawer leaves free. */
+  .viz-sidebar-stack .viz-zoom-panel {
+    position: fixed;
+    bottom: calc(var(--footer-height) + 8px);
+    inset-inline-end: var(--shell-drawer-inset);
+    z-index: 41;
+    width: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    transition: inset-inline-end 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .viz-sidebar-stack .viz-zoom-panel .eyebrow {
+    display: none;
+  }
+
+  .viz-sidebar-stack .viz-zoom-panel :is(.viz-zoom-btn, .viz-zoom-reset-btn) {
+    flex: none;
+    background: var(--shell-panel);
   }
 
   .context-drawer {
     inset-inline-end: 1rem;
     flex-direction: column;
-    width: min(380px, 92vw);
+    width: var(--shell-drawer-w);
     transform: translateX(calc(100% + 2rem));
     visibility: hidden;
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s 0.3s;
@@ -1199,11 +1347,11 @@ html:has(.locale-shell[lang="ar"]) {
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  /* Pull-tabs on the edges of the view that face the two panels. */
-  .drawer-edge-handle,
-  .dock-left-handle {
+  /* The pull-tab on the edge of the view that faces the details. */
+  .drawer-edge-handle {
     position: fixed;
     top: 50%;
+    inset-inline-end: 0;
     z-index: 41;
     display: grid;
     place-items: center;
@@ -1211,6 +1359,9 @@ html:has(.locale-shell[lang="ar"]) {
     height: 64px;
     padding: 0;
     border: 1px solid var(--line);
+    border-inline-end: none;
+    border-start-start-radius: 10px;
+    border-end-start-radius: 10px;
     transform: translateY(-50%);
     background: var(--shell-panel);
     color: var(--ink-secondary);
@@ -1218,38 +1369,20 @@ html:has(.locale-shell[lang="ar"]) {
     transition: inset-inline 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .drawer-edge-handle {
-    inset-inline-end: 0;
-    border-inline-end: none;
-    border-start-start-radius: 10px;
-    border-end-start-radius: 10px;
-  }
-
   .drawer-edge-handle.is-open {
-    inset-inline-end: calc(1rem + min(380px, 92vw));
+    inset-inline-end: calc(1rem + var(--shell-drawer-w));
   }
 
-  .dock-left-handle {
-    inset-inline-start: 78px;
-    border-inline-start: none;
-    border-start-end-radius: 10px;
-    border-end-end-radius: 10px;
-  }
-
-  .dock-left-handle.is-open {
-    inset-inline-start: 334px;
-  }
-
-  :is(.drawer-edge-handle, .dock-left-handle):hover {
+  .drawer-edge-handle:hover {
     color: var(--ink);
   }
 
-  :is(.drawer-edge-handle, .dock-left-handle).is-open svg,
-  [dir="rtl"] :is(.drawer-edge-handle, .dock-left-handle):not(.is-open) svg {
+  .drawer-edge-handle.is-open svg,
+  [dir="rtl"] .drawer-edge-handle:not(.is-open) svg {
     transform: scaleX(-1);
   }
 
-  [dir="rtl"] :is(.drawer-edge-handle, .dock-left-handle).is-open svg {
+  [dir="rtl"] .drawer-edge-handle.is-open svg {
     transform: none;
   }
 }
@@ -1267,8 +1400,7 @@ html:has(.locale-shell[lang="ar"]) {
     display: contents;
   }
 
-  .drawer-edge-handle,
-  .dock-left-handle {
+  .drawer-edge-handle {
     display: none;
   }
 
@@ -1388,28 +1520,6 @@ html:has(.locale-shell[lang="ar"]) {
     padding: 0 16px 8px;
   }
 
-  .sheet-tools .lex-switch {
-    flex: 1 1 100%;
-  }
-
-  .sheet-tools :is(.viz-export, .viz-table-toggle) {
-    flex: 1;
-  }
-
-  .sheet-tools .viz-export-trigger {
-    width: 100%;
-  }
-
-  .sheet-tools .viz-export:has(.viz-export-menu) {
-    order: 1;
-    flex: 1 1 100%;
-  }
-
-  .viz-export-menu {
-    margin-top: 8px;
-    box-shadow: none;
-  }
-
   @keyframes sheet-in {
     from { transform: translateY(24px); opacity: 0; }
   }
@@ -1433,5 +1543,351 @@ html:has(.locale-shell[lang="ar"]) {
 
   .status-bar .surah-picker .icon {
     inset-inline-end: 4px;
+  }
+}
+
+/* A view's own notes, under the shared explainer on the Explain tab. */
+.viz-help-portal:empty {
+  display: none;
+}
+
+.viz-help-notes {
+  margin-block: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.viz-help-notes h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.viz-help-notes p,
+.viz-help-notes dd {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+.viz-help-notes dl {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.viz-help-notes dt {
+  font-weight: 600;
+}
+
+/* The options button says what it is where there is room for the words. */
+.status-bar-options-label {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .status-bar-options {
+    width: auto;
+    padding-inline: 10px 12px;
+    gap: 6px;
+    font: 500 13px/1 var(--font-sans), sans-serif;
+  }
+
+  .status-bar-options-label {
+    display: inline;
+  }
+}
+
+/* ── The thread: where the reader has been, and where to go on ──────────── */
+
+/* One line under the title row, there from the start so that the picture
+   does not move when a press fills it. */
+.thread {
+  order: 9;
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 4px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.thread-invite {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-inline: 8px;
+  overflow: hidden;
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-hint {
+  flex: 1 1 auto;
+  margin: 0;
+  padding-inline: 8px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.thread-trail {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(36vw, 440px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.thread-trail ol {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-trail li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-muted);
+}
+
+/* The chevron points the way the trail runs. */
+.thread-trail li > .icon {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] .thread-trail li > .icon {
+  transform: rotate(90deg);
+}
+
+.thread-stop {
+  max-width: 170px;
+  height: 28px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.thread-stop[aria-current="step"] {
+  color: var(--ink);
+  font-weight: 600;
+  cursor: default;
+}
+
+/* The steps keep their width; the sentence or the trail before them gives way. */
+.thread-steps {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.thread-thing {
+  flex: 0 1 auto;
+  max-width: 11em;
+  overflow: hidden;
+  color: var(--ink-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-step {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* With less room, the sentence and the name (it is in the row above) make way for the steps. */
+@media (max-width: 1279px) {
+  .thread:has(.thread-steps) .thread-invite,
+  .thread-thing {
+    display: none;
+  }
+
+  /* One line always: views place their own controls right under it. */
+  .thread-steps {
+    flex-shrink: 1;
+    justify-content: safe flex-end;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .thread-step {
+    padding-inline: 9px;
+  }
+}
+
+:is(.thread-stop, .thread-step):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .thread-stop:not([aria-current="step"]):hover {
+    background: var(--tint);
+    color: var(--ink);
+  }
+
+  .thread-step:hover {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
+/* The same steps in the details panel, under the ayahs. */
+.thread-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block: 12px;
+}
+
+.thread-panel-title {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.thread-panel .thread-step {
+  height: 32px;
+}
+
+/* Every button of the title row says what it is: a small word under the
+   sign, and beside it where there is room. */
+.status-bar-btn-label {
+  font: 500 10px/1 var(--font-sans), sans-serif;
+  white-space: nowrap;
+}
+
+.status-bar-sheets .ui-icon-btn:has(.status-bar-btn-label) {
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  min-width: 44px;
+  padding-inline: 4px;
+}
+
+@media (min-width: 1200px) {
+  .status-bar-sheets .ui-icon-btn:has(.status-bar-btn-label) {
+    flex-direction: row;
+    gap: 6px;
+    padding-inline: 10px 12px;
+  }
+
+  .status-bar-btn-label {
+    font-size: 13px;
+  }
+
+  .status-bar-options .status-bar-btn-label {
+    display: none;
+  }
+}
+
+.ui-viz-switcher-all {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-secondary);
+}
+
+/* The name of the pressed thing, on its way to the next picture. */
+.thread-ghost {
+  position: fixed;
+  z-index: 60;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink, #14110c);
+  font: 600 15px/1.4 var(--font-sans), sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+}
+
+@media (max-width: 980px) {
+  /* A phone: the trail on a line of its own once there is one, the steps
+     under it; each slides sideways. The second line comes with a change of
+     picture, never with a press. */
+  .thread {
+    flex-wrap: wrap;
+    min-height: 41px;
+    padding-inline: 0;
+  }
+
+  /* The sentence gives its line to the steps once something is held. */
+  .thread-invite {
+    display: none;
+  }
+
+  .thread-hint {
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  .thread-steps,
+  .thread-trail {
+    flex: 1 1 100%;
+    max-width: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .thread-steps {
+    justify-content: flex-start;
+  }
+
+  :is(.thread-stop, .thread-step) {
+    height: 36px;
+  }
+
+  /* The reader has its own bar; there the thread stands alone above the tabs,
+     and only once there is something on it. */
+  [data-view="dependency-tree"] .status-bar:not([data-state="failed"]):has(.thread-trail, .thread-steps) {
+    display: flex;
+    top: auto;
+    bottom: calc(var(--bottom-bar-h) + 8px);
+    padding: 2px 4px;
+  }
+
+  /* A guided first task has that place while it runs. */
+  [data-view="dependency-tree"]:has(.mission-checklist) .status-bar:not([data-state="failed"]):has(.thread-trail, .thread-steps) {
+    display: none;
+  }
+
+  [data-view="dependency-tree"] .status-bar:not([data-state="failed"]) > :not(.thread) {
+    display: none;
+  }
+
+  [data-view="dependency-tree"] .status-bar:not([data-state="failed"]) .thread {
+    padding-top: 0;
+    border-top: none;
   }
 }

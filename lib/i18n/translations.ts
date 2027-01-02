@@ -22,7 +22,6 @@ export interface Translations {
     surahDistribution: string;
     radialSura: string;
     rootNetwork: string;
-    arcFlow: string;
     dependencyTree: string;
     sankeyFlow: string;
     corpusArchitecture: string;
@@ -68,7 +67,6 @@ export const translations: Record<Language, Translations> = {
         surahDistribution: "Surah Distribution",
         radialSura: "Radial Sura",
         rootNetwork: "Root Network",
-        arcFlow: "Arc Flow",
         dependencyTree: "Dependency Tree",
         sankeyFlow: "Sankey Flow",
         corpusArchitecture: "Corpus Architecture",
@@ -112,7 +110,6 @@ export const translations: Record<Language, Translations> = {
         surahDistribution: "توزيع السور",
         radialSura: "خريطة دائرية",
         rootNetwork: "شبكة الجذور",
-        arcFlow: "تدفق القوس",
         dependencyTree: "شجرة التبعية",
         sankeyFlow: "تدفق سانكي",
         corpusArchitecture: "هيكل القرآن",

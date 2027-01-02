@@ -1,9 +1,9 @@
 /**
  * The ring's camera: scale, centre and turn.
  *
- * Zooming in also turns the ring about the pointer, so that by the time the
- * words are large enough to read their lines are level. Dragging at reading
- * size turns it like a dial, which brings the next ayahs in level too.
+ * Zooming keeps what is under the pointer where it is, and never turns the ring
+ * on the way in. Choosing an ayah is what brings its lines level; dragging at
+ * reading size turns the ring like a dial, which brings the next ayahs in too.
  */
 export interface Camera {
   /** Pixels per em. */
@@ -46,33 +46,33 @@ export interface ZoomLimits {
 /** Room for the ayah number before a line, in ems. */
 export const EDGE_ROOM = 1.9;
 
+/** The pointer itself, or, when it is beside the words, the nearest place on them: zooming never ends in the empty middle. */
+function anchor(camera: Camera, px: number, py: number, { inner, outer }: ZoomLimits): [number, number] {
+  const distance = Math.hypot(px - camera.x, py - camera.y);
+  if (distance < 1) return [px, py];
+  const on = Math.min(outer * camera.k, Math.max(inner * camera.k, distance)) / distance;
+  return [camera.x + (px - camera.x) * on, camera.y + (py - camera.y) * on];
+}
+
 export function zoomAt(camera: Camera, px: number, py: number, factor: number, limits: ZoomLimits): Camera {
-  const min = Math.min(limits.fit.k, limits.read);
-  const k = Math.min(limits.max, Math.max(min, camera.k * factor));
+  const { fit } = limits;
+  const k = Math.min(limits.max, Math.max(fit.k, camera.k * factor));
   const ratio = k / camera.k;
   if (ratio === 1) return camera;
-  let next: Camera = { k, x: px + (camera.x - px) * ratio, y: py + (camera.y - py) * ratio, turn: camera.turn };
+  if (ratio < 1 && k === fit.k) return { ...fit };
+  const [ax, ay] = ratio > 1 ? anchor(camera, px, py, limits) : [px, py];
+  const next: Camera = { k, x: ax + (camera.x - ax) * ratio, y: ay + (camera.y - ay) * ratio, turn: camera.turn };
+  if (ratio > 1) return next;
 
-  if (ratio > 1) {
-    if (camera.k >= limits.read) return next;
-    const share = Math.min(1, Math.log(ratio) / Math.log(limits.read / camera.k));
-    // Always level towards the left of the ring: there an Arabic line starts
-    // at the ring and the next ayah is the one below.
-    const distance = Math.hypot(px - next.x, py - next.y);
-    const angle = distance < 1 ? Math.PI : Math.atan2(py - next.y, px - next.x);
-    next = turnAbout(next, px, py, nearestTurn(Math.PI - angle) * share);
-    // Lines settle with their first word at the free edge of the screen, so no
-    // panel covers it and a zoom aimed beside the ring still lands on words.
-    next.x += (limits.edge + (limits.inner - EDGE_ROOM) * k - next.x) * share;
-  } else {
-    const left = Math.log(camera.k / min);
-    const share = left <= 0 ? 1 : Math.min(1, -Math.log(ratio) / left);
-    if (share === 1) return { ...limits.fit };
-    next = turnAbout(next, px, py, -nearestTurn(camera.turn) * share);
-    next.x += (limits.fit.x - next.x) * share;
-    next.y += (limits.fit.y - next.y) * share;
-  }
-  return next;
+  // On the way out the ring turns upright again about the pointer, and its
+  // centre may stray less and less, so the whole ring is framed at the end
+  // without a jump. Out from where one zoomed in, nothing is moved at all.
+  const back = turnAbout(next, px, py, -nearestTurn(camera.turn) * (Math.log(ratio) / Math.log(fit.k / camera.k)));
+  const left = (k / fit.k - 1) / (camera.k / fit.k - 1);
+  const room = Math.max(limits.outer * (k - fit.k), Math.hypot(camera.x - fit.x, camera.y - fit.y) * left);
+  const astray = Math.hypot(back.x - fit.x, back.y - fit.y);
+  if (astray <= room) return back;
+  return { ...back, x: fit.x + ((back.x - fit.x) / astray) * room, y: fit.y + ((back.y - fit.y) / astray) * room };
 }
 
 /** Keep some of the words on screen however far the ring is dragged. */

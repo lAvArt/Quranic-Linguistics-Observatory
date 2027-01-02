@@ -9,8 +9,7 @@ import { useZoom } from "@/lib/hooks/useZoom";
 import { usePortalTarget } from "@/lib/hooks/usePortalTarget";
 import { SURAH_NAMES, surahDisplayName } from "@/lib/data/surahData";
 import { useLocale, useTranslations } from "next-intl";
-import { useVizControl } from "@/lib/hooks/VizControlContext";
-import { VizExplainerDialog, HelpIcon } from "@/components/ui/VizExplainerDialog";
+import VizHelpNotes from "@/components/ui/VizHelpNotes";
 import { estimateLabelWidth, fitLabels, spreadDown, type LabelBox } from "@/lib/viz/labelPlacement";
 import { useVisibleArea, type VisibleArea } from "@/lib/viz/useVisibleArea";
 
@@ -44,6 +43,12 @@ const AXIS_PX = 12;
 /** A dot answers to a pointer this far from its edge or closer. */
 const HIT_SLACK_PX = 12;
 const NAMED_SURAHS = 5;
+/** Zoomed in this far, every surah with room beside its dot is named. */
+const NAME_ALL_FROM = 1.8;
+/** A disc this large carries its count inside. */
+const COUNT_INSIDE_FROM = 10;
+/** Names closer than this share one column. */
+const NAME_COLUMN_PX = 120;
 /** Height of that row; the hover card must not slide under it. */
 const TOP_ROW_SPACE = 60;
 /** Below this width the chart gives up side space to the dots. */
@@ -74,9 +79,7 @@ export default function SurahDistributionGraph({
         onZoom: (transform) => gRef.current?.style.setProperty("--label-unit", `${1 / transform.k}px`),
         onZoomEnd: (transform) => setZoomScale(transform.k),
     });
-    const [showHelp, setShowHelp] = useState(false);
     const [hoveredSurah, setHoveredSurah] = useState<number | null>(null);
-    const { isLeftSidebarOpen } = useVizControl();
 
     const surahs = useMemo(() => {
         const bySurah = new Map<number, { words: number; ayahs: Set<number>; firstTokenId: string; firstRootTokenId: string | null; roots: Map<string, number> }>();
@@ -104,11 +107,23 @@ export default function SurahDistributionGraph({
 
         const maxWords = Math.max(1, ...surahs.map(([, d]) => d.words));
         const maxAyahs = Math.max(1, ...surahs.map(([, d]) => d.ayahs.size));
-        const xScale = d3.scaleLinear().domain([1, 114]).range([left + 8, right]);
         // Height is the labelled quantity (words). Radius is a second, quieter
         // one (ayahs), kept in a small range so the two don't compete.
         const yScale = d3.scaleSqrt().domain([0, maxWords]).nice().range([bottom, top]);
         const radiusScale = d3.scaleSqrt().domain([1, maxAyahs]).range(compact ? [2.5, 6.5] : [3, 9]);
+        // With a root chosen the question is where that root is, so a disc's
+        // area becomes the root's words there and ayahs give the size up.
+        const rootCounts = new Map(surahs.map(([id, d]) => [id, highlightRoot ? d.roots.get(highlightRoot) ?? 0 : 0]));
+        const maxRoot = Math.max(...rootCounts.values(), 0);
+        const largest = compact ? 17 : 24;
+        const rootScale = d3.scaleSqrt().domain([0, Math.max(maxRoot, 12)]).range([0, largest]);
+        // The first surahs are often the largest discs: keep them off the scale's numbers.
+        const xScale = d3.scaleLinear().domain([1, 114]).range([left + (maxRoot ? largest : 8), right]);
+        const radiusOf = (id: number, ayahs: number) => {
+            if (!maxRoot) return radiusScale(ayahs);
+            const count = rootCounts.get(id) ?? 0;
+            return count ? Math.max(3, rootScale(count)) : 2;
+        };
 
         const nodes: SurahNode[] = surahs.map(([id, data]) => {
             let dominantRoot = `surah-${id}`;
@@ -123,7 +138,7 @@ export default function SurahDistributionGraph({
                 ayahCount: data.ayahs.size,
                 x: xScale(id),
                 y: yScale(data.words),
-                radius: radiusScale(data.ayahs.size),
+                radius: radiusOf(id, data.ayahs.size),
                 // Revelation place uses the theme-stable --viz-cat-* tokens, not
                 // --accent/--accent-2, which swap hues between light and dark.
                 color:
@@ -133,7 +148,7 @@ export default function SurahDistributionGraph({
                             ? getIdentityColor(dominantRoot, theme)
                             : SURAH_NAMES[id]?.revelationPlace === "madinah" ? "var(--viz-cat-madani)" : "var(--viz-cat-makki)",
                 firstTokenId: data.firstRootTokenId ?? data.firstTokenId,
-                rootCount: highlightRoot ? data.roots.get(highlightRoot) ?? 0 : 0,
+                rootCount: rootCounts.get(id) ?? 0,
             };
         });
 
@@ -149,45 +164,60 @@ export default function SurahDistributionGraph({
     const rootSurahs = nodes.filter((node) => node.rootCount > 0).length;
     // A root that is absent here should not grey the whole chart out.
     const filtering = rootTotal > 0;
+    const byRoot = useMemo(() => nodes.filter((node) => node.rootCount > 0).sort((a, b) => b.rootCount - a.rootCount), [nodes]);
+    // Small discs are drawn last: a large one must not hide them.
+    const drawn = useMemo(() => [...nodes].sort((a, b) => b.radius - a.radius || a.id - b.id), [nodes]);
 
-    // Names of the longest surahs and as many counts as fit, in user units.
+    // The surahs that matter most (the longest, or the richest in the root) and
+    // as many other names or counts as fit, in user units.
     const labels = useMemo(() => {
         const unit = 1 / zoomScale;
-        const longest = [...nodes].sort((a, b) => b.tokenCount - a.tokenCount).slice(0, NAMED_SURAHS).sort((a, b) => a.y - b.y);
+        const ranked = filtering ? byRoot : [...nodes].sort((a, b) => b.tokenCount - a.tokenCount);
+        const longest = ranked.slice(0, NAMED_SURAHS).sort((a, b) => a.y - b.y);
         const rows = spreadDown(longest.map((node) => node.y), (LABEL_PX + 4) * unit);
         // Neighbouring names share one left edge past all their dots: a name
         // beside its own dot alone would read as belonging to the next one.
         const starts = longest.map((node) => node.x + node.radius + 26 * unit);
         let group: number[] = [];
         rows.forEach((y, i) => {
-            if (i > 0 && y - rows[i - 1] > 2 * LABEL_PX * unit) group = [];
+            const isApart = i > 0 && (y - rows[i - 1] > 2 * LABEL_PX * unit || Math.abs(starts[i] - starts[i - 1]) > NAME_COLUMN_PX * unit);
+            if (isApart) group = [];
             group.push(i);
             const edge = Math.max(...group.map((j) => starts[j]));
             for (const j of group) starts[j] = edge;
         });
         const names = longest.map((node, i) => {
             const text = filtering && node.rootCount ? `${node.name} (${fmt(node.rootCount)})` : node.name;
-            return { node, text, x: starts[i], y: rows[i] };
-        });
-        const nameBoxes: LabelBox[] = names.map(({ node, text, x, y }) => {
+            // Near the right edge the name turns to the dot's left.
             const width = estimateLabelWidth(text, LABEL_PX) * unit;
-            return { id: `name-${node.id}`, x: x + width / 2, y, width, height: LABEL_PX * unit };
+            const flipped = starts[i] + width > right;
+            return { node, text, x: flipped ? node.x - node.radius - 26 * unit - width : starts[i], y: rows[i], width, flipped };
         });
+        const nameBoxes: LabelBox[] = names.map(({ node, x, y, width }) => ({ id: `name-${node.id}`, x: x + width / 2, y, width, height: LABEL_PX * unit }));
         const named = new Set(longest.map((node) => node.id));
-        const counted = nodes.filter((node) => node.rootCount > 0 && !named.has(node.id)).sort((a, b) => b.rootCount - a.rootCount);
-        const countY = (node: SurahNode) => node.y - node.radius - 10 * unit;
+        const others = filtering
+            ? byRoot.filter((node) => !named.has(node.id)).map((node) => ({ node, text: fmt(node.rootCount) }))
+            : zoomScale >= NAME_ALL_FROM
+                ? ranked.filter((node) => !named.has(node.id)).map((node) => ({ node, text: node.name }))
+                : [];
+        const placed = others.map(({ node, text }) => ({
+            node,
+            text,
+            // The root's discs grow with the zoom, so more counts move inside.
+            y: filtering && node.radius * zoomScale >= COUNT_INSIDE_FROM ? node.y : node.y - node.radius - 9 * unit,
+        }));
         const fitted = fitLabels([
             ...nameBoxes,
-            ...counted.map((node) => ({
+            ...placed.map(({ node, text, y }) => ({
                 id: String(node.id),
                 x: node.x,
-                y: countY(node),
-                width: estimateLabelWidth(fmt(node.rootCount), LABEL_PX) * unit,
+                y,
+                width: estimateLabelWidth(text, LABEL_PX) * unit,
                 height: LABEL_PX * unit,
             })),
         ]);
-        return { names, counts: counted.filter((node) => fitted.has(String(node.id))).map((node) => ({ node, y: countY(node) })) };
-    }, [filtering, fmt, nodes, zoomScale]);
+        return { names, counts: placed.filter(({ node }) => fitted.has(String(node.id))) };
+    }, [byRoot, filtering, fmt, nodes, right, zoomScale]);
 
     const hovered = nodes.find((node) => node.id === hoveredSurah) ?? null;
 
@@ -201,10 +231,13 @@ export default function SurahDistributionGraph({
             let best: SurahNode | null = null;
             let bestDistance = Infinity;
             for (const node of nodes) {
-                const distance = (Math.hypot(node.x - point.x, node.y - point.y) - node.radius) * matrix.a;
+                // Discs overlap, so the nearest centre in reach wins, not the
+                // nearest edge: a large disc would swallow its neighbours.
+                const distance = Math.hypot(node.x - point.x, node.y - point.y) * matrix.a;
+                if (distance - node.radius * matrix.a > HIT_SLACK_PX) continue;
                 if (distance < bestDistance) [best, bestDistance] = [node, distance];
             }
-            return bestDistance <= HIT_SLACK_PX ? best : null;
+            return best;
         },
         [gRef, nodes]
     );
@@ -239,9 +272,12 @@ export default function SurahDistributionGraph({
                 className="viz-container"
                 style={{ width: "100%", height: "100%", position: "absolute", top: 0, left: 0 }}
             >
-                <p className="surah-dist-caption" style={{ top: area.y + (layout.compact ? 12 : 24), left: area.x + 12, width: Math.max(0, area.width - 24), textAlign: "center" }} data-testid="surah-distribution-caption">
+                <p className="viz-caption" style={{ top: area.y + (layout.compact ? 12 : 20), left: area.x + 12, width: Math.max(0, area.width - 24) }} data-testid="surah-distribution-caption">
                     {highlightRoot && nodes.length > 0
-                        ? t("rootSummary", { root: `\u2068${highlightRoot}\u2069`, count: rootTotal, surahs: rootSurahs })
+                        ? t("rootSummary", { root: `\u2068${highlightRoot}\u2069`, count: rootTotal, surahs: rootSurahs }) +
+                          (byRoot.length > 1 && byRoot[0].rootCount > byRoot[1].rootCount
+                              ? t("rootMost", { surah: `\u2068${byRoot[0].name}\u2069`, count: fmt(byRoot[0].rootCount) })
+                              : "")
                         : t("caption")}
                 </p>
                 <svg
@@ -285,31 +321,59 @@ export default function SurahDistributionGraph({
                             </text>
                         </g>
 
-                        <g className="surah-nodes">
+                        {/* A stem down to the axis makes the height a length to compare. */}
+                        <g className="surah-stems">
                             {nodes.map((node) => (
+                                <line
+                                    key={node.id}
+                                    x1={node.x}
+                                    x2={node.x}
+                                    y1={node.y}
+                                    y2={bottom}
+                                    stroke={node.color}
+                                    strokeWidth={hoveredSurah === node.id ? 2.5 : 1.25}
+                                    opacity={hoveredSurah === node.id ? 0.9 : filtering ? (node.rootCount ? 0.26 : 0.1) : 0.34}
+                                    vectorEffect="non-scaling-stroke"
+                                />
+                            ))}
+                        </g>
+
+                        <g className="surah-nodes">
+                            {drawn.map((node) => (
                                 <g
                                     key={node.id}
                                     className="surah-node-group"
                                     data-surah={node.id}
                                     data-root-count={node.rootCount}
-                                    opacity={filtering && node.rootCount === 0 ? 0.28 : 1}
+                                    opacity={filtering && node.rootCount === 0 ? 0.45 : 1}
                                 >
-                                    {node.rootCount > 0 && (
-                                        <circle className="surah-root-ring" cx={node.x} cy={node.y} r={node.radius + 2.5} fill="none" stroke="var(--selection)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-                                    )}
-                                    <circle className="surah-dot" cx={node.x} cy={node.y} r={node.radius} fill={node.color} />
+                                    <circle
+                                        className="surah-dot"
+                                        cx={node.x}
+                                        cy={node.y}
+                                        r={node.radius}
+                                        fill={node.color}
+                                        fillOpacity={node.rootCount > 0 ? 0.55 : 1}
+                                        stroke={node.rootCount > 0 ? "var(--selection)" : "none"}
+                                        strokeWidth={1.25}
+                                        vectorEffect="non-scaling-stroke"
+                                    />
                                 </g>
                             ))}
                         </g>
 
                         <g className="surah-labels" style={labelFont(LABEL_PX)}>
-                            {labels.names.map(({ node, text, x, y }) => (
+                            {labels.names.map(({ node, text, x, y, width, flipped }) => (
                                 <g key={node.id}>
                                     {/* Outlined, so a line stays visible where it crosses another dot. */}
                                     {["var(--bg-0)", "var(--ink-secondary)"].map((stroke, i) => (
                                         <path
                                             key={stroke}
-                                            d={`M${node.x + node.radius + 3 / zoomScale},${node.y} L${x - 4 / zoomScale},${y}`}
+                                            d={
+                                                flipped
+                                                    ? `M${node.x - node.radius - 3 / zoomScale},${node.y} L${x + width + 2 / zoomScale},${y}`
+                                                    : `M${node.x + node.radius + 3 / zoomScale},${node.y} L${x - 4 / zoomScale},${y}`
+                                            }
                                             stroke={stroke}
                                             strokeWidth={i === 0 ? 4 : 1.5}
                                             fill="none"
@@ -321,9 +385,9 @@ export default function SurahDistributionGraph({
                                     </text>
                                 </g>
                             ))}
-                            {labels.counts.map(({ node, y }) => (
+                            {labels.counts.map(({ node, text, y }) => (
                                 <text key={node.id} className="surah-count" x={node.x} y={y} dy="0.35em" textAnchor="middle">
-                                    {fmt(node.rootCount)}
+                                    {text}
                                 </text>
                             ))}
                         </g>
@@ -342,7 +406,7 @@ export default function SurahDistributionGraph({
             </div>
 
             {portalTarget && createPortal(
-                <div className={`viz-left-stack ${!isLeftSidebarOpen ? 'collapsed' : ''}`}>
+                <div className="viz-left-stack">
                     <div className="viz-left-panel viz-zoom-panel">
                         <span className="eyebrow" style={{ fontSize: "0.7em" }}>{ts("zoom")}</span>
                         <div className="viz-zoom-row">
@@ -352,11 +416,8 @@ export default function SurahDistributionGraph({
                         </div>
                     </div>
 
-                    <div className="viz-legend" style={{ marginTop: 'auto' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', justifyContent: 'space-between', width: '100%' }}>
-                            <span className="eyebrow" style={{ fontSize: '0.7em' }}>{ts("legend")}</span>
-                            <HelpIcon onClick={() => setShowHelp(true)} />
-                        </div>
+                    <div className="viz-legend" data-tour-id="viz-legend">
+                        <span className="viz-legend-title">{ts("legend")}</span>
                         {lexicalColorMode === "theme" ? (
                             <>
                                 <LegendDot color="var(--viz-cat-makki)" label={ts("makki")} />
@@ -372,22 +433,19 @@ export default function SurahDistributionGraph({
                         )}
                         {highlightRoot && (
                             <div className="viz-legend-item">
-                                <div className="viz-legend-dot" style={{ width: 12, height: 12, border: "2px solid var(--selection)" }} />
+                                <div className="viz-legend-dot" style={{ width: 12, height: 12, border: "1.5px solid var(--selection)" }} />
                                 <span>{t("selectedRoot", { root: highlightRoot })}</span>
                             </div>
                         )}
                         {/* Encoding notes, not categories, so no swatch dot. */}
-                        <p className="viz-legend-note">{t("sizeAyahs")}</p>
+                        <p className="viz-legend-note">{t(filtering ? "sizeRoot" : "sizeAyahs")}</p>
                         <p className="viz-legend-note">{t("heightWords")}</p>
                     </div>
                 </div>,
                 portalTarget
             )}
 
-            <VizExplainerDialog
-                isOpen={showHelp}
-                onClose={() => setShowHelp(false)}
-                content={{
+            <VizHelpNotes content={{
                     title: t("Help.title"),
                     description: t("Help.description"),
                     sections: [
@@ -396,19 +454,9 @@ export default function SurahDistributionGraph({
                         { label: t("Help.highlightsLabel"), text: t("Help.highlightsText") },
                     ]
                 }}
-                theme={theme}
             />
 
             <style jsx global>{`
-                .surah-dist-caption {
-                    position: absolute;
-                    z-index: 2;
-                    margin: 0;
-                    font-size: 0.82rem;
-                    line-height: 1.5;
-                    color: var(--ink-secondary);
-                    pointer-events: none;
-                }
                 .surah-labels text {
                     fill: var(--ink);
                     font-weight: 600;

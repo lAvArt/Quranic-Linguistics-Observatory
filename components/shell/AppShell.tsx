@@ -7,7 +7,9 @@ import SiteHeader from "@/components/shell/SiteHeader";
 import StatusBar from "@/components/shell/StatusBar";
 import JourneyRail from "@/components/shell/JourneyRail";
 import ContextDrawer from "@/components/shell/ContextDrawer";
-import GraphToolbar, { SheetVizControls, type VizControlsProps } from "@/components/shell/GraphToolbar";
+import ViewTools, { type VizControlsProps } from "@/components/shell/ViewTools";
+import ThreadBar, { ThreadSteps } from "@/components/shell/ThreadBar";
+import { useThread } from "@/components/shell/useThread";
 import VisualizationViewport from "@/components/home/VisualizationViewport";
 import DisplaySettingsPanel from "@/components/ui/DisplaySettingsPanel";
 import CommandBar from "@/components/search/CommandBar";
@@ -26,7 +28,8 @@ import {
 import { READER_MODE, SITE_NAV_EVENT, chartPlace, readingPlace, type SiteNavId } from "@/lib/config/siteNav";
 import { readLastPlaces, rememberChart } from "@/lib/hooks/useLastPlaces";
 import { useVizControl } from "@/lib/hooks/VizControlContext";
-import { isRenderableVizMode } from "@/lib/hooks/useVizModeState";
+import { renderableVizMode } from "@/lib/hooks/useVizModeState";
+import { parseAyahFocusId } from "@/lib/viz/focusId";
 import { useEdgeSwipe } from "@/lib/hooks/useEdgeSwipe";
 import type { CorpusOverviewData } from "@/lib/corpus/overviewData";
 import type { ThemePreferenceState } from "@/lib/theme/themePreferences";
@@ -35,11 +38,6 @@ interface AppShellProps {
   initialCorpusData: CorpusOverviewData;
   initialThemePreference: ThemePreferenceState;
 }
-
-/** Persists the left dock's collapsed/expanded state across sessions — its
- *  own key (not folded into useHomePageController's viz-state blob) since
- *  it's dock chrome, not a viz preference. */
-const LEFT_DOCK_STORAGE_KEY = "quran-corpus-left-dock";
 
 /** A URL carrying any of these asks for something specific. */
 const DEEP_LINK_PARAMS = ["viz", "surah", "ayah", "root", "lemma", "token"] as const;
@@ -50,6 +48,7 @@ const OPEN_POPOVER_SELECTOR = '[role="dialog"], [role="menu"]';
 
 function AppShellContent({ initialCorpusData, initialThemePreference }: AppShellProps) {
   const t = useTranslations("Index");
+  const tThread = useTranslations("Thread");
   const locale = useLocale();
   // Flips true once the deep-link stage/apply chain below (searchParams ->
   // pendingDeepLink -> navigateToResult) has settled — either there was
@@ -74,8 +73,10 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
   // arrive after a newer write. The address bar is always current: params that
   // no longer match it are stale and are dropped.
   const lastAppliedParamsRef = useRef<string | null>(null);
-  const markUrlSynced = useCallback((search: string) => {
+  const noteUrlWriteRef = useRef<(search: string, method: "push" | "replace") => void>(() => {});
+  const markUrlSynced = useCallback((search: string, method: "push" | "replace") => {
     lastAppliedParamsRef.current = search;
+    noteUrlWriteRef.current(search, method);
   }, []);
   const searchParams = useSearchParams();
   const [openedByDeepLink] = useState(() => DEEP_LINK_PARAMS.some((key) => searchParams.get(key)));
@@ -87,51 +88,46 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     !openedByDeepLink
   );
   const vizControl = useVizControl();
-  // Expanded by default so the zoom controls + legend are always visible in a
-  // fixed, predictable dock (top-anchored, grows downward). Collapsible on demand.
-  const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState(false);
-  // The dock collapses on desktop only; a phone shows the panel as a sheet.
-  const dockCollapsed = isLeftPanelCollapsed && !c.isMobileViewport;
-
-  // Hydrate the collapsed state from localStorage once mounted. Starting
-  // from the `false` default above (rather than a lazy useState initializer
-  // reading localStorage directly) keeps the server-rendered markup and the
-  // client's first render identical — no hydration mismatch — then this
-  // effect reconciles to the stored value right after, same pattern as
-  // useHomePageController's own localStorage hydration.
+  // The thread: the thing in hand, its next steps, and the trail of stops.
+  const thread = useThread({
+    vizMode: c.vizMode,
+    selectedSurahId: c.selectedSurahId,
+    selectedRoot: c.selectedRoot,
+    focusedToken: c.focusedToken,
+    focusedTokenId: c.focusedTokenId,
+    focusedAyah: c.focusedAyah,
+    allTokens: c.allTokens,
+    takeStep: c.takeStep,
+    viewport: c.mainVizRef,
+  });
+  const noteArrivalRef = useRef(thread.noteArrival);
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem(LEFT_DOCK_STORAGE_KEY) === "true") {
-        setIsLeftPanelCollapsed(true);
-      }
-    } catch {
-      // Ignore localStorage errors (private mode, quota, disabled storage, etc.)
-    }
-  }, []);
-
-  // Calm entry collapses the dock for THIS landing only — skip persisting
-  // that programmatic collapse so future organic visits aren't affected.
-  // Re-set to true before each such setIsLeftPanelCollapsed call.
-  const skipNextDockPersistRef = useRef(false);
-  useEffect(() => {
-    if (skipNextDockPersistRef.current) {
-      skipNextDockPersistRef.current = false;
-      return;
-    }
-    try {
-      window.localStorage.setItem(LEFT_DOCK_STORAGE_KEY, String(isLeftPanelCollapsed));
-    } catch {
-      // Ignore localStorage errors
-    }
-  }, [isLeftPanelCollapsed]);
+    noteUrlWriteRef.current = thread.noteUrlWrite;
+    noteArrivalRef.current = thread.noteArrival;
+  }, [thread.noteUrlWrite, thread.noteArrival]);
+  // The view's options: a panel beside the rail on a desktop, a sheet on a
+  // phone. VizControlContext owns the state and remembers it on a desktop.
+  const optionsOpen = c.isLeftSidebarOpen;
+  const setOptionsOpen = vizControl.setLeftSidebarOpen;
 
   // Edge-swipe gestures (touch): swipe in from the left edge to reveal the legend,
   // from the right edge to reveal the inspector; swipe back over a panel to dismiss.
   // Desktop-layout touch screens only. On a phone both panels are sheets that
   // rise from the bottom, so a sideways swipe opening one read as backwards —
   // and a swipe from the screen edge is the browser's own back gesture there.
-  const handleOpenLeft = useCallback(() => setIsLeftPanelCollapsed(false), []);
-  const handleCloseLeft = useCallback(() => setIsLeftPanelCollapsed(true), []);
+  // A narrow desktop window has room for one panel beside the picture: the
+  // one just opened stays, the other shuts.
+  const panelsWere = useRef({ options: optionsOpen, details: c.isSidebarOpen });
+  useEffect(() => {
+    const were = panelsWere.current;
+    panelsWere.current = { options: optionsOpen, details: c.isSidebarOpen };
+    if (!optionsOpen || !c.isSidebarOpen || c.isMobileViewport || window.innerWidth >= 1200) return;
+    if (!were.details) setOptionsOpen(false);
+    else c.setIsSidebarOpen(false);
+  }, [optionsOpen, c.isSidebarOpen, c.isMobileViewport, c.setIsSidebarOpen, setOptionsOpen]);
+
+  const handleOpenLeft = useCallback(() => setOptionsOpen(true), [setOptionsOpen]);
+  const handleCloseLeft = useCallback(() => setOptionsOpen(false), [setOptionsOpen]);
   const handleOpenRight = useCallback(() => c.setIsSidebarOpen(true), [c.setIsSidebarOpen]);
   const handleCloseRight = useCallback(() => c.setIsSidebarOpen(false), [c.setIsSidebarOpen]);
 
@@ -143,7 +139,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
   }, [c.setIsSidebarOpen]);
 
   useEdgeSwipe({
-    leftOpen: !isLeftPanelCollapsed,
+    leftOpen: optionsOpen,
     rightOpen: c.isSidebarOpen,
     openLeft: handleOpenLeft,
     closeLeft: handleCloseLeft,
@@ -184,6 +180,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     const { pathname } = window.location;
     const onPopState = () => {
       if (window.location.pathname !== pathname) return;
+      noteArrivalRef.current(window.location.search);
       const sp = new URLSearchParams(window.location.search);
       if (DEEP_LINK_PARAMS.some((key) => sp.get(key))) applyParamsRef.current(sp.toString());
     };
@@ -208,7 +205,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
     const calmEntry = isArrival && sp.get("entry") === "calm";
     // Only honour ?viz= when it names a real, renderable mode — an unknown
     // value must not steer navigation.
-    const viz = isRenderableVizMode(vizParam) ? vizParam : null;
+    const viz = renderableVizMode(vizParam);
     navigateToResult({
       id: "deeplink",
       kind: "ayah",
@@ -226,16 +223,9 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         calmEntry,
       },
     }, { keepPanels: !isArrival });
-    if (calmEntry && c.isMobileViewport) {
-      // Mobile: chrome-light first contact — both sheets stay closed until
-      // the reader opens one. The dock's collapsed state is a desktop notion.
-    } else if (calmEntry) {
-      // Desktop: the view's own controls are there; the details open only
-      // when the link names something to give the details of.
-      skipNextDockPersistRef.current = true;
-      setIsLeftPanelCollapsed(false);
-      if (root || lemma || token || ayah) c.setIsSidebarOpen(true);
-    }
+    // A calm first contact: on a phone both sheets stay closed; on a desktop
+    // the details open only when the link names something to give them of.
+    if (calmEntry && viz !== READER_MODE && !c.isMobileViewport && (root || lemma || token || ayah)) c.setIsSidebarOpen(true);
     setIsDeepLinkHydrated(true);
   };
   const applyParamsRef = useRef(applyParams);
@@ -356,7 +346,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
       className="immersive-dashboard"
       data-theme={c.theme}
       data-view={c.vizMode}
-      data-dock={dockCollapsed ? "collapsed" : "open"}
+      data-dock={optionsOpen && !c.isMobileViewport ? "open" : "closed"}
       data-drawer={c.isSidebarOpen ? "open" : "closed"}
     >
       <div className="neural-bg" aria-hidden />
@@ -381,47 +371,34 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         </div>
       </SiteHeader>
 
-      {/* ── Left dock: the rail and the view's own panel in one box. On a phone
-          the box dissolves (`display: contents`), the rail gives way to the tab
-          bar, and the panel is a sheet the title row opens. ── */}
+      {/* ── The rail: the site's places. A phone has the tab bar instead. ── */}
       <div className="viz-dock">
         <JourneyRail inDock />
-        {(!c.isMobileViewport || c.isLeftSidebarOpen) && (
-          <aside
-            ref={controlsSheetRef}
-            className={`viz-sidebar-stack ${dockCollapsed ? "collapsed" : ""}`}
-            aria-hidden={dockCollapsed || undefined}
-          >
-            <SheetHead
-              sheetRef={controlsSheetRef}
-              onClose={() => vizControl.setLeftSidebarOpen(false)}
-              closeLabel={t("overlay.collapsePanel")}
-            />
-            <SheetVizControls {...vizControls} />
-            <div id="viz-sidebar-portal" className="viz-sidebar-content" />
-          </aside>
-        )}
       </div>
 
-      {/* Left dock edge handle — a vertically-centered pull-tab on the dock's
-          INNER (canvas-facing) edge, mirroring the right inspector drawer's
-          .drawer-edge-handle. Desktop only (a phone has sheets). */}
-      {!c.isMobileViewport && (
-        <button
-          type="button"
-          className={`dock-left-handle ${isLeftPanelCollapsed ? "" : "is-open"}`}
-          onClick={() => setIsLeftPanelCollapsed((collapsed) => !collapsed)}
-          aria-expanded={!isLeftPanelCollapsed}
-          aria-label={isLeftPanelCollapsed ? t("overlay.expandPanel") : t("overlay.collapsePanel")}
-          title={isLeftPanelCollapsed ? t("overlay.expandPanel") : t("overlay.collapsePanel")}
+      {/* ── What belongs to the view: its options (closed until asked for),
+          the card of what the pointer chose, the legend and the zoom. On a
+          desktop they float beside the rail and along the bottom edge; on a
+          phone they are one sheet. It stands before the view in the document,
+          so a keyboard reader who turns the table on is next to it. ── */}
+      {(!c.isMobileViewport || optionsOpen) && (
+        <aside
+          ref={controlsSheetRef}
+          id="viz-options"
+          className="viz-sidebar-stack"
+          data-open={optionsOpen ? "true" : "false"}
+          aria-label={t("overlay.viewPanel")}
+          data-tour-id="graph-toolbar"
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-        </button>
+          <SheetHead
+            sheetRef={controlsSheetRef}
+            onClose={() => setOptionsOpen(false)}
+            closeLabel={t("overlay.collapsePanel")}
+          />
+          {optionsOpen && <ViewTools {...vizControls} settings={c.isMobileViewport ? undefined : settings} />}
+          <div id="viz-sidebar-portal" className="viz-sidebar-content" />
+        </aside>
       )}
-
-      <GraphToolbar {...vizControls} settings={settings} />
 
       {/* ── Main visualization area ── */}
       <main ref={c.mainVizRef} className="immersive-viewport viz-fullwidth" data-tour-id="main-viewport">
@@ -442,6 +419,7 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
           setHoverTokenId={c.setHoverTokenId}
           setFocusedTokenId={c.handleGraphFocus}
           focusedToken={c.focusedToken}
+          focusedTokenId={c.focusedTokenId}
           setSelectedSurahId={c.selectSurah}
           handleRootSelect={c.handleRootSelect}
           handleSurahSelect={c.handleSurahSelect}
@@ -456,7 +434,16 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         onToggleOpen={() => c.setIsSidebarOpen(!c.isSidebarOpen)}
         allTokens={c.allTokens}
         vizMode={c.vizMode}
-        inspectorToken={c.inspectorTokenFinal}
+        nextSteps={
+          thread.steps.length > 0 && thread.thingKind !== "surah" ? (
+            <div className="thread-panel" role="group" aria-label={tThread("inPanel")}>
+              <p className="thread-panel-title">{tThread("inPanel")}</p>
+              <ThreadSteps steps={thread.steps} onStep={thread.onStep} idPrefix="inspector-step" />
+            </div>
+          ) : null
+        }
+        // The reader picks no word of its own for an ayah.
+        inspectorToken={c.vizMode === READER_MODE && !c.selectedRoot && parseAyahFocusId(c.focusedTokenId) ? null : c.inspectorTokenFinal}
         inspectorMode={c.inspectorModeFinal}
         selectedSurahId={c.selectedSurahId}
         explainRequestId={explainRequestId}
@@ -493,8 +480,11 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
         onToggleTable={vizControls.onToggleTable}
         isDetailsOpen={c.isSidebarOpen}
         onToggleDetails={() => c.setIsSidebarOpen(!c.isSidebarOpen)}
-        isControlsOpen={c.isLeftSidebarOpen}
+        isControlsOpen={optionsOpen}
         onToggleControls={vizControl.toggleLeftSidebar}
+        thread={
+          <ThreadBar stops={thread.stops} index={thread.index} onGoTo={thread.goTo} thing={thread.thing} steps={thread.steps} onStep={thread.onStep} invite={thread.invite} />
+        }
       />
 
       {/* First-task feedback prompt */}
@@ -506,19 +496,6 @@ function AppShellContent({ initialCorpusData, initialThemePreference }: AppShell
             <button type="button" onClick={() => c.handleFirstTaskFeedback("not_helpful")}>{t("feedbackPrompt.notHelpful")}</button>
             <button type="button" onClick={c.handleDismissFirstTaskFeedback}>{t("feedbackPrompt.dismiss")}</button>
           </div>
-        </div>
-      )}
-
-      {/* Viz suggestion toast */}
-      {c.vizSuggestion && (
-        <div className="viz-suggestion-toast" role="status" aria-live="polite">
-          <span className="viz-suggestion-text">{t(`${c.vizSuggestion.reason}`)}</span>
-          <button type="button" className="viz-suggestion-accept" onClick={c.handleAcceptVizSuggestion}>
-            {t("vizSuggestion.switch")}
-          </button>
-          <button type="button" className="viz-suggestion-dismiss" onClick={c.handleDismissVizSuggestion} aria-label={t("vizSuggestion.dismiss")}>
-            ×
-          </button>
         </div>
       )}
 

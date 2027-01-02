@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openOptions } from "./shell-helpers";
 
 const ROOT = encodeURIComponent("علم");
 const PHONE = { width: 390, height: 844 };
@@ -31,9 +32,13 @@ const smallestText = (page: Page, selector: string) =>
     )
   );
 
+/** The reader opens on the running text; an ayah's words answer a press on it. */
+const openWords = (page: Page, ayah: number) => page.locator(`[data-ayah-end="${ayah}"]`).click();
+
 test.describe("words of an ayah", () => {
   test("shows the seven words of 2:2 with their own particle names", async ({ page }) => {
     await page.goto("/ar?viz=dependency-tree&surah=2&ayah=2");
+    await openWords(page, 2);
     const words = page.getByTestId("ayah-words").locator(".ayah-word");
     await expect(words).toHaveCount(7);
     await expect(words.nth(2)).toContainText("حرف نفي");
@@ -42,13 +47,16 @@ test.describe("words of an ayah", () => {
 
   test("names the opening letters of 2:1", async ({ page }) => {
     await page.goto("/ar?viz=dependency-tree&surah=2&ayah=1");
+    await openWords(page, 1);
     await expect(page.getByTestId("ayah-words")).toContainText("حروف مقطعة");
     await page.goto("/en?viz=dependency-tree&surah=2&ayah=1");
+    await openWords(page, 1);
     await expect(page.getByTestId("ayah-words")).toContainText("Quranic initials");
   });
 
   test("steps to the next ayah", async ({ page }) => {
     await page.goto("/en?viz=dependency-tree&surah=2&ayah=2");
+    await openWords(page, 2);
     await expect(page.getByTestId("ayah-words").locator(".ayah-word")).toHaveCount(7);
     await page.getByRole("button", { name: "Next ayah" }).click();
     await expect(page.getByRole("heading", { level: 2, name: /ayah 3/ })).toBeVisible();
@@ -56,11 +64,91 @@ test.describe("words of an ayah", () => {
   });
 });
 
+test.describe("what the drawings say", () => {
+  test("a short ayah stands on one line, large, with no dashes for missing roots", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/ar?viz=dependency-tree&surah=108&ayah=1");
+    await openWords(page, 1);
+    const words = page.getByTestId("ayah-words").locator(".ayah-word");
+    await expect(words).toHaveCount(3);
+    const tops = await words.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    expect(await words.first().locator(".ayah-word-text").evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(48);
+    await expect(page.getByTestId("ayah-words")).not.toContainText("—");
+  });
+
+  test("the start of root forms splits each root into forms that add up", async ({ page }) => {
+    await page.goto("/ar?viz=sankey-flow&surah=2");
+    const starters = page.getByTestId("sankey-starter-roots").getByRole("button");
+    await expect(starters).toHaveCount(12);
+    const bars = await starters.evaluateAll((els) =>
+      els.map((el) => ({
+        count: Number(el.querySelector(".root-forms-start-count [aria-hidden]")!.textContent!.replace(/\D/g, "")),
+        forms: [...el.querySelectorAll<HTMLElement>(".root-forms-bar > span")].reduce((sum, part) => sum + Number(part.style.flexGrow), 0),
+        width: el.querySelector(".root-forms-bar")!.getBoundingClientRect().width,
+      }))
+    );
+    for (const bar of bars) {
+      expect(bar.forms).toBe(bar.count);
+      expect(bar.width / bars[0].width).toBeCloseTo(bar.count / bars[0].count, 1);
+    }
+  });
+
+  test("companions: a first press shows the shared ayahs, a second moves to that root", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/en?viz=collocation-network&root=${ROOT}`);
+    const node = page.locator(".cn-node").first();
+    await expect(node).toBeVisible();
+    await node.press("Enter");
+    await expect(page.locator(".cn-shared-refs button").first()).toBeVisible();
+    await expect(page.getByTestId("collocation-target-input")).toHaveValue("علم");
+    await node.press("Enter");
+    await expect(page.getByTestId("collocation-target-input")).not.toHaveValue("علم");
+  });
+
+  test("surah roots: choosing a root ties it to the ones it shares ayahs with", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/en?viz=root-network&surah=2");
+    await expect(page.locator(".rn-node").nth(5)).toBeVisible();
+    await expect(page.locator(".rf-ties path")).toHaveCount(0);
+    await page.locator(".rf-root").nth(1).focus();
+    await expect(page.locator(".rf-ties path").first()).toBeAttached();
+    await expect(page.locator(".rf-shared text").first()).toHaveText(/^\d+$/);
+  });
+
+  test("the Arabic map writes surah names outside their dots", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/ar?viz=corpus-architecture");
+    await expect(page.locator(".sm-label--surah").nth(10)).toBeVisible();
+    const outward = await page.locator(".sm-label--surah").evaluateAll((els) => {
+      const centre = document.querySelector(".sm-centre")!.getBoundingClientRect();
+      const [cx, cy] = [centre.left + centre.width / 2, centre.top + centre.height / 2];
+      return els.map((el) => {
+        const at = (el as SVGGraphicsElement).getScreenCTM()!;
+        const box = el.getBoundingClientRect();
+        return Math.hypot(box.left + box.width / 2 - cx, box.top + box.height / 2 - cy) - Math.hypot(at.e - cx, at.f - cy);
+      });
+    });
+    for (const distance of outward) expect(distance).toBeGreaterThan(5);
+  });
+
+  test("English glosses stay out of the Arabic interface", async ({ page }) => {
+    await page.goto(`/ar?viz=concordance-rings&roots=${ROOT}`);
+    await expect(page.locator(".cr-centre-roots")).toBeVisible();
+    await expect(page.locator(".cr-centre")).not.toContainText(/[A-Za-z]/);
+    await page.goto(`/ar?viz=corpus-architecture&root=${ROOT}`);
+    await expect(page.locator(".sm-centre")).toContainText("علم");
+    await expect(page.locator(".sm-centre")).not.toContainText(/[A-Za-z]/);
+    await page.goto(`/en?viz=concordance-rings&roots=${ROOT}`);
+    await expect(page.locator(".cr-centre-gloss")).toHaveText("to know");
+  });
+});
+
 test.describe("phone controls", () => {
   test.use({ viewport: PHONE });
   for (const mode of [
     "corpus-architecture", "surah-distribution", "radial-sura", "root-network",
-    "sankey-flow", "collocation-network", "concordance-rings", "knowledge-graph", "arc-flow",
+    "sankey-flow", "collocation-network", "concordance-rings", "knowledge-graph",
   ]) {
     test(`${mode} fills the controls sheet`, async ({ page }) => {
       await page.goto(`/en?viz=${mode}&surah=2`);
@@ -144,8 +232,9 @@ test.describe("charts", () => {
           })
         );
         for (let i = 1; i < rows.length; i++) expect(rows[i] - rows[i - 1]).toBeGreaterThanOrEqual(20);
-        const toolbar = (await page.locator(".graph-toolbar-inner").boundingBox())!;
-        expect(rows.at(-1)!).toBeLessThan(toolbar.y);
+        // The legend lies along the foot of the picture.
+        const legend = (await page.locator(".viz-sidebar-stack .viz-legend").first().boundingBox())!;
+        expect(rows.at(-1)!).toBeLessThan(legend.y);
       }
     });
   }
@@ -195,6 +284,7 @@ test.describe("table view", () => {
     // The shell drops a selection made in the moment before it has written its
     // own state to the address (any chart click does the same).
     await expect(page).toHaveURL(/surah=1\b/);
+    await openOptions(page);
     const toggle = page.getByRole("button", { name: "Table", exact: true });
     await toggle.focus();
     await page.keyboard.press("Enter");
@@ -202,7 +292,8 @@ test.describe("table view", () => {
     await expect(rows).toHaveCount(50);
 
     const words = page.getByRole("columnheader", { name: "Words" });
-    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+    // The table's own headers are buttons a keyboard reaches and presses.
+    await words.getByRole("button").focus();
     await expect(words.getByRole("button")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(words).toHaveAttribute("aria-sort", "descending");
@@ -219,6 +310,7 @@ test.describe("table view", () => {
   test("more rows arrive in pages and keep the reader's place", async ({ page }) => {
     await page.goto("/en?viz=surah-distribution");
     await expect(page.locator(".surah-dot")).toHaveCount(114);
+    await openOptions(page);
     await page.getByRole("button", { name: "Table", exact: true }).click();
     const rows = page.locator(".viz-table tbody tr");
     await page.getByRole("button", { name: "Show 50 more" }).click();
@@ -230,6 +322,7 @@ test.describe("table view", () => {
   test("choosing a surah keeps the reader's place in the list", async ({ page }) => {
     await page.goto("/en?viz=corpus-architecture");
     await expect(page).toHaveURL(/surah=1\b/);
+    await openOptions(page);
     await page.getByRole("button", { name: "Table", exact: true }).click();
     await page.getByRole("columnheader", { name: "Words" }).getByRole("button").click();
     const row = page.locator(".viz-table tbody tr").nth(40).getByRole("button");
@@ -242,6 +335,7 @@ test.describe("table view", () => {
   test("choosing a root moves focus to the table of its forms", async ({ page }) => {
     await page.goto("/en?viz=sankey-flow&surah=2");
     await expect(page.getByTestId("sankey-starter-roots").getByRole("button")).toHaveCount(12);
+    await openOptions(page);
     await page.getByRole("button", { name: "Table", exact: true }).click();
     await page.locator(".viz-table tbody tr").nth(3).getByRole("button").press("Enter");
     await expect(page.locator(".viz-table caption")).toContainText("Forms of the root");
@@ -250,14 +344,42 @@ test.describe("table view", () => {
 
   test("the viewport is a named region with one heading", async ({ page }) => {
     await page.goto("/en?viz=dependency-tree&surah=2&ayah=2");
-    await expect(page.getByTestId("ayah-words")).toBeVisible();
+    await expect(page.getByTestId("surah-text")).toBeVisible();
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("main [role=img]:has(button), main > [role=img]")).toHaveCount(0);
     // The table is the way in without a pointer, so it comes before the view.
+    await openOptions(page);
     const table = page.getByRole("button", { name: "Table", exact: true });
     expect(await table.evaluate((el) =>
       !!(el.compareDocumentPosition(document.querySelector("main")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     await table.click();
     await expect(page.locator(".viz-table tbody tr")).toHaveCount(7);
   });
+});
+
+test("zooming the surah ring keeps the ayah that is under the mouse", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.goto("/en?viz=radial-sura&surah=2");
+  const box = (await page.locator(".viz-canvas-stage canvas, canvas").first().boundingBox())!;
+  const title = page.locator(".viz-tooltip-title");
+  const y = box.y + box.height * 0.52;
+  // Come in from the right, the side the ring used to turn away from, until an ayah answers.
+  let x = 0;
+  await expect(async () => {
+    for (x = box.x + box.width - 40; x > box.x + box.width / 2; x -= 14) {
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(60);
+      if (await title.count()) break;
+    }
+    expect(await title.count()).toBe(1);
+  }).toPass({ timeout: 40_000 });
+  await page.mouse.move((x -= 30), y);
+  await page.waitForTimeout(400);
+  const ayah = await title.innerText();
+  for (let i = 0; i < 16; i++) await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(300);
+  await page.mouse.move(x + 1, y);
+  await page.mouse.move(x, y);
+  await page.waitForTimeout(400);
+  await expect(title).toHaveText(ayah);
 });

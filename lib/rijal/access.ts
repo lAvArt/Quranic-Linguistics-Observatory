@@ -36,12 +36,12 @@ async function openExport(): Promise<(locale: Locale) => RijalReader> {
     if (error.code === "ENOENT") return fallback;
     throw error;
   });
-  const [graph, places, index, sources, review] = await Promise.all([
-    json("graph.json"), json("places.json"), json("index.json"), optional(json("sources.json"), undefined),
+  const [graph, more, places, index, sources, review] = await Promise.all([
+    json("graph.json"), optional(json("more.json"), undefined), json("places.json"), json("index.json"), optional(json("sources.json"), undefined),
     optional(fs.readFile(path.join(root, "review-people.tsv"), "utf8"), ""),
   ]);
   return createIndex({
-    graph, places, sources, chunkCount: index.chunks,
+    graph, more: more?.people, places, sources, chunkCount: index.chunks,
     review: new Set(review.split("\n").slice(1).map((line) => line.split("\t")[0]).filter(Boolean)),
     readChunk: (n) => json(`detail/${String(n).padStart(4, "0")}.json`) as Promise<DetailChunk>,
   });
