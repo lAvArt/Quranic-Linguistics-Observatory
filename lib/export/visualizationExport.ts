@@ -626,7 +626,7 @@ function uint8FromString(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
 
-function concatenateBytes(chunks: Uint8Array[]): Uint8Array {
+function concatenateBytes(chunks: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const totalLength = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
   const output = new Uint8Array(totalLength);
   let offset = 0;
