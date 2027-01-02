@@ -17,6 +17,7 @@
  */
 import {
   useCallback,
+  Fragment,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -864,12 +865,20 @@ export default function CorpusArchitectureMap({
                 {!model ? (
                   t("loading")
                 ) : mode === "occurrence" ? (
+                  // The root is set apart from the sentence around it.
                   t("occurrenceSummary", {
-                    root: activeRootInfo?.bare ?? "",
+                    root: "\uE000",
                     count: fmt(occurrenceStats.total),
                     ayahCount: fmt(occurrenceStats.ayahs),
                     surahCount: fmt(occurrenceStats.surahs),
                   })
+                    .split("\uE000")
+                    .map((part, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && <bdi className="sm-panel-root arabic-text">{activeRootInfo?.bare}</bdi>}
+                        {part}
+                      </Fragment>
+                    ))
                 ) : mode === "drill" && focusProfile ? (
                   <>
                     {t("rootsLabelled", { shown: fmt(labelResult.rootsLabelled), total: fmt(focusProfile.roots.length) })}
@@ -898,7 +907,7 @@ export default function CorpusArchitectureMap({
                   <div className="viz-tooltip-subtitle">
                     {fmt(previewOccurrence.sura)}. {surahShort(previewOccurrence.sura)} · {fmt(previewOccurrence.sura)}:{fmt(previewOccurrence.ayah)}
                   </div>
-                  <div className="viz-tooltip-subtitle" style={{ opacity: 0.7, fontSize: "0.72rem" }}>
+                  <div className="viz-tooltip-subtitle">
                     {isPreviewPinned ? t("ayahPinned") : t("ayahHoverHint")}
                   </div>
                   {previewAyahText && <div className="viz-tooltip-subtitle arabic-text sm-ayah-text">{previewAyahText}</div>}

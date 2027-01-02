@@ -1258,6 +1258,47 @@ html:has(.locale-shell[lang="ar"]) {
     overscroll-behavior: contain;
   }
 
+  /* What scrolls here shows it: a bar that can be seen on the card (the thumb
+     3:1 or more in both themes) and grabbed. `scrollbar-color` is set here and
+     not only the -webkit- rules, because a set `scrollbar-color` (the global
+     one, globals.css) turns those off in Chrome; they are for a Safari without
+     it. The track is left clear: painted, it would square the card's round
+     corners. A card that does not scroll has no bar and no room kept for one. */
+  .viz-sidebar-stack[data-open="true"],
+  .viz-sidebar-stack .viz-left-panel {
+    --card-scroll-thumb: color-mix(in srgb, var(--ink) 58%, var(--shell-panel));
+    scrollbar-width: thin;
+    scrollbar-color: var(--card-scroll-thumb) transparent;
+  }
+
+  .viz-sidebar-stack[data-open="true"]:hover,
+  .viz-sidebar-stack .viz-left-panel:hover {
+    --card-scroll-thumb: color-mix(in srgb, var(--ink) 80%, var(--shell-panel));
+  }
+
+  @supports not (scrollbar-color: auto) {
+    .viz-sidebar-stack[data-open="true"]::-webkit-scrollbar,
+    .viz-sidebar-stack .viz-left-panel::-webkit-scrollbar {
+      width: 9px;
+    }
+
+    .viz-sidebar-stack[data-open="true"]::-webkit-scrollbar-track,
+    .viz-sidebar-stack .viz-left-panel::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .viz-sidebar-stack[data-open="true"]::-webkit-scrollbar-thumb,
+    .viz-sidebar-stack .viz-left-panel::-webkit-scrollbar-thumb {
+      border: none;
+      background: var(--card-scroll-thumb);
+    }
+
+    .viz-sidebar-stack[data-open="true"]::-webkit-scrollbar-thumb:hover,
+    .viz-sidebar-stack .viz-left-panel::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in srgb, var(--ink) 80%, var(--shell-panel));
+    }
+  }
+
   /* Inside the open panel the cards are its sections, not boxes in a box. */
   .viz-sidebar-stack[data-open="true"] .viz-left-panel {
     padding: 8px 4px;

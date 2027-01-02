@@ -1863,11 +1863,17 @@ body {
   color: var(--ink-muted);
 }
 
+/* The map's note: a card of its own closed, a section of the options open. */
 .sm-panel-note {
-  margin-top: 8px;
-  font-size: 0.72em;
-  opacity: 0.6;
-  line-height: 1.6;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.sm-panel-root {
+  font-size: 1.15em;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .sm-panel-more {
